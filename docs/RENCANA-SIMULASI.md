@@ -172,7 +172,7 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 |---|---|---|---|
 | 0 | Fondasi repo + extract | 0,5–1 hari | ✅ sebagian besar (tool + README) |
 | 1 | Kontrak & adapter | 1–2 hari | ✅ terbukti di PoC, tinggal formalisasi |
-| 2 | Mesin netlist | 2–4 hari | ❌ berikutnya |
+| 2 | Mesin netlist | 2–4 hari | ✅ selesai (`simulasi/netlist.js` + `adapter.js`) |
 | 3 | Kanvas + kabel bebas | 3–5 hari | ❌ |
 | 4A/4B | DOL + timer | — | ✅ `simulasi/` |
 | 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ❌ |
