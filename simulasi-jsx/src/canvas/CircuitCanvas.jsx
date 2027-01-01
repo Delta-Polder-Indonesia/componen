@@ -266,6 +266,7 @@ export default function CircuitCanvas() {
     const boardRef = useRef(null);
     const boardWrapRef = useRef(null);
     const zoomScrollRef = useRef(null);
+    const zoomRef = useRef(1);
     const panRef = useRef(null);
     const wrapRefs = useRef({});
     const counterRef = useRef({});
@@ -491,18 +492,21 @@ export default function CircuitCanvas() {
         const dibatasi = Math.max(0.25, Math.min(3, baru));
         const wrap = boardWrapRef.current;
         if (!wrap) {
+            zoomRef.current = dibatasi;
             setZoom(dibatasi);
             return;
         }
+        const zoomLama = zoomRef.current;
         const rect = wrap.getBoundingClientRect();
         const titikX = pusatClient ? pusatClient.x - rect.left : wrap.clientWidth / 2;
         const titikY = pusatClient ? pusatClient.y - rect.top : wrap.clientHeight / 2;
-        const titikBoardX = (wrap.scrollLeft + titikX) / zoom;
-        const titikBoardY = (wrap.scrollTop + titikY) / zoom;
+        const titikBoardX = (wrap.scrollLeft + titikX) / zoomLama;
+        const titikBoardY = (wrap.scrollTop + titikY) / zoomLama;
         zoomScrollRef.current = {
             x: titikBoardX * dibatasi - titikX,
             y: titikBoardY * dibatasi - titikY,
         };
+        zoomRef.current = dibatasi;
         setZoom(dibatasi);
     }
 
@@ -520,21 +524,23 @@ export default function CircuitCanvas() {
         const wrap = boardWrapRef.current;
         if (!wrap) return undefined;
         const roda = (e) => {
-            if (e.ctrlKey || e.metaKey) {
-                e.preventDefault();
-                ubahZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9), { x: e.clientX, y: e.clientY });
-            }
+            e.preventDefault();
+            const delta = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+            const faktor = Math.exp(-delta * 0.0015);
+            ubahZoom(zoomRef.current * faktor, { x: e.clientX, y: e.clientY });
         };
         wrap.addEventListener('wheel', roda, { passive: false });
         return () => wrap.removeEventListener('wheel', roda);
-    }, [zoom]);
+    }, []);
 
     function pasangkan() {
         const wrap = boardWrapRef.current;
         if (!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
         const z = Math.min(wrap.clientWidth / LEBAR_PAPAN, wrap.clientHeight / TINGGI_PAPAN);
         zoomScrollRef.current = { x: 0, y: 0 };
-        setZoom(Math.max(0.1, Math.min(3, z)));
+        const dibatasi = Math.max(0.1, Math.min(3, z));
+        zoomRef.current = dibatasi;
+        setZoom(dibatasi);
     }
 
     const panelTerbuka = (sisi) => isMobile || panel[sisi];
@@ -835,7 +841,7 @@ export default function CircuitCanvas() {
                   </div>
                 </div>
                 <div className="rakit-kanvas-hint" aria-hidden="true">
-                    {pending ? 'Klik sekrup tujuan…' : placingType ? 'Klik kanvas untuk menaruh…' : 'Seret latar: geser · Ctrl+scroll: zoom'}
+                    {pending ? 'Klik sekrup tujuan…' : placingType ? 'Klik kanvas untuk menaruh…' : 'Seret latar: geser · scroll mouse: zoom'}
                 </div>
                 <div className="rakit-zoom-control" aria-label="Kontrol zoom kanvas">
                     <button type="button" onClick={() => ubahZoom(zoom * 0.8)} aria-label="Zoom out" title="Zoom out">−</button>
