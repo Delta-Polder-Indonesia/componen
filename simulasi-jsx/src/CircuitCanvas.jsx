@@ -392,7 +392,6 @@ export default function CircuitCanvas() {
         setTerpilih(inst.uid);
         const awal = posisiDiPapan(e);
         dragRef.current = { uid: inst.uid, awalMouse: awal, awalX: inst.x, awalY: inst.y };
-        e.currentTarget.setPointerCapture?.(e.pointerId);
     }
 
     function geserKomponen(e) {
@@ -650,6 +649,8 @@ export default function CircuitCanvas() {
                             setMouse(posisiDiPapan(e));
                             geserKomponen(e);
                         }}
+                        onPointerUp={selesaiGeser}
+                        onPointerCancel={selesaiGeser}
                         onPointerDown={(e) => {
                             if (e.target === boardRef.current) {
                                 setPending(null);
@@ -707,30 +708,15 @@ export default function CircuitCanvas() {
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}`}
                                     style={{ left: inst.x, top: inst.y }}
-                                    onPointerDown={() => setTerpilih(inst.uid)}
+                                    onPointerDown={(e) => {
+                                        setTerpilih(inst.uid);
+                                        if (e.target?.closest?.('button, input, select, textarea, a')) return;
+                                        mulaiGeser(e, inst);
+                                    }}
+                                    onPointerMove={geserKomponen}
+                                    onPointerUp={selesaiGeser}
+                                    onPointerCancel={selesaiGeser}
                                 >
-                                    <div
-                                        className="rakit-handle"
-                                        onPointerDown={(e) => mulaiGeser(e, inst)}
-                                        onPointerMove={geserKomponen}
-                                        onPointerUp={selesaiGeser}
-                                        onPointerCancel={selesaiGeser}
-                                        title="Seret untuk memindahkan komponen"
-                                    >
-                                        <span><span className="grip">⠿</span> {inst.label}</span>
-                                        <button
-                                            type="button"
-                                            className="hapus-komponen"
-                                            title="Hapus komponen"
-                                            onPointerDown={(e) => e.stopPropagation()}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                hapusKomponen(inst.uid);
-                                            }}
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
                                     <span className="rakit-host">
                                         <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
                                     </span>
