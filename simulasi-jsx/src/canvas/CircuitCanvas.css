@@ -393,16 +393,29 @@
     cursor: crosshair;
 }
 
-.rakit-board {
+.rakit-board-sizer {
     position: relative;
+}
+
+/* Papan diskala dengan transform; area scroll diatur sizer di luarnya. */
+.rakit-board {
+    position: absolute;
+    left: 0;
+    top: 0;
     width: 1500px;
     height: 950px;
+    transform-origin: 0 0;
     background-color: #11141a;
     background-image:
         linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
     background-size: 30px 30px;
     touch-action: none;
+    cursor: grab;
+}
+
+.rakit-canvas-wrap.menempatkan .rakit-board {
+    cursor: crosshair;
 }
 
 .rakit-ghost {
@@ -431,6 +444,42 @@
     padding: 4px 9px;
     border-radius: 999px;
     pointer-events: none;
+}
+
+.rakit-zoom-control {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    z-index: 8;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    background: rgba(20, 24, 31, .92);
+    border: 1px solid var(--panel-line);
+    border-radius: 10px;
+    padding: 4px;
+}
+
+.rakit-zoom-control button {
+    font: inherit;
+    font-size: 13px;
+    min-width: 30px;
+    padding: 5px 8px;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.rakit-zoom-control button:hover {
+    background: rgba(255, 255, 255, .09);
+}
+
+.rakit-zoom-control .rakit-zoom-persen {
+    min-width: 54px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
 }
 
 .rakit-svg {
