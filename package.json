@@ -1,0 +1,13 @@
+{
+  "name": "componen",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Komponen material listrik (Web Components) + simulasi instalasi listrik (mesin netlist Phase 2)",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/jsdom-phase2.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

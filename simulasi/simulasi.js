@@ -1,20 +1,27 @@
 /**
- * Simulasi.js — "solver" PoC Skenario A (DOL starter) + Skenario B (timer ON-delay).
+ * Simulasi.js — Skenario A (DOL starter) + B (timer ON-delay) di atas mesin netlist (Phase 2).
  *
- * Cara kerja (Phase 1 di docs/RENCANA-SIMULASI.md): event-chain.
- * Setiap komponen material memancarkan event `*-change` (bubbles + composed,
- * detail berisi id & status kontak). Listener di bawah menangkap SEMUA event
- * itu lalu menjalankan evaluasi() yang menghitung ulang seluruh rangkaian
- * dari keadaan komponen saat ini, lalu MENGATUR komponen output
- * (kontaktor, motor, pilot lamp, meter) sesuai hasil hitungan.
+ * Rangkaian dinyatakan sebagai NETLIST (lihat netlist.js), kontak-kontaknya
+ * dibaca dari komponen asli lewat adapter (adapter.js). Solver BFS iteratif
+ * menghitung net mana yang bertegangan sampai titik setimbang: koil yang
+ * kedua ujungnya bertegangan diaktifkan (energize), kontaknya menutup,
+ * BFS diulang — seal-in 13-14, rantai STOP/TOR 95-96, dan NO timer
+ * ON-delay bekerja sebagai akibat umum dari mekanisme itu, bukan rumus
+ * seri/paralel tempelan seperti PoC event-chain sebelumnya.
  *
- * Urutan seri koil kontaktor (A1-A2):
- *   suplai (meter, MCCB, MCB 3P ON)
- *   -> STOP (NC) -> [ START (NO) ATAU seal-in KM 13-14 ] -> timer NO (opsional)
- *   -> TOR 95-96 (NC) -> koil
+ * Pemicu solve (semua digabung adapter.createScheduler):
+ *  - event *-change dari komponen (bubbles+composed)
+ *  - MutationObserver pada atribut `state` MCB/MCCB/kontaktor (setter diam, AUDIT no.5)
+ *  - tombol UI & checkbox timer
+ * Output (motor, pilot lamp, beban meter) diterapkan hanya bila berubah,
+ * sehingga solve kedua yang dipicu event output berhenti sendiri.
  */
 (function () {
     'use strict';
+
+    const A = window.SimAdapter;
+    const NS = window.NetlistSolver;
+    if (!A || !NS) { console.error('SimAdapter/NetlistSolver belum dimuat — periksa urutan <script> di index.html'); return; }
 
     const el = (id) => document.getElementById(id);
     const meter     = el('meterPln1');
@@ -32,10 +39,111 @@
     const chkTimer  = el('ChkTimer');
     const logList   = el('logList');
 
-    let evaluating = false;             // cegah evaluasi masuk balik (loop event)
-    let lastStateKey = '';              // untuk log yang tidak spam
+    const timerDipakai = () => !!chkTimer.checked;
+    let lastStateKey = '';
+    let lastResult = null;
+    let faultActive = false;
 
-    /* ---------------- util kecil ---------------- */
+    /* ---------------- bangun netlist skenario dari kontak adapter ---------------- */
+    function contactLink(fromNet, toNet, compEl, contactId) {
+        const c = A.contactById(compEl, contactId);
+        if (!c) throw new Error('Kontak "' + contactId + '" tidak dikenal untuk <' + A.typeOf(compEl) + '>');
+        return NS.contact(fromNet, toNet, c.closed, compEl.id + ':' + contactId);
+    }
+
+    function bangunNetlist() {
+        const nets = {};
+        function net(name, potential, source) { nets[name] = { potential: potential || null, source: !!source }; }
+        ['SRC.R', 'SRC.S', 'SRC.T', 'SRC.N'].forEach((n) => net(n, n.slice(4), true));
+        ['M.R', 'M.S', 'M.T', 'M.N'].forEach((n) => net(n, n.slice(2), false));
+        ['B.R', 'B.S', 'B.T', 'B.N'].forEach((n) => net(n, n.slice(2), false));
+        ['P.R', 'P.S', 'P.T', 'P.N'].forEach((n) => net(n, n.slice(2), false));
+        ['D.R', 'D.S', 'D.T'].forEach((n) => net(n, n.slice(2), false));       // keluar KM1
+        ['MO.R', 'MO.S', 'MO.T'].forEach((n) => net(n, n.slice(3), false));    // keluar TOR ke motor U1/V1/W1
+        ['MU.U2', 'MU.V2', 'MU.W2'].forEach((n) => net(n, null, false));        // ujung bebas motor
+        ['C0', 'C1', 'C2', 'C3', 'C4', 'C5'].forEach((n) => net(n, 'R', false)); // kontrol (disadap dari P.R)
+
+        const links = [];
+        // Meter (gerbang suplai) -> MCCB -> MCB 3P
+        links.push(contactLink('SRC.R', 'M.R', meter, 'gate-R'));
+        links.push(contactLink('SRC.S', 'M.S', meter, 'gate-S'));
+        links.push(contactLink('SRC.T', 'M.T', meter, 'gate-T'));
+        links.push(contactLink('SRC.N', 'M.N', meter, 'gate-N'));
+        ['R', 'S', 'T'].forEach((s, i) => {
+            links.push(contactLink('M.' + s, 'B.' + s, mccb, 'main-' + (i + 1)));
+            links.push(contactLink('B.' + s, 'P.' + s, mcb3p, 'main-' + (i + 1)));
+        });
+        links.push(NS.wire('M.N', 'B.N', 'wire-netral-1'));
+        links.push(NS.wire('B.N', 'P.N', 'wire-netral-2'));
+        // Daya utama: KM1 lalu TOR ke motor
+        ['R', 'S', 'T'].forEach((s, i) => {
+            links.push(contactLink('P.' + s, 'D.' + s, km, 'main-' + (i + 1)));
+            links.push(contactLink('D.' + s, 'MO.' + s, tor, 'main-' + (i + 1)));
+        });
+        // Ujung bebas motor & jumper star/delta mengikuti mode komponen
+        const motorTermNet = { U1: 'MO.R', V1: 'MO.S', W1: 'MO.T', U2: 'MU.U2', V2: 'MU.V2', W2: 'MU.W2' };
+        A.motorJumpers(motor).forEach((j) => {
+            links.push(NS.contact(motorTermNet[j.from], motorTermNet[j.to], j.closed, 'motor:' + j.id));
+        });
+        // Kontrol: sadapan fasa P.R -> STOP(NC) -> [START(NO) ∥ seal-in 13-14] -> timer NO -> TOR 95-96 -> koil A1
+        links.push(NS.wire('P.R', 'C0', 'sadap-kontrol'));
+        links.push(contactLink('C0', 'C1', pbStop, 'nc-1-2'));
+        links.push(contactLink('C1', 'C2', pbStart, 'no-3-4'));
+        links.push(contactLink('C1', 'C2', km, 'aux-no-13-14'));
+        const timerNo = A.contactById(timer, 'timer-no-1');
+        links.push(NS.contact('C2', 'C3', () => !timerDipakai() || !!timerNo.closed(), 'timer1:timer-no-1'));
+        links.push(contactLink('C3', 'C4', tor, 'aux-nc-95-96'));
+        // Cabang lampu TRIP dari TOR NO 97-98 (disadap sebelum STOP agar tetap terlihat saat stop ditekan)
+        links.push(contactLink('C0', 'C5', tor, 'aux-no-97-98'));
+
+        return NS.createNetlist({
+            nets,
+            sources: ['SRC.R', 'SRC.S', 'SRC.T', 'SRC.N'],
+            links,
+            coils: [
+                {
+                    id: 'km1-coil', a: 'C4', b: 'B.N',
+                    isOn: () => km.state === 'on',
+                    apply: (on) => A.syncContactorEnergize(km, on)
+                },
+                {
+                    // Mode timer mati: koil dipaksa lepas (apply selalu false) & kontak NO di-bypass di atas.
+                    id: 'timer1-coil', a: 'C1', b: 'B.N',
+                    isOn: () => !!timer.isEnergized,
+                    apply: (on) => A.syncTimerEnergize(timer, on && timerDipakai())
+                }
+            ],
+            loads: [
+                { id: 'motor', terminals: ['MO.R', 'MO.S', 'MO.T'], needs: 'all' },
+                { id: 'lamp-run', terminals: ['C4', 'B.N'], needs: 'all' },
+                { id: 'lamp-trip', terminals: ['C5', 'B.N'], needs: 'all' },
+                // Lampu STOP = indikator "disuplai tapi berhenti": bukan load pasif, maka check kustom.
+                { id: 'lamp-stop', terminals: [], check: (live, results) => live.has('C0') && !(results.motor && results.motor.energized) }
+            ]
+        });
+    }
+
+    const netlist = bangunNetlist();
+
+    /* Kabel korsleting Fasa-Netral untuk demonstrasi (di luar jalur normal). */
+    const faultLink = NS.wire('P.R', 'B.N', 'korslet-fasa-netral');
+    let faultInstalled = false;
+    function setFault(installed, silent) {
+        const idx = netlist.links.indexOf(faultLink);
+        if (installed && idx < 0) netlist.links.push(faultLink);
+        if (!installed && idx >= 0) netlist.links.splice(idx, 1);
+        faultInstalled = installed;
+        el('BtnShort').textContent = installed
+            ? 'Lepas Kabel Korsleting'
+            : 'Pasang Korsleting Fasa–Netral';
+        if (!silent) {
+            log(installed
+                ? 'Kabel korsleting Fasa–Netral terpasang (mode demonstrasi).'
+                : 'Kabel korsleting dilepas. MCCB yang trip harus di-ON-kan manual.');
+        }
+    }
+
+    /* ---------------- util tampilan ---------------- */
     const onOff = (b) => b ? '<span class="st-on">ON</span>' : '<span class="st-off">OFF</span>';
 
     function log(text) {
@@ -53,104 +161,101 @@
         if (span) span.textContent = live ? labelLive : labelDead;
     }
 
-    /* ---------------- inti simulasi ---------------- */
-    function evaluasi() {
-        if (evaluating) return;
-        evaluating = true;
-        try {
-            // 1) Suplai daya: semua pengaman di depan harus ON.
-            const supply = !!(meter.isConducting && mccb.isConducting && mcb3p.isConducting);
+    /* ---------------- solve + terapkan output + render ---------------- */
+    function solveAndRender() {
+        const res = NS.solve(netlist);
+        lastResult = res;
+        const live = res.energized;
 
-            // 2) Timer: koilnya disuplai lewat jalur STOP (saat suplai ada).
-            //    Kontak NO timer menutup HANYA setelah jeda 'set-sec' tercapai.
-            let timerPass = true;
-            const timerDipakai = chkTimer.checked;
-            if (timerDipakai) {
-                timer.energize(supply && pbStop.isNcClosed);
-                timerPass = !!timer.isNoClosed;
-            } else {
-                timer.energize(false);
+        // Kebijakan korslet: MCCB utama yang trip. Sesudah trip kabel masih
+        // terpasang -> solver tetap melaporkan short; log hanya sekali per episode.
+        if (res.shorts.length && !faultActive) {
+            faultActive = true;
+            if (mccb.isConducting) {
+                if (typeof mccb.changeState === 'function') mccb.changeState('trip');
+                else A.setBreakerState(mccb, 'trip');
             }
+            log('⚠ Hubung singkat terdeteksi (' + res.shorts[0].potentials.join('–') + ') → MCCB trip.');
+            solveAndRenderOnceMore();
+            return;
+        }
+        if (!res.shorts.length && faultActive) {
+            faultActive = false;
+            log('Hubung singkat hilang dari rangkaian.');
+        }
 
-            // 3) Koil kontaktor: seri STOP(NC) - cabang START/seal-in - timer - TOR 95-96(NC).
-            const sealIn = km.state === 'on'; // kontak NO 13-14 ikut state, lihat detail event contactor-change
-            const coil = supply
-                && pbStop.isNcClosed
-                && (pbStart.isNoClosed || sealIn)
-                && timerPass
-                && tor.isNc95_96Closed;
+        const motorRun = !!res.loads.motor.energized;
+        const supply = live.has('P.R');
+        const coilLive = !!(res.coils['km1-coil'] && res.coils['km1-coil'].live);
+        const timerPass = !timerDipakai() || !!A.contactById(timer, 'timer-no-1').closed();
 
-            km.energize(coil);
+        // Terapkan output hanya bila berubah (idempotent -> solve berikutnya stabil).
+        A.driveMotor(motor, motorRun ? 'forward' : 'stop');
+        A.driveLamp(lampRun, !!res.loads['lamp-run'].energized);
+        A.driveLamp(lampTrip, !!res.loads['lamp-trip'].energized);
+        A.driveLamp(lampStop, !!res.loads['lamp-stop'].energized);
+        A.driveMeterLoad(meter, motorRun ? 5800 : 0);
 
-            // 4) Output daya: motor jalan bila kontaktor menarik DAN suplai sehat.
-            const motorRun = supply && km.isConducting && !tor.isTripped;
-            motor.state = motorRun ? 'forward' : 'stop';
+        /* ---- tampilan panel ---- */
+        el('coilBadge').classList.toggle('on', km.state === 'on');
+        el('coilBadge').innerHTML = 'KOIL A1–A2<br><b>' + (km.state === 'on' ? 'ON' : 'OFF') + '</b>';
 
-            // 5) Pilot lamp: RUN = motor jalan, TRIP = TOR 97-98, STOP = suplai ada tapi berhenti.
-            lampRun.lit  = motorRun;
-            lampTrip.lit = supply && tor.isNo97_98Closed;
-            lampStop.lit = supply && !motorRun;
+        setWire('wireMeterMccb', live.has('M.R'), 'BERTEGANGAN', 'mati');
+        setWire('wireMccbMcb', live.has('B.R'), 'BERTEGANGAN', 'mati');
+        setWire('wireMain', supply, 'L1–L2–L3', 'tidak ada suplai');
+        setWire('wireMotor', live.has('MO.R'), 'KE MOTOR', 'putus di KM/TOR');
+        setWire('wireStop', live.has('C1'), 'tertutup', live.has('C0') ? 'STOP terbuka' : 'tidak ada suplai');
+        setWire('wireSeal', live.has('C1') && live.has('C2'), 'START/seal-in tertutup', 'terbuka');
+        setWire('wireTorNc', live.has('C3') && live.has('C4'), '95–96 tertutup', '95–96 putus (trip)');
 
-            // 6) Meter membaca beban: motor 5,5 kW terpasang ~5.800 W di meter.
-            meter.loadWatt = motorRun ? 5800 : 0;
+        el('stSupply').innerHTML = onOff(supply);
+        el('stCoil').innerHTML = onOff(coilLive);
+        el('stContactor').innerHTML = onOff(!!km.isConducting);
+        el('stTor').innerHTML = tor.isTripped ? '<span class="st-bad">TRIP</span>' : onOff(!!tor.isNc95_96Closed);
+        el('stTimer').innerHTML = !timerDipakai() ? '<span class="st-off">tidak dipakai</span>' : onOff(timerPass);
+        el('stMotor').innerHTML = motorRun ? '<span class="st-on">JALAN (CW)</span>' : '<span class="st-off">BERHENTI</span>';
+        el('stLoad').textContent = motorRun ? '≈ 5.800 W' : '0 W';
+        const stShort = el('stShort');
+        if (stShort) stShort.innerHTML = res.shorts.length
+            ? '<span class="st-bad">ADA — ' + res.shorts[0].potentials.join('–') + '</span>'
+            : '<span class="st-off">TIDAK</span>';
 
-            /* ---- tampilan panel ---- */
-            const coilOn = km.state === 'on';
-            el('coilBadge').classList.toggle('on', coilOn);
-            el('coilBadge').innerHTML = 'KOIL A1–A2<br><b>' + (coilOn ? 'ON' : 'OFF') + '</b>';
+        const pill = el('statusPill');
+        pill.className = 'status-pill';
+        if (res.shorts.length)              { pill.classList.add('is-trip'); pill.textContent = 'HUBUNG SINGKAT — MCCB TRIP'; }
+        else if (tor.isTripped && supply)   { pill.classList.add('is-trip'); pill.textContent = 'TOR TRIP — BEBAN LEBIH'; }
+        else if (motorRun)                  { pill.classList.add('is-on');   pill.textContent = 'MOTOR JALAN'; }
+        else if (supply)                    { pill.textContent = 'SIAGA (suplai ada, motor berhenti)'; }
+        else                                { pill.classList.add('is-off');  pill.textContent = 'TIDAK ADA SUPLAI'; }
 
-            setWire('wireMeterMccb', meter.isConducting, 'BERTEGANGAN', 'mati');
-            setWire('wireMccbMcb', meter.isConducting && mccb.isConducting, 'BERTEGANGAN', 'mati');
-            setWire('wireMain', supply, 'L1–L2–L3', 'tidak ada suplai');
-            setWire('wireMotor', motorRun, 'KE MOTOR', 'putus di KM/TOR');
-
-            setWire('wireStop', supply && pbStop.isNcClosed, 'tertutup', 'STOP terbuka');
-            setWire('wireSeal', pbStart.isNoClosed || sealIn, 'START/seal-in tertutup', 'terbuka');
-            setWire('wireTorNc', tor.isNc95_96Closed, '95–96 tertutup', '95–96 putus (trip)');
-
-            el('stSupply').innerHTML = onOff(supply);
-            el('stCoil').innerHTML = onOff(coilOn);
-            el('stContactor').innerHTML = onOff(km.isConducting);
-            el('stTor').innerHTML = tor.isTripped
-                ? '<span class="st-bad">TRIP</span>'
-                : onOff(tor.isNc95_96Closed);
-            el('stTimer').innerHTML = !timerDipakai
-                ? '<span class="st-off">tidak dipakai</span>'
-                : onOff(timerPass);
-            el('stMotor').innerHTML = motorRun
-                ? '<span class="st-on">JALAN (CW)</span>'
-                : '<span class="st-off">BERHENTI</span>';
-            el('stLoad').textContent = motorRun ? '≈ 5.800 W' : '0 W';
-
-            const pill = el('statusPill');
-            pill.className = 'status-pill';
-            if (tor.isTripped && supply) { pill.classList.add('is-trip'); pill.textContent = 'TOR TRIP — BEBAN LEBIH'; }
-            else if (motorRun)           { pill.classList.add('is-on');  pill.textContent = 'MOTOR JALAN'; }
-            else if (supply)             { pill.textContent = 'SIAGA (suplai ada, motor berhenti)'; }
-            else                         { pill.classList.add('is-off'); pill.textContent = 'TIDAK ADA SUPLAI'; }
-
-            // Log hanya saat keadaan penting berubah (tidak spam per event).
-            const key = [supply, coilOn, motorRun, tor.isTripped, timerPass].join('|');
-            if (key !== lastStateKey) {
-                if (lastStateKey !== '') {
-                    if (tor.isTripped)            log('TOR trip → kontak 95–96 putus → koil KM1 lepas → motor berhenti.');
-                    else if (motorRun)            log('Motor jalan. Kontaktor KM1 menarik (L1–L2–L3 ke motor).');
-                    else if (coilOn && !motorRun) log('Koil KM1 bertegangan, menunggu kontak daya…');
-                    else if (supply)              log('Suplai ada. Tekan START untuk menjalankan motor.');
-                    else                          log('Suplai putus (meter/MCCB/MCB ada yang OFF).');
-                }
-                lastStateKey = key;
+        const key = [supply, coilLive, motorRun, tor.isTripped, timerPass, res.shorts.length > 0, res.converged].join('|');
+        if (key !== lastStateKey) {
+            if (lastStateKey !== '') {
+                if (!res.converged)                    log('⚠ Solver mencapai batas iterasi tanpa titik setimbang.');
+                else if (res.shorts.length)            { /* sudah dicatat saat episode dimulai */ }
+                else if (tor.isTripped)                log('TOR trip → kontak 95–96 putus → koil KM1 lepas → motor berhenti.');
+                else if (motorRun)                     log('Motor jalan. Kontaktor KM1 menarik (L1–L2–L3 ke motor).');
+                else if (coilLive && !motorRun)        log('Koil KM1 bertegangan, menunggu kontak daya…');
+                else if (supply)                       log('Suplai ada. Tekan START untuk menjalankan motor.');
+                else                                   log('Suplai putus (meter/MCCB/MCB ada yang OFF).');
             }
-        } finally {
-            evaluating = false;
+            lastStateKey = key;
         }
     }
 
-    /* ---------------- dengarkan semua komponen ----------------
-       Event komponen sudah bubbles+composed, jadi satu listener dokumen
-       untuk semua jenis `*-change` cukup. `motor-change` & `lamp-change`
-       SENGAJA tidak didengarkan: motor/lampu adalah output solver, kalau
-       diklik manual solver akan mengembalikannya pada evaluasi berikutnya. */
+    // Sesudah MCCB trip oleh solver, hitung ulang sekali dengan keadaan pengaman baru.
+    // Pakai penjadwal agar tidak rekursif sinkron di dalam solve yang sedang jalan.
+    let tripResolveQueued = false;
+    function solveAndRenderOnceMore() {
+        if (tripResolveQueued) return;
+        tripResolveQueued = true;
+        queueMicrotask(() => { tripResolveQueued = false; scheduler.schedule(); });
+    }
+
+    /* ---------------- penjadwal & semua pemicu ---------------- */
+    const scheduler = A.createScheduler(solveAndRender);
+    const schedule = () => scheduler.schedule();
+
     ['button-change', 'contactor-change', 'breaker-change',
      'tor-change', 'meter-change', 'timer-change'].forEach((name) => {
         document.addEventListener(name, function (e) {
@@ -159,45 +264,54 @@
                 log('Push button ' + (d.id || '') + ' ' + (d.isPressed ? 'ditekan' : 'dilepas') +
                     ' (NO=' + !!d.noClosed + ', NC=' + !!d.ncClosed + ').');
             }
-            evaluasi();
+            schedule();
         });
     });
-    // Jaring pengaman untuk setter `state` yang diam (MCB/MCCB/kontaktor):
-    // perubahan atribut `state` secara programatis tidak memancarkan *-change,
-    // jadi amati atributnya langsung. Klik manual juga mengubah atribut ini,
-    // evaluasi() idempotent sehingga panggilan ganda tidak masalah.
-    const stateObserver = new MutationObserver(() => evaluasi());
-    [mccb, mcb3p, km].forEach((unit) => {
-        stateObserver.observe(unit, { attributes: true, attributeFilter: ['state'] });
-    });
+
+    // Setter diam MCB/MCCB/kontaktor: amati atribut `state`-nya (AUDIT no. 5).
+    A.observeSilentStates([mccb, mcb3p, km], schedule);
 
     chkTimer.addEventListener('change', () => {
         log(chkTimer.checked ? 'Mode timer ON-delay aktif: motor menunggu timer selesai.' : 'Mode timer nonaktif (DOL langsung).');
-        evaluasi();
+        if (!chkTimer.checked) A.syncTimerEnergize(timer, false);
+        schedule();
     });
 
     /* ---------------- tombol bantu simulasi ---------------- */
     el('BtnOverload').addEventListener('click', () => {
-        tor.trip(); // API resmi komponen TOR (bukan set atribut manual)
+        A.tripTor(tor);
         log('Skenario beban lebih: TOR dipaksa trip.');
-        evaluasi();
+        schedule();
     });
     el('BtnResetTor').addEventListener('click', () => {
-        tor.reset();
+        A.resetTor(tor);
         log('TOR di-reset. Tekan START lagi untuk jalan.');
-        evaluasi();
+        schedule();
     });
+    el('BtnShort').addEventListener('click', () => { setFault(!faultInstalled); schedule(); });
     el('BtnResetAll').addEventListener('click', () => {
-        mccb.state = 'off';
-        mcb3p.state = 'off';
-        tor.reset();
-        timer.energize(false);
-        log('Simulasi di-reset: MCCB & MCB 3P OFF, TOR normal.');
-        evaluasi();
+        A.setBreakerState(mccb, 'off');
+        A.setBreakerState(mcb3p, 'off');
+        A.resetTor(tor);
+        if (faultInstalled) setFault(false, true);
+        A.syncTimerEnergize(timer, false);
+        log('Simulasi di-reset: MCCB & MCB 3P OFF, TOR normal, korsleting dilepas.');
+        schedule();
     });
 
-    // Keadaan awal + pegangan debug untuk pengujian manual di console browser.
-    log('Panel siap. ON-kan MCCB lalu MCB 3-Phase, kemudian tahan START sesaat.');
-    evaluasi();
-    window.simulasi = { evaluasi, meter, mccb, mcb3p, km, tor, motor, pbStop, pbStart, timer };
+    // Keadaan awal + pegangan debug/API untuk pengujian (window.simulasi).
+    log('Panel siap (mesin netlist Phase 2). ON-kan MCCB lalu MCB 3-Phase, kemudian tahan START sesaat.');
+    scheduler.flush();
+    window.simulasi = {
+        evaluasi: solveAndRender,          // nama lama dipertahankan (kompatibilitas PoC & tes)
+        solve: solveAndRender,
+        scheduler,
+        netlist,
+        faultLink,
+        setFault,
+        hasilTerakhir: () => lastResult,
+        adapter: A,
+        solver: NS,
+        meter, mccb, mcb3p, km, tor, motor, pbStop, pbStart, timer
+    };
 })();

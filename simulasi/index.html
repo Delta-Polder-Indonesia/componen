@@ -10,7 +10,7 @@
 <header class="topbar">
     <div>
         <h1>Simulasi Instalasi Listrik</h1>
-        <p>PoC (bukti konsep) — Motor 3-Phase <b>Direct-On-Line (DOL)</b> + Timer, memakai material komponen
+        <p>Phase 2 (mesin netlist) — Motor 3-Phase <b>Direct-On-Line (DOL)</b> + Timer, memakai material komponen
            <code>&lt;pln-kwh-meter&gt;</code>, <code>&lt;mitsubishi-mccb&gt;</code>, <code>&lt;abb-mcb-3p&gt;</code>,
            <code>&lt;schneider-contactor&gt;</code>, <code>&lt;schneider-tor&gt;</code>, <code>&lt;three-phase-motor&gt;</code>,
            <code>&lt;industrial-push-button&gt;</code>, <code>&lt;industrial-pilot-lamp&gt;</code>, <code>&lt;omron-timer-h3y2&gt;</code>.</p>
@@ -25,6 +25,7 @@
     </label>
     <button type="button" id="BtnOverload" class="btn btn-danger">Simulasikan Beban Lebih (TOR Trip)</button>
     <button type="button" id="BtnResetTor" class="btn">Reset TOR</button>
+    <button type="button" id="BtnShort" class="btn btn-danger">Pasang Korsleting Fasa–Netral</button>
     <button type="button" id="BtnResetAll" class="btn">Reset Simulasi</button>
 </section>
 
@@ -118,16 +119,18 @@
                 <tr><td>Timer NO (sesudah jeda)</td><td id="stTimer">—</td></tr>
                 <tr><td>Motor</td><td id="stMotor">—</td></tr>
                 <tr><td>Beban terbaca meter</td><td id="stLoad">—</td></tr>
+                <tr><td>Hubung singkat (short)</td><td id="stShort">—</td></tr>
             </tbody>
         </table>
     </div>
     <div class="panel">
         <h2>Log Kejadian</h2>
         <ul id="logList" class="log" aria-live="polite"></ul>
-        <p class="hint">Catatan PoC: komponen digerakkan dari JavaScript (<code>evaluasi()</code> di
-           <code>simulasi.js</code>) mengikuti event <code>*-change</code> yang dipancarkan tiap komponen —
-           bukan diklik manual satu-satu. Motor &amp; lampu adalah <i>output</i>, jadi klik manual padanya
-           akan dikembalikan ke keadaan hasil hitungan rangkaian.</p>
+        <p class="hint">Phase 2 — rangkaian dihitung <b>mesin netlist</b> (<code>netlist.js</code>):
+           solver BFS iteratif membaca kontak tiap komponen lewat <code>adapter.js</code>
+           (termasuk pemetaan soket timer &amp; terminal atas TOR), mengaktifkan koil yang
+           bertegangan, lalu mengulang sampai setimbang — seal-in, rantai STOP/TOR, dan
+           ON-delay timer mengikuti dari mekanisme itu. Motor &amp; lampu adalah <i>output</i> solver.</p>
     </div>
 </section>
 
@@ -146,7 +149,9 @@
 <script src="../components/industrial-push-button.js"></script>
 <script src="../components/industrial-pilot-lamp.js"></script>
 <script src="../components/omron-timer-h3y2.js"></script>
-<!-- Logika simulasi -->
+<!-- Mesin netlist + adapter kontrak terminal (Phase 2), lalu logika skenario -->
+<script src="adapter.js"></script>
+<script src="netlist.js"></script>
 <script src="simulasi.js"></script>
 </body>
 </html>
