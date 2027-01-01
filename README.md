@@ -47,6 +47,18 @@ python3 -m http.server 8000
 npm test   # regresi jsdom: 170 PASS, 0 FAIL (penutupan Phase 6)
 ```
 
+Halaman yang sama juga tersedia sebagai aplikasi **JSX/React** di [`simulasi-jsx/`](simulasi-jsx/):
+panel-panelnya ditulis sebagai komponen JSX (`src/App.jsx`) dan material listriknya dipakai
+melalui wrapper JSX di `src/KomponenListrik.jsx`, tetap memakai Web Components yang sama dari
+`components/` beserta solver lama. Jalankan dengan:
+
+```bash
+cd simulasi-jsx
+npm install
+npm run dev
+# buka http://localhost:5173/
+```
+
 Cara main: ON-kan MCCB → MCB 3-Phase, tahan START (hijau) sesaat sampai motor jalan
 (seal-in 13-14 mengunci kontaktor), tekan STOP (merah) untuk berhenti.
 Aktifkan centang timer untuk melihat motor menunggu jeda, atau paksa beban lebih untuk melihat TOR trip.
@@ -69,9 +81,8 @@ Ringkasan penutupan Phase 6 (detail di [`docs/RENCANA-SIMULASI.md`](docs/RENCANA
 | 5 Komponen baru (6 dasar rumah & kontrol) | ⚠️ sebagian; sisanya belum |
 | 6 Uji otomatis, beban DC, preset, Praktikum, Troubleshooting | ⚠️ sebagian besar selesai — `npm test` **170 PASS, 0 FAIL**; keyboard/ARIA & panduan bergambar belum |
 
-Semua fase itu berada di branch `arena/044c56aa-componen` di atas `main`. Saat dokumentasi
-ini ditulis, branch tersebut **belum memiliki pull request dan belum di-merge ke `main`**
-(deretan commit Phase 0–6 masih menunggu peninjauan/PR).
+Semua fase itu berada di branch `arena/044c56aa-componen` di atas `main` dan sedang
+diusulkan lewat **PR #1** yang masih terbuka; branch tersebut **belum di-merge ke `main`**.
 
 ## Memakai komponen di halaman sendiri
 
