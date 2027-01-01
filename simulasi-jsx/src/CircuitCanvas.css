@@ -455,52 +455,18 @@
     padding: 2px;
     border-radius: 14px;
     border: 1px solid transparent;
-}
-
-.rakit-komponen.terpilih {
-    border-color: var(--warn);
-    background: rgba(255, 179, 64, .08);
-}
-
-.rakit-handle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 28px;
-    padding: 4px 8px;
-    margin-bottom: 4px;
-    border-radius: 9px;
-    background: rgba(13, 16, 22, .88);
-    border: 1px solid rgba(255,255,255,.10);
-    color: #cfd5df;
-    font-size: 12px;
-    font-weight: 700;
     cursor: grab;
     user-select: none;
     touch-action: none;
 }
 
-.rakit-handle:active {
+.rakit-komponen:active {
     cursor: grabbing;
 }
 
-.rakit-handle .grip {
-    color: var(--warn);
-    font-size: 15px;
-    line-height: 1;
-}
-
-.rakit-handle .hapus-komponen {
-    border: 1px solid #6e3442;
-    background: #43222a;
-    color: #ffd9d0;
-    border-radius: 7px;
-    width: 26px;
-    height: 24px;
-    cursor: pointer;
-    font: inherit;
-    line-height: 1;
+.rakit-komponen.terpilih {
+    border-color: var(--warn);
+    background: rgba(255, 179, 64, .08);
 }
 
 .rakit-terminal {
