@@ -20,6 +20,12 @@ Tanpa dependensi eksternal — semua CSS/JS inline di dalam tiap komponen.
 | `<industrial-push-button>` | Push button NO/NC | `Push Button` | `components/industrial-push-button.js` |
 | `<industrial-pilot-lamp>` | Pilot lamp X1-X2 | `Pilot Lamp` | `components/industrial-pilot-lamp.js` |
 | `<omron-timer-h3y2>` | Timer delay Omron H3Y-2 | `TIMER DELAY RELAY H3Y-2 12V` | `components/omron-timer-h3y2.js` |
+| `<wall-toggle-switch>` | Saklar tunggal rumah (Phase 5) | `Saklar Tunggal` | `components/wall-toggle-switch.js` |
+| `<load-lamp>` | Lampu beban (Phase 5) | `Lampu Beban` | `components/load-lamp.js` |
+| `<wall-socket>` | Stopkontak (Phase 5) | `Stopkontak` | `components/wall-socket.js` |
+| `<elcb-rcb>` | ELCB/RCD 30 mA (Phase 5) | `ELCB` | `components/elcb-rcb.js` |
+| `<emergency-stop>` | E-Stop jamur latching (Phase 5) | `E-Stop` | `components/emergency-stop.js` |
+| `<control-psu>` | PSU kontrol AC→DC (Phase 5) | `PSU Kontrol DC` | `components/control-psu.js` |
 
 Detail atribut, event, terminal, dan API tiap komponen: [`docs/AUDIT.md`](docs/AUDIT.md).
 

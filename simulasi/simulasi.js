@@ -48,7 +48,9 @@
     function contactLink(fromNet, toNet, compEl, contactId) {
         const c = A.contactById(compEl, contactId);
         if (!c) throw new Error('Kontak "' + contactId + '" tidak dikenal untuk <' + A.typeOf(compEl) + '>');
-        return NS.contact(fromNet, toNet, c.closed, compEl.id + ':' + contactId);
+        const link = NS.contact(fromNet, toNet, c.closed, compEl.id + ':' + contactId, { isolated: !!c.isolated });
+        if (c.isolated) link.isolated = true;
+        return link;
     }
 
     function bangunNetlist() {
@@ -64,6 +66,8 @@
         ['C0', 'C1', 'C2', 'C3', 'C4', 'C5'].forEach((n) => net(n, 'R', false)); // kontrol (disadap dari P.R)
         // Phase 3: net cadangan untuk terminal bebas yang belum terpakai di rangkaian tetap.
         ['X.KM21', 'X.KM22', 'X.T1', 'X.T4', 'X.T8', 'X.T12'].forEach((n) => net(n, null, false));
+        // Phase 5: net instalasi rumah (H.*) & DC kontrol (DC.*) dari adapter (sumber tunggal).
+        (A.NET_BARU || []).forEach((n) => net(n.name, n.potential, false));
 
         const links = [];
         // Meter (gerbang suplai) -> MCCB -> MCB 3P
@@ -149,7 +153,14 @@
         'lampRun|X1': 'C4', 'lampRun|X2': 'B.N',
         'lampTrip|X1': 'C5', 'lampTrip|X2': 'B.N',
         'timer1|14': 'C1', 'timer1|13': 'B.N', 'timer1|5': 'C2', 'timer1|9': 'C3',
-        'timer1|1': 'X.T1', 'timer1|4': 'X.T4', 'timer1|8': 'X.T8', 'timer1|12': 'X.T12'
+        'timer1|1': 'X.T1', 'timer1|4': 'X.T4', 'timer1|8': 'X.T8', 'timer1|12': 'X.T12',
+        // Phase 5: terminal komponen dasar rumah & kontrol (panel 4) -> net H.*/DC.*
+        'demoSak|in': 'H.L', 'demoSak|out': 'H.SW',
+        'demoLampu|X1': 'H.SW', 'demoLampu|X2': 'H.N',
+        'demoStopkontak|L': 'H.L', 'demoStopkontak|N': 'H.N', 'demoStopkontak|PE': 'H.PE',
+        'demoElcb|in-L': 'H.EINL', 'demoElcb|in-N': 'H.EINN', 'demoElcb|out-L': 'H.L', 'demoElcb|out-N': 'H.N',
+        'demoEstop|11': 'DC.P', 'demoEstop|12': 'DC.CTL', 'demoEstop|13': 'DC.P', 'demoEstop|14': 'DC.CTL2',
+        'demoPsu|L': 'H.L', 'demoPsu|N': 'H.N', 'demoPsu|DC+': 'DC.P', 'demoPsu|DC-': 'DC.N'
     };
     let kabelBebas = null; // dibuat sesudah scheduler ada, di bawah
 
@@ -306,7 +317,9 @@
             adapter: A, solver: NS, netlist, schedule, log,
             elemen: {
                 mccb1: mccb, mcb3p1: mcb3p, km1: km, tor1: tor, motor1: motor,
-                pbStop, pbStart, lampStop, lampRun, lampTrip, timer1: timer
+                pbStop, pbStart, lampStop, lampRun, lampTrip, timer1: timer,
+                demoSak: el('demoSak'), demoLampu: el('demoLampu'), demoStopkontak: el('demoStopkontak'),
+                demoElcb: el('demoElcb'), demoEstop: el('demoEstop'), demoPsu: el('demoPsu')
             },
             terminalNet: TERMINAL_NET,
             dockEl: el('kabelDock'),

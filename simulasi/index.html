@@ -123,6 +123,42 @@
     <ul id="daftarKabel" class="daftar-kabel" aria-live="polite"></ul>
 </section>
 
+<section class="panel" aria-labelledby="judulPhase5">
+    <h2 id="judulPhase5">4 · Komponen Dasar Baru (Phase 5) — instalasi rumah &amp; kontrol</h2>
+    <p class="hint">
+        Enam material baru dengan kontrak terminal yang sama (<code>data-terminal</code> di semua terminal,
+        event <code>*-change</code>, terdaftar di <code>adapter.js</code> &amp; bisa dicolok kabel bebas ke net <code>H.*</code>/<code>DC.*</code>):
+        saklar tunggal, lampu beban, stopkontak, ELCB, E-stop, dan PSU kontrol DC.
+        Klik komponennya untuk mencoba (saklar/ELCB/E-stop/PSU/lampu bisa diklik). Skenario rumah penuh dibangun pada Phase 4C.
+    </p>
+    <div class="shelf">
+        <div class="unit">
+            <wall-toggle-switch id="demoSak" state="off" label="SAKLAR" width="120px"></wall-toggle-switch>
+            <span class="unit-name">Saklar Tunggal<br>(in → out)</span>
+        </div>
+        <div class="unit">
+            <load-lamp id="demoLampu" watt="60" lit="false" label="LAMPU" voltage="220V AC" width="130px"></load-lamp>
+            <span class="unit-name">Lampu Beban<br>(X1 → X2)</span>
+        </div>
+        <div class="unit">
+            <wall-socket id="demoStopkontak" label="STOPKONTAK" load-watt="0" width="150px"></wall-socket>
+            <span class="unit-name">Stopkontak<br>(L / PE / N)</span>
+        </div>
+        <div class="unit">
+            <elcb-rcb id="demoElcb" state="on" sensitivity-ma="30" width="170px"></elcb-rcb>
+            <span class="unit-name">ELCB 30 mA<br>(in-L/in-N → out-L/out-N)</span>
+        </div>
+        <div class="unit">
+            <emergency-stop id="demoEstop" label="E-STOP" pressed="false" width="150px"></emergency-stop>
+            <span class="unit-name">E-Stop<br>(NC 11–12, NO 13–14)</span>
+        </div>
+        <div class="unit">
+            <control-psu id="demoPsu" state="on" in-voltage="220V AC" out-voltage="12V DC" width="190px"></control-psu>
+            <span class="unit-name">PSU Kontrol DC<br>(L/N → DC+/DC−)</span>
+        </div>
+    </div>
+</section>
+
 <section class="monitor">
     <div class="panel">
         <h2>Status Rangkaian</h2>
@@ -165,6 +201,12 @@
 <script src="../components/industrial-push-button.js"></script>
 <script src="../components/industrial-pilot-lamp.js"></script>
 <script src="../components/omron-timer-h3y2.js"></script>
+<script src="../components/wall-toggle-switch.js"></script>
+<script src="../components/load-lamp.js"></script>
+<script src="../components/wall-socket.js"></script>
+<script src="../components/elcb-rcb.js"></script>
+<script src="../components/emergency-stop.js"></script>
+<script src="../components/control-psu.js"></script>
 <!-- Mesin netlist + adapter kontrak terminal (Phase 2), lalu logika skenario -->
 <script src="adapter.js"></script>
 <script src="netlist.js"></script>

@@ -388,6 +388,144 @@ KB.lepasSemua(true); await tick();
 check('akhir Phase 3: tidak ada link kabel bebas tertinggal & motor berhenti',
   !S.netlist.links.some((l) => String(l.id || '').startsWith('kabel-bebas:')) && motor.state === 'stop');
 
+console.log('\n[10] Phase 5: komponen dasar instalasi rumah & kontrol');
+const demoSak = window.document.getElementById('demoSak');
+const demoLampu = window.document.getElementById('demoLampu');
+const demoStop = window.document.getElementById('demoStopkontak');
+const demoElcb = window.document.getElementById('demoElcb');
+const demoEstop = window.document.getElementById('demoEstop');
+const demoPsu = window.document.getElementById('demoPsu');
+check('keenam komponen baru terdaftar & terpasang',
+  ['wall-toggle-switch', 'load-lamp', 'wall-socket', 'elcb-rcb', 'emergency-stop', 'control-psu']
+    .every((t) => !!window.customElements.get(t)) &&
+  [demoSak, demoLampu, demoStop, demoElcb, demoEstop, demoPsu].every((elx) => !!elx && !!elx.shadowRoot));
+check('data-terminal saklar = in/out', A.listDomTerminals(demoSak).join() === 'out,in' || A.listDomTerminals(demoSak).sort().join() === 'in,out', A.listDomTerminals(demoSak).join());
+check('data-terminal lampu = X1/X2', A.listDomTerminals(demoLampu).sort().join() === 'X1,X2');
+check('data-terminal stopkontak = L/N/PE', A.listDomTerminals(demoStop).sort().join() === 'L,N,PE');
+check('data-terminal ELCB = in-L/in-N/out-L/out-N',
+  A.listDomTerminals(demoElcb).sort().join() === 'in-L,in-N,out-L,out-N', A.listDomTerminals(demoElcb).join());
+check('data-terminal E-stop = 11/12/13/14', A.listDomTerminals(demoEstop).sort().join() === '11,12,13,14');
+check('data-terminal PSU = L/N/DC+/DC-', A.listDomTerminals(demoPsu).sort().join() === 'DC+,DC-,L,N', A.listDomTerminals(demoPsu).join());
+
+// Perilaku dasar tiap komponen.
+demoSak.state = 'on';
+check('saklar: state on menghantar', demoSak.isConducting === true && demoSak.state === 'on');
+demoSak.shadowRoot.querySelector('.rocker').click(); await tick();
+check('saklar: klik pelat mematikan (toggle)', demoSak.state === 'off' && demoSak.isConducting === false, demoSak.state);
+{
+  let detail = null;
+  const once = (e) => { detail = e.detail; window.document.removeEventListener('switch-change', once); };
+  window.document.addEventListener('switch-change', once);
+  demoSak.state = 'on'; await tick();
+  check('saklar memancarkan switch-change bermakna', detail?.type === 'WALL-SWITCH' && detail?.isConducting === true, JSON.stringify(detail));
+  demoSak.state = 'off';
+}
+demoLampu.lit = true;
+check('lampu beban: lit menyala & loadWatt = watt', demoLampu.lit === true && demoLampu.loadWatt === 60 && A.loadWattOf(demoLampu) === 60);
+demoLampu.watt = 90;
+check('lampu beban: watt bisa diubah (90W)', demoLampu.watt === 90 && demoLampu.loadWatt === 90);
+demoLampu.watt = 60; demoLampu.lit = false;
+check('lampu beban: padam -> loadWatt 0', demoLampu.loadWatt === 0 && A.loadWattOf(demoLampu) === 0);
+demoStop.loadWatt = 350;
+check('stopkontak: loadWatt terbaca adapter', demoStop.loadWatt === 350 && A.loadWattOf(demoStop) === 350);
+demoStop.loadWatt = 0;
+check('ELCB: awal on menghantar', demoElcb.state === 'on' && demoElcb.isConducting === true);
+demoElcb.trip();
+check('ELCB: trip() membuka kedua kutub', demoElcb.isTripped === true && demoElcb.isConducting === false);
+demoElcb.reset();
+check('ELCB: reset() kembali on', demoElcb.state === 'on' && demoElcb.isConducting === true);
+demoElcb.shadowRoot.querySelector('.test-btn').click(); await tick();
+check('ELCB: tombol TEST men-trip-kan', demoElcb.isTripped === true);
+demoElcb.reset();
+check('E-stop: normal NC tertutup, NO terbuka', demoEstop.isNcClosed === true && demoEstop.isNoClosed === false);
+demoEstop.pressed = true;
+check('E-stop: tertekan NC terbuka & NO tertutup', demoEstop.isNcClosed === false && demoEstop.isNoClosed === true);
+demoEstop.shadowRoot.querySelector('.mushroom').click(); await tick();
+check('E-stop: klik jamur melepas kunci (twist-release)', demoEstop.pressed === false && demoEstop.isNcClosed === true);
+demoPsu.state = 'off';
+check('PSU: off tidak menghantar', demoPsu.isConducting === false);
+demoPsu.shadowRoot.querySelector('.psu-switch').click(); await tick();
+check('PSU: klik saklar internal menyalakan lagi', demoPsu.state === 'on' && demoPsu.isConducting === true);
+
+// Kontrak adapter untuk komponen baru.
+check('adapter: saklar punya kontak main-1 in->out',
+  A.contactById(demoSak, 'main-1')?.from === 'in' && A.contactById(demoSak, 'main-1')?.to === 'out');
+check('adapter: ELCB punya main-L & main-N',
+  A.contactById(demoElcb, 'main-L')?.from === 'in-L' && A.contactById(demoElcb, 'main-N')?.to === 'out-N');
+check('adapter: E-stop punya aux-nc-11-12 & aux-no-13-14',
+  A.contactById(demoEstop, 'aux-nc-11-12')?.closed() === true && A.contactById(demoEstop, 'aux-no-13-14')?.closed() === false);
+check('adapter: PSU adalah gerbang isolated L->DC+ & N->DC-',
+  A.contactById(demoPsu, 'gate-dc-plus')?.isolated === true && A.contactById(demoPsu, 'gate-dc-plus')?.to === 'DC+' &&
+  A.contactById(demoPsu, 'gate-dc-minus')?.isolated === true && A.contactById(demoPsu, 'gate-dc-minus')?.to === 'DC-');
+check('adapter: NET_POTENTIALS_BARU H.L=R, H.PE=PE, DC.P=DC+, DC.N=DC-',
+  A.NET_POTENTIALS_BARU['H.L'] === 'R' && A.NET_POTENTIALS_BARU['H.PE'] === 'PE' &&
+  A.NET_POTENTIALS_BARU['DC.P'] === 'DC+' && A.NET_POTENTIALS_BARU['DC.N'] === 'DC-');
+check('kabel-bebas: potensiNet fallback net baru (H.L/DC.P)',
+  KB.potensiNet('H.L') === 'R' && KB.potensiNet('DC.P') === 'DC+' && KB.potensiNet('H.PE') === 'PE');
+check('kabel-bebas: registry memuat demoPsu|DC+ -> DC.P dan demoElcb|out-L -> H.L',
+  KB.registry.some((e) => e.key === 'demoPsu|DC+' && e.net === 'DC.P') &&
+  KB.registry.some((e) => e.key === 'demoElcb|out-L' && e.net === 'H.L'));
+
+// Rangkaian mini rumah + kontrol DC memakai komponen Phase 5 asli di solver.
+{
+  demoElcb.reset(); demoSak.state = 'off'; demoEstop.pressed = false; demoPsu.state = 'on'; demoStop.loadWatt = 350;
+  const linkDari = (compEl, contactId, from, to) => {
+    const c = A.contactById(compEl, contactId);
+    const l = NS.contact(from, to, c.closed, compEl.id + ':' + contactId, { isolated: !!c.isolated });
+    if (c.isolated) l.isolated = true;
+    return l;
+  };
+  const nlRumah = NS.createNetlist({
+    nets: {
+      'SRC.L': { potential: 'R', source: true }, 'SRC.N': { potential: 'N', source: true },
+      'H.EINL': { potential: 'R' }, 'H.EINN': { potential: 'N' },
+      'H.L': { potential: 'R' }, 'H.N': { potential: 'N' }, 'H.PE': { potential: 'PE' }, 'H.SW': { potential: 'R' },
+      'DC.P': { potential: 'DC+' }, 'DC.N': { potential: 'DC-' }, 'DC.CTL': { potential: 'DC+' }
+    },
+    sources: ['SRC.L', 'SRC.N'],
+    links: [
+      NS.wire('SRC.L', 'H.EINL', 'sumber-L'), NS.wire('SRC.N', 'H.EINN', 'sumber-N'),
+      linkDari(demoElcb, 'main-L', 'H.EINL', 'H.L'),
+      linkDari(demoElcb, 'main-N', 'H.EINN', 'H.N'),
+      linkDari(demoSak, 'main-1', 'H.L', 'H.SW'),
+      linkDari(demoPsu, 'gate-dc-plus', 'H.L', 'DC.P'),
+      linkDari(demoPsu, 'gate-dc-minus', 'H.N', 'DC.N'),
+      linkDari(demoEstop, 'aux-nc-11-12', 'DC.P', 'DC.CTL')
+    ],
+    loads: [
+      { id: 'lampu', terminals: ['H.SW', 'H.N'] },
+      { id: 'stopkontak', terminals: ['H.L', 'H.N'] }
+    ]
+  });
+  const r1 = NS.solve(nlRumah);
+  check('mini-rumah: saklar off -> lampu mati, stopkontak hidup, DC.CTL hidup (PSU+E-stop NC)',
+    r1.loads.lampu.energized === false && r1.loads.stopkontak.energized === true && r1.energized.has('DC.CTL') === true);
+  check('mini-rumah: gerbang PSU isolated TIDAK ditandai korslet antar-domain (R->DC+)',
+    r1.shorts.length === 0, JSON.stringify(r1.shorts));
+  demoSak.state = 'on';
+  const r2 = NS.solve(nlRumah);
+  check('mini-rumah: saklar on -> lampu menyala', r2.loads.lampu.energized === true);
+  demoEstop.pressed = true;
+  const r3 = NS.solve(nlRumah);
+  check('mini-rumah: E-stop tertekan memutus DC.CTL saja (AC rumah tetap)',
+    r3.energized.has('DC.CTL') === false && r3.energized.has('DC.P') === true && r3.loads.lampu.energized === true);
+  demoEstop.pressed = false;
+  demoElcb.trip();
+  const r4 = NS.solve(nlRumah);
+  check('mini-rumah: ELCB trip mematikan semua (AC & DC)',
+    r4.energized.has('H.L') === false && r4.energized.has('DC.P') === false && r4.loads.stopkontak.energized === false && r4.shorts.length === 0);
+  // Kebalikan gerbang isolated: kabel biasa R->DC+ adalah korslet.
+  const nlKorsletDC = NS.createNetlist({
+    nets: { 'SRC.L': { potential: 'R', source: true }, 'DC.P': { potential: 'DC+' } },
+    sources: ['SRC.L'],
+    links: [NS.wire('SRC.L', 'DC.P', 'kabel-bodya-ac-ke-dc')]
+  });
+  const r5 = NS.solve(nlKorsletDC);
+  check('kabel biasa AC->DC tetap terdeteksi korslet R/DC+ (isolated hanya untuk gerbang PSU)',
+    r5.shorts.length === 1 && r5.shorts[0].potentials.includes('DC+'));
+  demoElcb.reset(); demoSak.state = 'off'; demoStop.loadWatt = 0;
+}
+
 console.log(`\n=== HASIL: ${pass} PASS, ${fail} FAIL ===`);
 if (errors.length) { console.log('\nError halaman selama tes:'); errors.slice(0, 8).forEach((e) => console.log(' -', e)); }
 window.close();

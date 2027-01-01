@@ -123,5 +123,8 @@ body {
 }
 .snap-marker.invalid { border-color: #ff5347; box-shadow: 0 0 0 3px rgba(255,83,71,.35), 0 0 14px rgba(255,83,71,.65); }
 
+/* Phase 5: rak komponen baru */
+.shelf { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; padding: 6px 4px 2px; }
+
 .footer { color: var(--muted); text-align: center; padding: 10px 20px 30px; line-height: 1.6; }
 .footer code { color: #ffd9d0; }
