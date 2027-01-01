@@ -126,5 +126,30 @@ body {
 /* Phase 5: rak komponen baru */
 .shelf { display: flex; gap: 26px; flex-wrap: wrap; align-items: flex-start; padding: 6px 4px 2px; }
 
+/* Phase 6: preset stopkontak + mode belajar */
+.preset-label { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.preset-select {
+    font: inherit; font-size: 13px; color: var(--text); background: #1d2129;
+    border: 1px solid var(--panel-line); border-radius: 8px; padding: 6px 8px; cursor: pointer;
+}
+.belajar-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .belajar-grid { grid-template-columns: 1fr; } }
+.kartu-belajar { background: #11141a; border: 1px solid #262c37; border-radius: 12px; padding: 14px 18px 18px; }
+.kartu-belajar h3 { margin: 2px 0 6px; font-size: 16px; }
+.progres-teks { margin: 4px 0 6px; }
+.progres-bar { height: 10px; border-radius: 5px; background: #262c37; overflow: hidden; margin-bottom: 10px; }
+.progres-fill { height: 100%; width: 0%; background: var(--ok); transition: width .3s ease; }
+.daftar-langkah { margin: 0 0 12px; padding-left: 6px; list-style: none; line-height: 1.65; }
+.langkah { color: var(--muted); }
+.langkah .langkah-tanda { display: inline-block; width: 22px; color: var(--muted); }
+.langkah.done { color: var(--text); }
+.langkah.done .langkah-tanda { color: var(--ok); font-weight: 800; }
+.fault-btns { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+.diagnosis-label { color: var(--muted); margin: 4px 0 6px; font-size: 13px; }
+.diagnosis {
+    margin: 0; background: #1d2129; border: 1px solid var(--panel-line); border-radius: 10px;
+    padding: 12px 14px; line-height: 1.6; min-height: 72px;
+}
+
 .footer { color: var(--muted); text-align: center; padding: 10px 20px 30px; line-height: 1.6; }
 .footer code { color: #ffd9d0; }

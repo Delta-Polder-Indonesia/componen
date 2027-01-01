@@ -145,6 +145,16 @@
         <div class="unit">
             <wall-socket id="demoStopkontak" label="STOPKONTAK" load-watt="0" width="150px"></wall-socket>
             <span class="unit-name">Stopkontak<br>(L / PE / N)</span>
+            <label class="preset-label">Preset beban:
+                <select id="SelPresetStopkontak" class="preset-select" aria-label="Preset beban stopkontak">
+                    <option value="0">Tanpa beban — 0 W</option>
+                    <option value="60">Kipas angin — 60 W</option>
+                    <option value="120">TV + lampu LED — 120 W</option>
+                    <option value="350">Setrika — 350 W</option>
+                    <option value="800">Bor listrik — 800 W</option>
+                    <option value="1500">Pemanas air — 1500 W</option>
+                </select>
+            </label>
         </div>
         <div class="unit">
             <elcb-rcb id="demoElcb" state="on" sensitivity-ma="30" width="170px"></elcb-rcb>
@@ -157,6 +167,49 @@
         <div class="unit">
             <control-psu id="demoPsu" state="on" in-voltage="220V AC" out-voltage="12V DC" width="190px"></control-psu>
             <span class="unit-name">PSU Kontrol DC<br>(L/N → DC+/DC−)</span>
+        </div>
+        <div class="unit">
+            <industrial-pilot-lamp id="demoDcLamp" color="blue" label="DC" voltage="12V DC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Indikator Beban DC<br>(X1 = DC.CTL, X2 = DC−)</span>
+        </div>
+    </div>
+    <p class="hint">Indikator biru di atas adalah <b>beban DC nyata pertama</b> (Phase 6): ia menyala hanya bila jalur
+       <code>DC.CTL</code> bertegangan — yaitu PSU ON, ELCB sehat, dan E-stop belum ditekan.</p>
+</section>
+
+<section class="panel" aria-labelledby="judulBelajar">
+    <h2 id="judulBelajar">5 · Mode Belajar (Phase 6) — praktikum terpandu &amp; troubleshooting</h2>
+    <div class="belajar-grid">
+        <div class="kartu-belajar">
+            <h3>Praktikum Terpandu</h3>
+            <p class="hint">Checklist tercentang otomatis oleh solver saat langkahnya terpenuhi. Kerjakan berurutan:
+               DOL dulu (D1–D4), lalu rumah &amp; DC (R1–R4).</p>
+            <p class="progres-teks"><b id="progresPraktik">0/8 langkah</b></p>
+            <div class="progres-bar"><div id="barPraktikFill" class="progres-fill"></div></div>
+            <ol class="daftar-langkah">
+                <li class="langkah" id="langkah-d1"><span class="langkah-tanda">☐</span> <b>D1</b> — Suplai utama ON: klik MCCB lalu MCB 3-Phase.</li>
+                <li class="langkah" id="langkah-d2"><span class="langkah-tanda">☐</span> <b>D2</b> — Tekan START sesaat → motor jalan.</li>
+                <li class="langkah" id="langkah-d3"><span class="langkah-tanda">☐</span> <b>D3</b> — Lepas START → motor tetap jalan (seal-in 13–14 bekerja).</li>
+                <li class="langkah" id="langkah-d4"><span class="langkah-tanda">☐</span> <b>D4</b> — Tekan STOP → motor berhenti.</li>
+                <li class="langkah" id="langkah-r1"><span class="langkah-tanda">☐</span> <b>R1</b> — ELCB rumah ON (tidak trip).</li>
+                <li class="langkah" id="langkah-r2"><span class="langkah-tanda">☐</span> <b>R2</b> — Saklar lampu ON → lampu rumah menyala.</li>
+                <li class="langkah" id="langkah-r3"><span class="langkah-tanda">☐</span> <b>R3</b> — Pilih preset beban stopkontak → daya terbaca di meter.</li>
+                <li class="langkah" id="langkah-r4"><span class="langkah-tanda">☐</span> <b>R4</b> — Tekan E-stop → indikator DC padam (DC.CTL putus), lampu AC tetap menyala.</li>
+            </ol>
+            <button type="button" id="BtnResetPraktik" class="btn">Reset Praktikum</button>
+        </div>
+        <div class="kartu-belajar">
+            <h3>Troubleshooting — injeksi gangguan</h3>
+            <p class="hint">Sengaja buat gangguan, amati gejalanya di Status Rangkaian &amp; kotak diagnosis,
+               lalu perbaiki dengan <b>Reset Gangguan</b>.</p>
+            <div class="fault-btns">
+                <button type="button" id="BtnFaultElcb" class="btn btn-danger">Injeksi: ELCB Trip</button>
+                <button type="button" id="BtnFaultTor" class="btn btn-danger">Injeksi: TOR Trip</button>
+                <button type="button" id="BtnFaultSupply" class="btn btn-danger">Injeksi: Suplai Putus</button>
+                <button type="button" id="BtnFaultReset" class="btn">Reset Gangguan</button>
+            </div>
+            <p class="diagnosis-label">Diagnosis otomatis:</p>
+            <p id="teksDiagnosis" class="diagnosis" aria-live="polite">—</p>
         </div>
     </div>
 </section>
@@ -178,6 +231,7 @@
                 <tr><td>Saklar + lampu rumah</td><td id="stHouseLamp">—</td></tr>
                 <tr><td>Stopkontak</td><td id="stSocket">—</td></tr>
                 <tr><td>DC kontrol (PSU → E-stop)</td><td id="stDc">—</td></tr>
+                <tr><td>Indikator beban DC</td><td id="stDcLamp">—</td></tr>
             </tbody>
         </table>
     </div>
