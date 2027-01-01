@@ -36,6 +36,13 @@
     const lampStop  = el('lampStop');
     const lampRun   = el('lampRun');
     const lampTrip  = el('lampTrip');
+    // Phase 4C: komponen rak Phase 5 yang kini terhubung ke solver sebagai rangkaian rumah.
+    const demoSak     = el('demoSak');
+    const demoLampu   = el('demoLampu');
+    const demoStop    = el('demoStopkontak');
+    const demoElcb    = el('demoElcb');
+    const demoEstop   = el('demoEstop');
+    const demoPsu     = el('demoPsu');
     const chkTimer  = el('ChkTimer');
     const logList   = el('logList');
 
@@ -101,6 +108,17 @@
         links.push(contactLink('C3', 'C4', tor, 'aux-nc-95-96'));
         // Cabang lampu TRIP dari TOR NO 97-98 (disadap sebelum STOP agar tetap terlihat saat stop ditekan)
         links.push(contactLink('C0', 'C5', tor, 'aux-no-97-98'));
+        // Phase 4C — cabang rumah 1-fasa (disadap dari keluaran meter M.*, sebelum MCCB motor):
+        // M.R/M.N -> ELCB (in->out) -> H.L/H.N; saklar H.L->H.SW; PSU gerbang terisolasi ke DC;
+        // E-stop NC memutus DC.CTL. Lampu & stopkontak adalah load pada H.SW/H.L terhadap H.N.
+        links.push(NS.wire('M.R', 'H.EINL', 'rumah-sumber-L'));
+        links.push(NS.wire('M.N', 'H.EINN', 'rumah-sumber-N'));
+        links.push(contactLink('H.EINL', 'H.L', demoElcb, 'main-L'));
+        links.push(contactLink('H.EINN', 'H.N', demoElcb, 'main-N'));
+        links.push(contactLink('H.L', 'H.SW', demoSak, 'main-1'));
+        links.push(contactLink('H.L', 'DC.P', demoPsu, 'gate-dc-plus'));
+        links.push(contactLink('H.N', 'DC.N', demoPsu, 'gate-dc-minus'));
+        links.push(contactLink('DC.P', 'DC.CTL', demoEstop, 'aux-nc-11-12'));
 
         return NS.createNetlist({
             nets,
@@ -124,7 +142,10 @@
                 { id: 'lamp-run', terminals: ['C4', 'B.N'], needs: 'all' },
                 { id: 'lamp-trip', terminals: ['C5', 'B.N'], needs: 'all' },
                 // Lampu STOP = indikator "disuplai tapi berhenti": bukan load pasif, maka check kustom.
-                { id: 'lamp-stop', terminals: [], check: (live, results) => live.has('C0') && !(results.motor && results.motor.energized) }
+                { id: 'lamp-stop', terminals: [], check: (live, results) => live.has('C0') && !(results.motor && results.motor.energized) },
+                // Phase 4C: beban rumah — lampu lewat saklar, stopkontak langsung dari H.L.
+                { id: 'house-lamp', terminals: ['H.SW', 'H.N'] },
+                { id: 'house-socket', terminals: ['H.L', 'H.N'] }
             ]
         });
     }
@@ -233,7 +254,14 @@
         A.driveLamp(lampRun, !!res.loads['lamp-run'].energized);
         A.driveLamp(lampTrip, !!res.loads['lamp-trip'].energized);
         A.driveLamp(lampStop, !!res.loads['lamp-stop'].energized);
-        A.driveMeterLoad(meter, motorRun ? 5800 : 0);
+        // Phase 4C: output rumah — lampu mengikuti solver; meter membaca motor + rumah.
+        const houseLampOn = !!(res.loads['house-lamp'] && res.loads['house-lamp'].energized);
+        const houseSocketLive = !!(res.loads['house-socket'] && res.loads['house-socket'].energized);
+        const lampWatt = houseLampOn ? (parseFloat(demoLampu.watt) || 0) : 0;
+        const socketWatt = houseSocketLive ? (parseFloat(demoStop.loadWatt) || 0) : 0;
+        const houseWatt = lampWatt + socketWatt;
+        if (demoLampu) A.driveLamp(demoLampu, houseLampOn);
+        A.driveMeterLoad(meter, (motorRun ? 5800 : 0) + houseWatt);
         if (kabelBebas) kabelBebas.perbaruiEnergized(res); // Phase 3: cahaya alir kabel bebas
 
         /* ---- tampilan panel ---- */
@@ -254,11 +282,32 @@
         el('stTor').innerHTML = tor.isTripped ? '<span class="st-bad">TRIP</span>' : onOff(!!tor.isNc95_96Closed);
         el('stTimer').innerHTML = !timerDipakai() ? '<span class="st-off">tidak dipakai</span>' : onOff(timerPass);
         el('stMotor').innerHTML = motorRun ? '<span class="st-on">JALAN (CW)</span>' : '<span class="st-off">BERHENTI</span>';
-        el('stLoad').textContent = motorRun ? '≈ 5.800 W' : '0 W';
+        el('stLoad').textContent = (motorRun ? 5800 : 0) + houseWatt === 0
+            ? '0 W'
+            : (motorRun && houseWatt > 0
+                ? '≈ ' + ((5800 + houseWatt).toLocaleString('id-ID')) + ' W (motor 5.800 + rumah ' + houseWatt + ')'
+                : '≈ ' + (((motorRun ? 5800 : 0) + houseWatt).toLocaleString('id-ID')) + ' W');
         const stShort = el('stShort');
         if (stShort) stShort.innerHTML = res.shorts.length
             ? '<span class="st-bad">ADA — ' + res.shorts[0].potentials.join('–') + '</span>'
             : '<span class="st-off">TIDAK</span>';
+
+        // Phase 4C: status rangkaian rumah & DC kontrol.
+        const stElcb = el('stElcb');
+        if (stElcb) stElcb.innerHTML = demoElcb.isTripped
+            ? '<span class="st-bad">TRIP</span>' : onOff(!!demoElcb.isConducting);
+        const stHouseLamp = el('stHouseLamp');
+        if (stHouseLamp) stHouseLamp.innerHTML = houseLampOn
+            ? '<span class="st-on">MENYALA — ' + lampWatt + ' W</span>' : '<span class="st-off">padam</span>';
+        const stSocket = el('stSocket');
+        if (stSocket) stSocket.innerHTML = !houseSocketLive
+            ? '<span class="st-off">mati</span>'
+            : (socketWatt > 0 ? '<span class="st-on">' + socketWatt + ' W</span>' : '<span class="st-off">bertegangan, kosong</span>');
+        const stDc = el('stDc');
+        if (stDc) stDc.innerHTML = live.has('DC.CTL')
+            ? '<span class="st-on">12V OK</span>'
+            : (!demoPsu.isConducting ? '<span class="st-off">PSU OFF</span>'
+                : (demoEstop.isPressed ? '<span class="st-bad">E-STOP PUTUS</span>' : '<span class="st-off">mati</span>'));
 
         const pill = el('statusPill');
         pill.className = 'status-pill';
@@ -268,12 +317,17 @@
         else if (supply)                    { pill.textContent = 'SIAGA (suplai ada, motor berhenti)'; }
         else                                { pill.classList.add('is-off');  pill.textContent = 'TIDAK ADA SUPLAI'; }
 
-        const key = [supply, coilLive, motorRun, tor.isTripped, timerPass, res.shorts.length > 0, res.converged].join('|');
+        const key = [supply, coilLive, motorRun, tor.isTripped, timerPass, res.shorts.length > 0, res.converged,
+                     houseLampOn, houseSocketLive && socketWatt > 0, demoElcb.isTripped, demoEstop.isPressed, demoPsu.isConducting].join('|');
         if (key !== lastStateKey) {
             if (lastStateKey !== '') {
                 if (!res.converged)                    log('⚠ Solver mencapai batas iterasi tanpa titik setimbang.');
                 else if (res.shorts.length)            { /* sudah dicatat saat episode dimulai */ }
                 else if (tor.isTripped)                log('TOR trip → kontak 95–96 putus → koil KM1 lepas → motor berhenti.');
+                else if (demoElcb.isTripped)           log('ELCB trip → jalur rumah H.L/H.N putus → lampu, stopkontak & DC kontrol mati.');
+                else if (demoEstop.isPressed && demoPsu.isConducting && live.has('H.L'))
+                                                       log('E-stop ditekan → NC 11–12 membuka → jalur DC kontrol (DC.CTL) putus; AC rumah tidak terpengaruh.');
+                else if (houseLampOn)                  log('Lampu rumah menyala (saklar ON, ELCB sehat).');
                 else if (motorRun)                     log('Motor jalan. Kontaktor KM1 menarik (L1–L2–L3 ke motor).');
                 else if (coilLive && !motorRun)        log('Koil KM1 bertegangan, menunggu kontak daya…');
                 else if (supply)                       log('Suplai ada. Tekan START untuk menjalankan motor.');
@@ -297,7 +351,9 @@
     const schedule = () => scheduler.schedule();
 
     ['button-change', 'contactor-change', 'breaker-change',
-     'tor-change', 'meter-change', 'timer-change'].forEach((name) => {
+     'tor-change', 'meter-change', 'timer-change',
+     // Phase 4C: event komponen rumah & kontrol ikut memicu solve ulang.
+     'switch-change', 'lamp-load-change', 'socket-change', 'elcb-change', 'estop-change', 'psu-change'].forEach((name) => {
         document.addEventListener(name, function (e) {
             const d = e.detail || {};
             if (name === 'button-change') {
@@ -373,6 +429,7 @@
         terminalNet: TERMINAL_NET,
         adapter: A,
         solver: NS,
-        meter, mccb, mcb3p, km, tor, motor, pbStop, pbStart, timer
+        meter, mccb, mcb3p, km, tor, motor, pbStop, pbStart, timer,
+        demoSak, demoLampu, demoStop, demoElcb, demoEstop, demoPsu
     };
 })();

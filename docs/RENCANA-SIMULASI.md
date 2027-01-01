@@ -132,11 +132,21 @@ Melepas START sebelum jeda selesai membatalkan timer — sama seperti rangkaian 
 Catatan: timer fisiknya 12 V DC (pin 13–14) — di panel digambar sebagai kotak logika kontrol;
 di Phase 5 bisa ditambah komponen catu daya kontrol 220 V AC → 12 V DC agar gambarnya utuh.
 
-### 4C. Instalasi listrik rumah 1-phase (target utama berikutnya)
-`pln-kwh-meter` → MCB utama 2P (`abb-mcb-2p`) → cabang-cabang `<abb-mcb>` 1P →
-saklar + lampu, stopkontak + beban (setrika/kipas dsb. dalam watt) → `meter.loadWatt` = jumlah beban aktif.
-Perlu komponen baru Phase 5 (saklar, lampu beban, stopkontak). Skenario uji: nyalakan 2 grup,
-matikan MCB satu grup, beban grup lain tetap menyala; total watt di meter berubah.
+### 4C. Instalasi listrik rumah 1-phase ✅ SELESAI (cabang rumah di solver utama)
+
+Yang terhubung di halaman (bukan pajangan): keluaran meter `M.R/M.N` → **ELCB** (`H.EIN*→H.L/H.N`) →
+**saklar** (`H.L→H.SW`) → **lampu beban** (load `house-lamp`, `lit` digerakkan solver) dan
+**stopkontak** (load `house-socket` terhadap `H.L/H.N`, daya mengikuti `loadWatt` yang disetel);
+**PSU** gerbang terisolasi `H.L/H.N → DC.P/DC.N`, **E-stop** NC memutus `DC.CTL`.
+`meter.loadWatt` = motor (5800 bila jalan) + lampu + stopkontak bertegangan; baris status
+ELCB/saklar-lampu/stopkontak/DC tampil di panel monitor.
+Perbedaan dari sketsa awal: MCB utama 2P + grup MCB 1P belum dipakai di cabang ini
+(ELCB bertindak sebagai pengaman utama rumah) — grup-grup MCB adalah pengembangan lanjutan.
+
+Skenario uji (terotomatisasi di `npm test`, bagian [11]): saklar on/off menghidupkan/memadamkan
+lampu via solver; stopkontak 350 W terbaca di meter; ELCB trip mematikan seluruh jalur rumah
+termasuk DC; E-stop memutus DC.CTL saja; PSU off mematikan DC saja; meter off mematikan rumah.
+Total: **143 PASS, 0 FAIL** (127 uji sebelumnya tetap lulus).
 
 ### 4D. Star-delta starter
 Butuh KM utama + KM star + KM delta (pakai ulang `<schneider-contactor>` 3× dan
@@ -193,7 +203,7 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 | 2 | Mesin netlist | 2–4 hari | ✅ selesai (`simulasi/netlist.js` + `adapter.js`) |
 | 3 | Kanvas + kabel bebas | 3–5 hari | ✅ selesai (`simulasi/kabel-bebas.js`) |
 | 4A/4B | DOL + timer | — | ✅ `simulasi/` |
-| 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ❌ |
+| 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ✅ selesai (cabang rumah terhubung solver; grup MCB 1P/2P belum) |
 | 4D | Star-delta | 2–3 hari | ❌ |
 | 4E | Skenario gangguan | 1 hari | ⚠️ TOR trip sudah bisa |
 | 5 | Komponen baru | 2–4 hari/kelompok | ⚠️ sebagian: 6 komponen dasar rumah & kontrol selesai; sisanya (sumber 3F, saklar tukar, beban katalog, dll.) belum |

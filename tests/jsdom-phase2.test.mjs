@@ -526,6 +526,63 @@ check('kabel-bebas: registry memuat demoPsu|DC+ -> DC.P dan demoElcb|out-L -> H.
   demoElcb.reset(); demoSak.state = 'off'; demoStop.loadWatt = 0;
 }
 
+console.log('\n[11] Phase 4C: rangkaian rumah rak terhubung solver');
+const stTxt = (id) => window.document.getElementById(id)?.textContent || '';
+check('solver utama kini mengenal load house-lamp & house-socket',
+  !!S.hasilTerakhir()?.loads?.['house-lamp'] && !!S.hasilTerakhir()?.loads?.['house-socket']);
+check('baseline: lampu padam & meter 0 (motor berhenti, saklar off, stopkontak kosong)',
+  demoLampu.lit === false && meter.loadWatt === 0, `lit=${demoLampu.lit} watt=${meter.loadWatt}`);
+
+demoSak.state = 'on'; await tick();
+check('saklar ON -> lampu rumah menyala oleh solver & meter membaca 60W',
+  demoLampu.lit === true && S.hasilTerakhir().loads['house-lamp'].energized === true &&
+  meter.loadWatt === 60 && stTxt('stHouseLamp').includes('MENYALA'),
+  `lit=${demoLampu.lit} meterW=${meter.loadWatt} st=${stTxt('stHouseLamp')}`);
+demoSak.state = 'off'; await tick();
+check('saklar OFF -> lampu padam & meter kembali 0', demoLampu.lit === false && meter.loadWatt === 0);
+
+demoStop.loadWatt = 350; await tick();
+check('stopkontak berbeban 350W -> terbaca di status & meter',
+  S.hasilTerakhir().loads['house-socket'].energized === true && meter.loadWatt === 350 && stTxt('stSocket').includes('350'),
+  `meterW=${meter.loadWatt} st=${stTxt('stSocket')}`);
+demoSak.state = 'on'; await tick();
+check('saklar + stopkontak bersamaan -> meter 410W (60 lampu + 350 stopkontak)',
+  demoLampu.lit === true && meter.loadWatt === 410, `lit=${demoLampu.lit} meterW=${meter.loadWatt}`);
+
+demoElcb.trip(); await tick();
+check('ELCB trip -> jalur rumah mati total (H.L, lampu, DC.P, meter 0)',
+  S.hasilTerakhir().energized.has('H.L') === false && S.hasilTerakhir().energized.has('DC.P') === false &&
+  demoLampu.lit === false && meter.loadWatt === 0 && stTxt('stElcb').includes('TRIP'),
+  `stElcb=${stTxt('stElcb')} meterW=${meter.loadWatt}`);
+demoElcb.reset(); await tick();
+check('ELCB reset -> rumah pulih (lampu menyala lagi karena saklar masih ON)',
+  demoLampu.lit === true && meter.loadWatt === 410, `lit=${demoLampu.lit} meterW=${meter.loadWatt}`);
+
+check('sebelum E-stop: DC.CTL bertegangan', S.hasilTerakhir().energized.has('DC.CTL') === true && stTxt('stDc').includes('OK'));
+demoEstop.pressed = true; await tick();
+check('E-stop ditekan -> DC.CTL putus, DC.P & AC rumah tetap hidup',
+  S.hasilTerakhir().energized.has('DC.CTL') === false && S.hasilTerakhir().energized.has('DC.P') === true &&
+  demoLampu.lit === true && stTxt('stDc').includes('E-STOP'),
+  `stDc=${stTxt('stDc')}`);
+demoEstop.pressed = false; await tick();
+check('E-stop dilepas -> DC kontrol pulih', S.hasilTerakhir().energized.has('DC.CTL') === true && stTxt('stDc').includes('OK'));
+
+demoPsu.state = 'off'; await tick();
+check('PSU OFF -> DC mati tetapi lampu AC rumah tetap menyala',
+  S.hasilTerakhir().energized.has('DC.P') === false && demoLampu.lit === true && stTxt('stDc').includes('PSU OFF'));
+demoPsu.state = 'on'; await tick();
+check('PSU ON lagi -> DC.CTL hidup kembali', S.hasilTerakhir().energized.has('DC.CTL') === true);
+
+meter.state = 'off'; await tick();
+check('meter OFF (sumber rumah) -> H.L mati, lampu padam, stopkontak mati',
+  S.hasilTerakhir().energized.has('H.L') === false && demoLampu.lit === false && stTxt('stSocket').includes('mati'));
+meter.state = 'on'; await tick();
+check('meter ON lagi -> rumah pulih oleh solver', demoLampu.lit === true && meter.loadWatt === 410);
+
+demoSak.state = 'off'; demoStop.loadWatt = 0; await tick();
+check('akhir Phase 4C bersih: lampu padam, meter 0, ELCB/stopkontak tidak berbeban',
+  demoLampu.lit === false && meter.loadWatt === 0 && stTxt('stSocket').includes('kosong'));
+
 console.log(`\n=== HASIL: ${pass} PASS, ${fail} FAIL ===`);
 if (errors.length) { console.log('\nError halaman selama tes:'); errors.slice(0, 8).forEach((e) => console.log(' -', e)); }
 window.close();
