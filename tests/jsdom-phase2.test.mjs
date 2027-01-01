@@ -583,6 +583,106 @@ demoSak.state = 'off'; demoStop.loadWatt = 0; await tick();
 check('akhir Phase 4C bersih: lampu padam, meter 0, ELCB/stopkontak tidak berbeban',
   demoLampu.lit === false && meter.loadWatt === 0 && stTxt('stSocket').includes('kosong'));
 
+console.log('\n[12] Phase 6: beban DC nyata, preset stopkontak, mode belajar');
+const demoDcLamp = window.document.getElementById('demoDcLamp');
+const selPreset = window.document.getElementById('SelPresetStopkontak');
+const langkahDone = (id) => window.document.getElementById(id)?.classList.contains('done') === true;
+const pilihPreset = async (v) => {
+  selPreset.value = v;
+  selPreset.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await tick();
+};
+demoElcb.reset(); demoEstop.pressed = false; demoPsu.state = 'on'; meter.state = 'on';
+demoSak.state = 'off'; demoStop.loadWatt = 0; tor.reset(); await tick();
+
+check('solver mengenal load dc-indicator (beban DC nyata dari DC.CTL)',
+  !!S.hasilTerakhir()?.loads?.['dc-indicator'] && demoDcLamp && demoDcLamp.getAttribute('voltage') === '12V DC');
+check('indikator DC menyala saat DC.CTL hidup (PSU on, ELCB sehat, E-stop lepas)',
+  demoDcLamp.lit === true && S.hasilTerakhir().energized.has('DC.CTL') === true && stTxt('stDcLamp').includes('MENYALA'),
+  `lit=${demoDcLamp.lit} st=${stTxt('stDcLamp')}`);
+demoEstop.pressed = true; await tick();
+check('E-stop ditekan -> indikator DC padam (DC.CTL putus), DC.P tetap live',
+  demoDcLamp.lit === false && S.hasilTerakhir().loads['dc-indicator'].energized === false &&
+  S.hasilTerakhir().energized.has('DC.P') === true && stTxt('stDcLamp').includes('padam'));
+demoEstop.pressed = false; await tick();
+check('E-stop dilepas -> indikator DC menyala lagi', demoDcLamp.lit === true);
+demoPsu.state = 'off'; await tick();
+check('PSU OFF -> indikator DC padam', demoDcLamp.lit === false && S.hasilTerakhir().energized.has('DC.CTL') === false);
+demoPsu.state = 'on'; await tick();
+
+check('dropdown preset stopkontak ada & memuat opsi 0/60/350/800/1500',
+  !!selPreset && selPreset.options.length >= 5 &&
+  ['0', '60', '350', '800', '1500'].every((v) => [...selPreset.options].some((o) => o.value === v)));
+await pilihPreset('800');
+check('preset 800W dipilih -> beban stopkontak 800W terbaca di meter',
+  demoStop.loadWatt === 800 && meter.loadWatt === 800 && stTxt('stSocket').includes('800'),
+  `meterW=${meter.loadWatt} st=${stTxt('stSocket')}`);
+await pilihPreset('0');
+check('preset 0W -> stopkontak kosong & meter kembali 0', demoStop.loadWatt === 0 && meter.loadWatt === 0 && stTxt('stSocket').includes('kosong'));
+demoStop.loadWatt = 350; await tick();
+check('daya stopkontak diset programmatis 350 -> dropdown preset ikut tersinkron',
+  selPreset.value === '350', `sel=${selPreset.value}`);
+await pilihPreset('0');
+
+window.document.getElementById('BtnResetPraktik').click(); await tick();
+check('reset praktikum: jejak STOP (D4) terhapus, langkah suplai (D1) tetap tercentang',
+  langkahDone('langkah-d1') === true && langkahDone('langkah-d4') === false);
+pbStart.setPressed(true); await tick(); pbStart.setPressed(false); await tick();
+check('D2+D3 tercentang: motor jalan & tetap jalan sesudah START dilepas (seal-in)',
+  motor.state === 'forward' && langkahDone('langkah-d2') === true && langkahDone('langkah-d3') === true);
+pbStop.setPressed(true); await tick();
+check('D4 tercentang: STOP ditekan sesudah jalan -> motor berhenti',
+  motor.state === 'stop' && langkahDone('langkah-d4') === true);
+pbStop.setPressed(false); await tick();
+pbStart.setPressed(true); await tick(); pbStart.setPressed(false); await tick();
+demoSak.state = 'on'; await tick();
+check('R1+R2 tercentang: ELCB sehat & lampu rumah menyala oleh solver',
+  langkahDone('langkah-r1') === true && langkahDone('langkah-r2') === true && demoLampu.lit === true);
+await pilihPreset('800');
+check('R3 tercentang: preset 800W -> meter = motor 5800 + lampu 60 + stopkontak 800',
+  langkahDone('langkah-r3') === true && meter.loadWatt === 6660, `meterW=${meter.loadWatt}`);
+demoEstop.pressed = true; await tick();
+check('R4 tercentang: E-stop -> indikator DC padam tetapi lampu AC tetap menyala',
+  langkahDone('langkah-r4') === true && demoDcLamp.lit === false && demoLampu.lit === true);
+check('progres praktikum 8/8 saat semua langkah terpenuhi', stTxt('progresPraktik').includes('8/8'),
+  stTxt('progresPraktik'));
+demoEstop.pressed = false; demoSak.state = 'off'; await pilihPreset('0');
+pbStop.setPressed(true); await tick(); pbStop.setPressed(false); await tick();
+
+// Troubleshooting: injeksi gangguan lewat tombol mode belajar.
+window.document.getElementById('BtnFaultElcb').click(); await tick();
+check('tombol Injeksi ELCB: ELCB trip, H.L & indikator DC mati, diagnosis menyebut ELCB',
+  demoElcb.isTripped === true && S.hasilTerakhir().energized.has('H.L') === false &&
+  demoDcLamp.lit === false && stTxt('teksDiagnosis').includes('ELCB'),
+  `diag=${stTxt('teksDiagnosis')}`);
+window.document.getElementById('BtnFaultReset').click(); await tick();
+check('Reset Gangguan memulihkan ELCB (DC.CTL hidup & indikator menyala lagi)',
+  demoElcb.isTripped === false && S.hasilTerakhir().energized.has('DC.CTL') === true && demoDcLamp.lit === true);
+
+pbStart.setPressed(true); await tick(); pbStart.setPressed(false); await tick();
+window.document.getElementById('BtnFaultTor').click(); await tick();
+check('tombol Injeksi TOR: TOR trip -> motor berhenti, diagnosis menyebut TOR',
+  tor.isTripped === true && motor.state === 'stop' && stTxt('teksDiagnosis').includes('TOR'),
+  `diag=${stTxt('teksDiagnosis')}`);
+window.document.getElementById('BtnFaultReset').click(); await tick();
+check('Reset Gangguan me-reset TOR (motor tetap berhenti, perlu START lagi)',
+  tor.isTripped === false && motor.state === 'stop');
+
+window.document.getElementById('BtnFaultSupply').click(); await tick();
+check('tombol Injeksi Suplai Putus: meter off, P.R mati, diagnosis menyebut meter',
+  meter.isConducting === false && S.hasilTerakhir().energized.has('P.R') === false &&
+  stTxt('teksDiagnosis').includes('meter'),
+  `diag=${stTxt('teksDiagnosis')}`);
+window.document.getElementById('BtnFaultReset').click(); await tick();
+check('Reset Gangguan menghidupkan suplai kembali (pill SIAGA)',
+  meter.isConducting === true && pill().includes('SIAGA'), pill());
+
+demoSak.state = 'off'; demoStop.loadWatt = 0; demoEstop.pressed = false; demoPsu.state = 'on';
+demoElcb.reset(); tor.reset(); await tick();
+check('akhir Phase 6 bersih: meter 0, lampu padam, stopkontak kosong, indikator DC sehat menyala',
+  meter.loadWatt === 0 && demoLampu.lit === false && stTxt('stSocket').includes('kosong') &&
+  demoDcLamp.lit === true && selPreset.value === '0');
+
 console.log(`\n=== HASIL: ${pass} PASS, ${fail} FAIL ===`);
 if (errors.length) { console.log('\nError halaman selama tes:'); errors.slice(0, 8).forEach((e) => console.log(' -', e)); }
 window.close();

@@ -184,6 +184,19 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 
 ## Phase 6 — Uji, aksesibilitas, dokumentasi (2–3 hari)
 
+### SELESAI sebagian (2026, polish & mode belajar dasar)
+- ✅ **Beban DC nyata dari DC.CTL**: pilot-lamp 12V (`<industrial-pilot-lamp id="demoDcLamp">`, panel 4)
+  sebagai load solver `dc-indicator` (DC.CTL–DC.N); menyala hanya bila PSU on + ELCB sehat + E-stop lepas.
+- ✅ **Preset beban stopkontak** di UI: dropdown (`SelPresetStopkontak`) 0/60/120/350/800/1500 W,
+  tersinkron dua arah dengan `demoStopkontak.loadWatt`.
+- ✅ **Praktikum Terpandu**: checklist 8 langkah (D1–D4 DOL, R1–R4 rumah/DC) tercentang otomatis
+  oleh solver + bar progres + tombol reset (`BtnResetPraktik`).
+- ✅ **Troubleshooting**: tombol injeksi gangguan ELCB trip / TOR trip / suplai putus (meter off)
+  + Reset Gangguan, dengan kotak diagnosis otomatis mengikuti gejala solver.
+- ✅ Uji otomatis [12] di `npm test` (+23 uji): **166 PASS, 0 FAIL** (143 uji sebelumnya tetap lulus).
+- Sisa Phase 6 lama (di bawah) belum dikerjakan: keyboard/ARIA, `disconnectedCallback`,
+  panduan bergambar per skenario, regresi 4D/4E.
+
 - [ ] Uji regresi per skenario (4A–4E) sebagai checklist; idealnya uji otomatis headless
       (klik/atur state komponen di DOM, baca keadaan akhir) karena komponen bekerja tanpa server.
 - [ ] Keyboard: `tabindex` + `Enter/Space` pada MCB, push button, kontaktor; `aria-label` keadaan
@@ -207,7 +220,7 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 | 4D | Star-delta | 2–3 hari | ❌ |
 | 4E | Skenario gangguan | 1 hari | ⚠️ TOR trip sudah bisa |
 | 5 | Komponen baru | 2–4 hari/kelompok | ⚠️ sebagian: 6 komponen dasar rumah & kontrol selesai; sisanya (sumber 3F, saklar tukar, beban katalog, dll.) belum |
-| 6 | Uji & polish | 2–3 hari | ❌ |
+| 6 | Uji & polish | 2–3 hari | ⚠️ sebagian: beban DC nyata, preset stopkontak, Praktikum Terpandu & Troubleshooting selesai (166 PASS); keyboard/ARIA & panduan bergambar belum |
 
 **Risiko utama & mitigasinya**
 
