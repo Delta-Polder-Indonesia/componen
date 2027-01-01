@@ -54,7 +54,8 @@
     let lastResult = null;
     let faultActive = false;
     // Phase 6: jejak praktikum terpandu yang tak bisa dibaca dari keadaan sesaat.
-    let pernahJalan = false;   // motor sempat berjalan (langkah D2/D3/D4)
+    let pernahJalan = false;   // motor sempat berjalan (langkah D2 tercatat selesai)
+    let pernahSealIn = false;  // motor sempat tetap jalan sesudah START dilepas (langkah D3)
     let pernahStop = false;    // STOP ditekan sesudah motor jalan (langkah D4)
 
     /* ---------------- bangun netlist skenario dari kontak adapter ---------------- */
@@ -233,15 +234,21 @@
 
     /* ---------------- Phase 6: mode belajar ---------------- */
     function perbaruiPraktikum(k) {
+        // D2/D3 memakai jejak pencapaian (tetap tercentang sesudah motor berhenti);
+        // label "sedang aktif" di bawahnya menunjukkan keadaan sesaat secara terpisah.
         const langkah = {
             'langkah-d1': k.supply,
-            'langkah-d2': k.motorRun,
-            'langkah-d3': k.motorRun && !pbStart.isPressed,
+            'langkah-d2': pernahJalan,
+            'langkah-d3': pernahSealIn,
             'langkah-d4': pernahStop,
             'langkah-r1': !!demoElcb.isConducting,
             'langkah-r2': k.houseLampOn,
             'langkah-r3': k.socketWatt > 0,
             'langkah-r4': demoEstop.isPressed && k.live.has('DC.P') && !k.live.has('DC.CTL') && k.houseLampOn
+        };
+        const sedangAktif = {
+            'langkah-d2': k.motorRun,
+            'langkah-d3': k.motorRun && !pbStart.isPressed
         };
         let done = 0;
         Object.keys(langkah).forEach((id) => {
@@ -251,6 +258,10 @@
             li.classList.toggle('done', on);
             const tanda = li.querySelector('.langkah-tanda');
             if (tanda) tanda.textContent = on ? '☑' : '☐';
+            const aktifSaatIni = !!sedangAktif[id];
+            li.classList.toggle('sedang-aktif', aktifSaatIni);
+            const status = li.querySelector('.langkah-status');
+            if (status) status.textContent = aktifSaatIni ? ' ● AKTIF SAAT INI' : '';
             if (on) done++;
         });
         const teks = el('progresPraktik');
@@ -263,22 +274,31 @@
     function perbaruiDiagnosis(k) {
         const box = el('teksDiagnosis');
         if (!box) return;
+        // Semua gejala yang AKTIF saat ini dikumpulkan dulu; bila lebih dari satu,
+        // semuanya dirinci sekaligus (bukan hanya penyebab dengan prioritas tertinggi).
+        const gejala = [];
+        if (k.res.shorts.length) gejala.push('⚠ Hubung singkat terdeteksi → MCCB trip. Lepas penyebab korslet, lalu ON-kan MCCB manual.');
+        if (demoElcb.isTripped) gejala.push('ELCB trip: jalur rumah (lampu, stopkontak) & DC kontrol mati, tetapi cabang motor masih bisa jalan. Periksa penyebabnya, lalu reset ELCB.');
+        if (tor.isTripped) gejala.push('TOR trip: motor berhenti karena kontak NC 95–96 membuka, lampu TRIP menyala. Reset TOR, lalu tekan START lagi.');
+        if (!k.live.has('M.R')) gejala.push('Suplai dari meter putus: semua cabang (motor, rumah, DC) mati. Hidupkan meter PLN.');
+        else if (!k.supply) gejala.push('Motor tidak bersuplai (MCCB/MCB 3P OFF), tetapi rumah tetap bertegangan. ON-kan MCCB + MCB 3P.');
+        if (demoEstop.isPressed && demoPsu.isConducting) gejala.push('E-stop memutus jalur DC: DC.CTL putus → indikator DC padam, tetapi AC rumah & motor tidak terpengaruh. Lepas E-stop untuk memulihkan DC.');
+        if (!demoPsu.isConducting) gejala.push('PSU kontrol OFF: tidak ada tegangan DC di DC.CTL. Hidupkan PSU.');
+
         let teks;
-        if (k.res.shorts.length)            teks = '⚠ Hubung singkat terdeteksi → MCCB trip. Lepas penyebab korslet, lalu ON-kan MCCB manual.';
-        else if (demoElcb.isTripped)        teks = 'ELCB trip: jalur rumah (lampu, stopkontak) & DC kontrol mati, tetapi cabang motor masih bisa jalan. Periksa penyebabnya, lalu reset ELCB.';
-        else if (tor.isTripped && k.live.has('P.R'))
-                                            teks = 'TOR trip: motor berhenti karena kontak NC 95–96 membuka, lampu TRIP menyala. Reset TOR, lalu tekan START lagi.';
-        else if (!k.live.has('M.R'))        teks = 'Suplai dari meter putus: semua cabang (motor, rumah, DC) mati. Hidupkan meter PLN.';
-        else if (demoEstop.isPressed && demoPsu.isConducting)
-                                            teks = 'E-stop memutus jalur DC: DC.CTL putus → indikator DC padam, tetapi AC rumah & motor tidak terpengaruh. Lepas E-stop untuk memulihkan DC.';
-        else if (!demoPsu.isConducting)     teks = 'PSU kontrol OFF: tidak ada tegangan DC di DC.CTL. Hidupkan PSU.';
-        else if (!k.supply)                 teks = 'Motor tidak bersuplai (MCCB/MCB 3P OFF), tetapi rumah tetap bertegangan. ON-kan MCCB + MCB 3P.';
-        else if (k.motorRun)                teks = 'Semua normal: motor jalan, rumah & DC kontrol bertegangan.';
-        else                                teks = 'Siaga: suplai ada. Tekan START untuk menjalankan motor; pakai saklar/preset stopkontak untuk sisi rumah.';
+        if (gejala.length > 1) {
+            teks = '⚠ ' + gejala.length + ' gejala aktif sekaligus — perbaiki satu per satu:\n• ' + gejala.join('\n• ');
+        } else if (gejala.length === 1) {
+            teks = gejala[0];
+        } else if (k.motorRun) {
+            teks = 'Semua normal: motor jalan, rumah & DC kontrol bertegangan.';
+        } else {
+            teks = 'Siaga: suplai ada. Tekan START untuk menjalankan motor; pakai saklar/preset stopkontak untuk sisi rumah.';
+        }
         box.textContent = teks;
     }
 
-    function resetPraktikum() { pernahJalan = false; pernahStop = false; }
+    function resetPraktikum() { pernahJalan = false; pernahSealIn = false; pernahStop = false; }
 
     /* ---------------- solve + terapkan output + render ---------------- */
     function solveAndRender() {
@@ -325,6 +345,7 @@
         if (demoDcLamp) A.driveLamp(demoDcLamp, dcLampOn);
         // Jejak praktikum: motor sempat jalan, lalu STOP ditekan.
         if (motorRun) pernahJalan = true;
+        if (motorRun && !pbStart.isPressed) pernahSealIn = true;
         if (pbStop.isPressed && pernahJalan) pernahStop = true;
         A.driveMeterLoad(meter, (motorRun ? 5800 : 0) + houseWatt);
         if (kabelBebas) kabelBebas.perbaruiEnergized(res); // Phase 3: cahaya alir kabel bebas

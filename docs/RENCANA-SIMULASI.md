@@ -190,12 +190,17 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 - ✅ **Preset beban stopkontak** di UI: dropdown (`SelPresetStopkontak`) 0/60/120/350/800/1500 W,
   tersinkron dua arah dengan `demoStopkontak.loadWatt`.
 - ✅ **Praktikum Terpandu**: checklist 8 langkah (D1–D4 DOL, R1–R4 rumah/DC) tercentang otomatis
-  oleh solver + bar progres + tombol reset (`BtnResetPraktik`).
+  oleh solver + bar progres + tombol reset (`BtnResetPraktik`). D2/D3 kini **tetap tercatat selesai**
+  sesudah motor berhenti (jejak `pernahJalan`/`pernahSealIn`), dengan label terpisah
+  **“● AKTIF SAAT INI”** untuk keadaan sesaatnya.
 - ✅ **Troubleshooting**: tombol injeksi gangguan ELCB trip / TOR trip / suplai putus (meter off)
-  + Reset Gangguan, dengan kotak diagnosis otomatis mengikuti gejala solver.
-- ✅ Uji otomatis [12] di `npm test` (+23 uji): **166 PASS, 0 FAIL** (143 uji sebelumnya tetap lulus).
-- Sisa Phase 6 lama (di bawah) belum dikerjakan: keyboard/ARIA, `disconnectedCallback`,
-  panduan bergambar per skenario, regresi 4D/4E.
+  + Reset Gangguan, dengan kotak diagnosis otomatis mengikuti gejala solver. Bila lebih dari
+  satu gejala aktif, diagnosis merinci **semua** gejala sekaligus (daftar “N gejala aktif”),
+  bukan hanya satu penyebab berprioritas.
+- ✅ Uji otomatis [12] di `npm test` (+27 uji sejak Phase 6 awal): **170 PASS, 0 FAIL**
+  (143 uji sebelum Phase 6 tetap lulus).
+- Sisa Phase 6 lama (di bawah) belum dikerjakan: keyboard/ARIA, `disconnectedCallback` pada
+  komponen lama, panduan bergambar per skenario, dan skenario 4D (star-delta).
 
 - [ ] Uji regresi per skenario (4A–4E) sebagai checklist; idealnya uji otomatis headless
       (klik/atur state komponen di DOM, baca keadaan akhir) karena komponen bekerja tanpa server.
@@ -220,7 +225,7 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 | 4D | Star-delta | 2–3 hari | ❌ |
 | 4E | Skenario gangguan | 1 hari | ⚠️ TOR trip sudah bisa |
 | 5 | Komponen baru | 2–4 hari/kelompok | ⚠️ sebagian: 6 komponen dasar rumah & kontrol selesai; sisanya (sumber 3F, saklar tukar, beban katalog, dll.) belum |
-| 6 | Uji & polish | 2–3 hari | ⚠️ sebagian: beban DC nyata, preset stopkontak, Praktikum Terpandu & Troubleshooting selesai (166 PASS); keyboard/ARIA & panduan bergambar belum |
+| 6 | Uji & polish | 2–3 hari | ⚠️ sebagian besar (scope simulasi+docs): beban DC nyata, preset stopkontak, Praktikum Terpandu (D2/D3 lengket + indikator aktif), Troubleshooting multi-gejala, uji otomatis 170 PASS selesai; keyboard/ARIA, `disconnectedCallback` komponen lama & panduan bergambar belum |
 
 **Risiko utama & mitigasinya**
 
@@ -229,6 +234,32 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 - *Timer 12 V DC di dunia 220 V AC* → gambar sebagai kontrol logika, atau tambah PSU kontrol (Phase 5).
 - *Suara WebAudio berisik di kelas* → mute global (Phase 1/6).
 - *Rating MCB string & TOR tanpa setter `tripped`* → parse di adapter; pakai `tor.trip()/reset()`.
+
+## Status final seluruh fase (penutupan Phase 6)
+
+| Phase | Isi | Status akhir |
+|---|---|---|
+| 0 | Fondasi repo + extract komponen | ✅ `tools/extract-components.py`, README, `docs/AUDIT.md` |
+| 1 | Kontrak & adapter terminal | ✅ `simulasi/adapter.js` (terminal, kontak, driver, scheduler) |
+| 2 | Mesin netlist | ✅ `simulasi/netlist.js` — BFS iteratif, koil, load, deteksi korslet |
+| 3 | Kanvas kabel bebas | ✅ `simulasi/kabel-bebas.js` — snap terminal, validasi potensial, link ke solver |
+| 4A | DOL starter motor 3-phase | ✅ skenario utama di `simulasi/index.html` |
+| 4B | Timer ON-delay | ✅ mode timer H3Y-2 di skenario yang sama |
+| 4C | Rumah 1-phase terhubung solver | ✅ ELCB → saklar/lampu/stopkontak + PSU/E-stop/DC.CTL (grup MCB 1P/2P belum dipakai) |
+| 4D | Star-delta starter | ❌ belum dikerjakan |
+| 4E | Skenario gangguan | ⚠️ sebagian terwujud: TOR trip, korslet F–N, ELCB trip, suplai putus (mode Troubleshooting) |
+| 5 | Komponen material baru | ⚠️ sebagian: 6 dasar rumah & kontrol selesai (saklar, lampu beban, stopkontak, ELCB, E-stop, PSU); sumber 3-fasa/busbar, saklar tukar, beban katalog, dst. belum |
+| 6 | Uji, polish & mode belajar | ⚠️ sebagian besar untuk scope simulasi+docs: beban DC nyata, preset stopkontak, Praktikum Terpandu (D2/D3 lengket + indikator aktif), diagnosis multi-gejala, uji otomatis selesai; keyboard/ARIA, `disconnectedCallback` komponen lama, saklar suara global & panduan bergambar belum |
+
+**Status branch & PR:** seluruh rangkaian fase di atas berada di branch
+`arena/044c56aa-componen` di atas `main`. Saat penutupan ini diperiksa,
+`gh pr list --head arena/044c56aa-componen --state all` menghasilkan daftar kosong —
+**belum ada pull request untuk branch ini, dan belum ada merge ke `main`**. Perubahan
+penutupan Phase 6 hanya menyentuh `simulasi/` dan dokumentasi; tidak ada file
+`components/*.js` yang diubah.
+
+**Verifikasi penutupan:** `node --check` bersih untuk file JS di `simulasi/` dan `tests/`;
+`npm test` → **170 PASS, 0 FAIL** (seluruh regresi Phase 2–6).
 
 ## Cara menjalankan PoC sekarang
 

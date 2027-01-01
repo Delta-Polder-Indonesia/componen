@@ -182,14 +182,15 @@
     <div class="belajar-grid">
         <div class="kartu-belajar">
             <h3>Praktikum Terpandu</h3>
-            <p class="hint">Checklist tercentang otomatis oleh solver saat langkahnya terpenuhi. Kerjakan berurutan:
-               DOL dulu (D1–D4), lalu rumah &amp; DC (R1–R4).</p>
+            <p class="hint">Checklist tercentang otomatis oleh solver saat langkahnya terpenuhi. D2/D3 tetap tercatat
+               selesai sesudah motor berhenti — label <b>“● AKTIF SAAT INI”</b> pada D2/D3 menunjukkan keadaan sesaatnya secara terpisah.
+               Kerjakan berurutan: DOL dulu (D1–D4), lalu rumah &amp; DC (R1–R4).</p>
             <p class="progres-teks"><b id="progresPraktik">0/8 langkah</b></p>
             <div class="progres-bar"><div id="barPraktikFill" class="progres-fill"></div></div>
             <ol class="daftar-langkah">
                 <li class="langkah" id="langkah-d1"><span class="langkah-tanda">☐</span> <b>D1</b> — Suplai utama ON: klik MCCB lalu MCB 3-Phase.</li>
-                <li class="langkah" id="langkah-d2"><span class="langkah-tanda">☐</span> <b>D2</b> — Tekan START sesaat → motor jalan.</li>
-                <li class="langkah" id="langkah-d3"><span class="langkah-tanda">☐</span> <b>D3</b> — Lepas START → motor tetap jalan (seal-in 13–14 bekerja).</li>
+                <li class="langkah" id="langkah-d2"><span class="langkah-tanda">☐</span> <b>D2</b> — Tekan START sesaat → motor jalan.<span class="langkah-status" id="status-d2"></span></li>
+                <li class="langkah" id="langkah-d3"><span class="langkah-tanda">☐</span> <b>D3</b> — Lepas START → motor tetap jalan (seal-in 13–14 bekerja).<span class="langkah-status" id="status-d3"></span></li>
                 <li class="langkah" id="langkah-d4"><span class="langkah-tanda">☐</span> <b>D4</b> — Tekan STOP → motor berhenti.</li>
                 <li class="langkah" id="langkah-r1"><span class="langkah-tanda">☐</span> <b>R1</b> — ELCB rumah ON (tidak trip).</li>
                 <li class="langkah" id="langkah-r2"><span class="langkah-tanda">☐</span> <b>R2</b> — Saklar lampu ON → lampu rumah menyala.</li>

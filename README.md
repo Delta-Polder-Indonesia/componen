@@ -31,17 +31,47 @@ Detail atribut, event, terminal, dan API tiap komponen: [`docs/AUDIT.md`](docs/A
 
 ## Simulasi instalasi listrik
 
-**Bukti konsep sudah jalan** — DOL starter motor 3-phase + timer di [`simulasi/`](simulasi/) —
-dan rencana pengembangan lengkapnya ada di [`docs/RENCANA-SIMULASI.md`](docs/RENCANA-SIMULASI.md).
+Simulasi di [`simulasi/`](simulasi/) sudah jauh melampaui bukti konsep awal: DOL starter
+motor 3-phase + timer ON-delay, kabel bebas antar-terminal, rangkaian rumah 1-fasa
+(ELCB → saklar/lampu/stopkontak) dan jalur DC kontrol (PSU → E-stop → indikator beban DC)
+semuanya dihitung oleh mesin netlist (`simulasi/netlist.js`) yang membaca kontak komponen
+asli lewat `simulasi/adapter.js`. Ada juga panel **Mode Belajar**: Praktikum Terpandu
+(checklist DOL & rumah; D2/D3 tetap tercatat selesai sesudah motor berhenti, dengan label
+“AKTIF SAAT INI” terpisah) dan Troubleshooting (injeksi gangguan ELCB/TOR/suplai putus,
+diagnosis multi-gejala). Rencana & status tiap fase ada di
+[`docs/RENCANA-SIMULASI.md`](docs/RENCANA-SIMULASI.md).
 
 ```bash
 python3 -m http.server 8000
 # buka http://localhost:8000/simulasi/
+npm test   # regresi jsdom: 170 PASS, 0 FAIL (penutupan Phase 6)
 ```
 
 Cara main: ON-kan MCCB → MCB 3-Phase, tahan START (hijau) sesaat sampai motor jalan
 (seal-in 13-14 mengunci kontaktor), tekan STOP (merah) untuk berhenti.
 Aktifkan centang timer untuk melihat motor menunggu jeda, atau paksa beban lebih untuk melihat TOR trip.
+Di panel rumah, klik saklar/ELCB/E-stop/PSU dan pilih preset beban stopkontak
+(0–1500 W) — daya rumah ikut terbaca di meter.
+
+## Status pengembangan
+
+Ringkasan penutupan Phase 6 (detail di [`docs/RENCANA-SIMULASI.md`](docs/RENCANA-SIMULASI.md)):
+
+| Phase | Status |
+|---|---|
+| 0 Fondasi + extract | ✅ |
+| 1 Kontrak & adapter terminal | ✅ |
+| 2 Mesin netlist | ✅ |
+| 3 Kabel bebas (kanvas) | ✅ |
+| 4A DOL · 4B Timer · 4C Rumah 1-phase | ✅ |
+| 4D Star-delta | ❌ belum |
+| 4E Skenario gangguan | ⚠️ sebagian (TOR trip, korslet, ELCB/suplai via Troubleshooting) |
+| 5 Komponen baru (6 dasar rumah & kontrol) | ⚠️ sebagian; sisanya belum |
+| 6 Uji otomatis, beban DC, preset, Praktikum, Troubleshooting | ⚠️ sebagian besar selesai — `npm test` **170 PASS, 0 FAIL**; keyboard/ARIA & panduan bergambar belum |
+
+Semua fase itu berada di branch `arena/044c56aa-componen` di atas `main`. Saat dokumentasi
+ini ditulis, branch tersebut **belum memiliki pull request dan belum di-merge ke `main`**
+(deretan commit Phase 0–6 masih menunggu peninjauan/PR).
 
 ## Memakai komponen di halaman sendiri
 
