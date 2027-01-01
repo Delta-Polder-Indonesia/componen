@@ -129,7 +129,9 @@
         Enam material baru dengan kontrak terminal yang sama (<code>data-terminal</code> di semua terminal,
         event <code>*-change</code>, terdaftar di <code>adapter.js</code> &amp; bisa dicolok kabel bebas ke net <code>H.*</code>/<code>DC.*</code>):
         saklar tunggal, lampu beban, stopkontak, ELCB, E-stop, dan PSU kontrol DC.
-        Klik komponennya untuk mencoba (saklar/ELCB/E-stop/PSU/lampu bisa diklik). Skenario rumah penuh dibangun pada Phase 4C.
+        Komponen ini sekarang <b>terhubung ke solver</b> sebagai rangkaian rumah 1-fasa: meter → ELCB → saklar → lampu,
+        stopkontak pada jalur yang sama, dan PSU → E-stop untuk jalur DC kontrol 12V. Klik saklar/ELCB (termasuk tombol T)/E-stop/PSU
+        untuk mencoba — lampu adalah output solver (mengikuti saklar &amp; ELCB), dan daya lampu + stopkontak ikut terbaca di meter.
     </p>
     <div class="shelf">
         <div class="unit">
@@ -172,6 +174,10 @@
                 <tr><td>Motor</td><td id="stMotor">—</td></tr>
                 <tr><td>Beban terbaca meter</td><td id="stLoad">—</td></tr>
                 <tr><td>Hubung singkat (short)</td><td id="stShort">—</td></tr>
+                <tr><td>ELCB rumah</td><td id="stElcb">—</td></tr>
+                <tr><td>Saklar + lampu rumah</td><td id="stHouseLamp">—</td></tr>
+                <tr><td>Stopkontak</td><td id="stSocket">—</td></tr>
+                <tr><td>DC kontrol (PSU → E-stop)</td><td id="stDc">—</td></tr>
             </tbody>
         </table>
     </div>
