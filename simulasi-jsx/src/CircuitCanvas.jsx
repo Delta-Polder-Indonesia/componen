@@ -170,6 +170,29 @@ const KATALOG = [
 
 const katalogById = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
 
+// Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
+const KATEGORI = [
+    { nama: 'Sumber & Proteksi', ids: ['meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
+    { nama: 'Daya & Motor', ids: ['kontaktor', 'tor', 'motor'] },
+    { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
+    { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
+    { nama: 'DC Kontrol', ids: ['psu', 'estop', 'lampu-dc'] },
+];
+
+function useIsMobile() {
+    const [mobile, setMobile] = useState(
+        () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches,
+    );
+    useEffect(() => {
+        const mq = window.matchMedia('(max-width: 900px)');
+        const berubah = () => setMobile(mq.matches);
+        berubah();
+        mq.addEventListener?.('change', berubah);
+        return () => mq.removeEventListener?.('change', berubah);
+    }, []);
+    return mobile;
+}
+
 function buatPreset(jenis) {
     const specs = jenis === 'dol'
         ? [
@@ -231,8 +254,16 @@ export default function CircuitCanvas() {
     const [mouse, setMouse] = useState({ x: 0, y: 0 });
     const [terpilih, setTerpilih] = useState(null);
     const [pesan, setPesan] = useState('Klik lubang sekrup pertama, lalu klik lubang sekrup tujuan untuk memasang kabel.');
+    const isMobile = useIsMobile();
+    const [panel, setPanel] = useState({ left: true, right: true, bottom: true });
+    const [tabKiri, setTabKiri] = useState('komponen');
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const [placingType, setPlacingType] = useState(null);
+    const [mouseDiPapan, setMouseDiPapan] = useState(false);
 
     const boardRef = useRef(null);
+    const boardWrapRef = useRef(null);
     const wrapRefs = useRef({});
     const counterRef = useRef({});
     const dragRef = useRef(null);
@@ -298,8 +329,9 @@ export default function CircuitCanvas() {
         return `${inst ? inst.label : sambungan.uid} • ${sambungan.terminal}`;
     }, [byUid]);
 
-    function tambahKomponen(typeId) {
+    function tambahKomponen(typeId, posisi) {
         const katalog = katalogById[typeId];
+        if (!katalog) return null;
         counterRef.current[typeId] = (counterRef.current[typeId] || 0) + 1;
         const nomor = counterRef.current[typeId];
         const uid = `${typeId}-${nomor}`;
@@ -308,13 +340,15 @@ export default function CircuitCanvas() {
             uid,
             typeId,
             label: `${katalog.nama} ${nomor}`,
-            x: 28 + (i % 6) * 225,
-            y: 28 + Math.floor(i / 6) * 205,
+            x: posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, posisi.x)) : 28 + (i % 6) * 225,
+            y: posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, posisi.y)) : 28 + Math.floor(i / 6) * 205,
             atribut: { ...katalog.atribut },
         };
         setInstances((lama) => [...lama, inst]);
         setTerpilih(uid);
-        setPesan(`${katalog.nama} ditambahkan. Geser lewat pegangan kartu, lalu sambungkan kabel pada lubang sekrupnya.`);
+        setPlacingType(null);
+        setPesan(`${katalog.nama} ditambahkan.`);
+        return inst;
     }
 
     function hapusKomponen(uid) {
@@ -406,191 +440,438 @@ export default function CircuitCanvas() {
         setPesan('Kabel dihapus.');
     }
 
-    const jalurKabel = (a, b) => {
-        const dx = Math.max(42, Math.abs(b.x - a.x) * 0.32);
-        return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+    function duplikatKomponen(uid) {
+        const asal = byUid[uid];
+        if (!asal) return;
+        const katalog = katalogById[asal.typeId];
+        counterRef.current[asal.typeId] = (counterRef.current[asal.typeId] || 0) + 1;
+        const nomor = counterRef.current[asal.typeId];
+        const inst = {
+            ...asal,
+            uid: `${asal.typeId}-${nomor}`,
+            label: `${katalog.nama} ${nomor}`,
+            x: Math.min(LEBAR_PAPAN - 140, asal.x + 42),
+            y: Math.min(TINGGI_PAPAN - 140, asal.y + 42),
+            atribut: { ...asal.atribut },
+        };
+        setInstances((lama) => [...lama, inst]);
+        setTerpilih(inst.uid);
+    }
+
+    function hapusTerpilih() {
+        if (!terpilih) return;
+        if (byUid[terpilih]) hapusKomponen(terpilih);
+        else hapusKabel(terpilih);
+    }
+
+    function klikPalet(typeId) {
+        if (isMobile) {
+            tambahKomponen(typeId);
+            return;
+        }
+        setPlacingType((lama) => (lama === typeId ? null : typeId));
+        setTabKiri('komponen');
+    }
+
+    useEffect(() => {
+        const padaTombol = (e) => {
+            if (e.key !== 'Escape') return;
+            setPlacingType(null);
+            setPending(null);
+        };
+        window.addEventListener('keydown', padaTombol);
+        return () => window.removeEventListener('keydown', padaTombol);
+    }, []);
+
+    function pasangkan() {
+        if (boardWrapRef.current) boardWrapRef.current.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+    }
+
+    const panelTerbuka = (sisi) => isMobile || panel[sisi];
+    const aturPanel = (sisi, terbuka) => setPanel((lama) => ({ ...lama, [sisi]: terbuka }));
+    const ubahAtribut = (uid, nama, nilai) => {
+        setInstances((lama) => lama.map((inst) => (inst.uid === uid
+            ? { ...inst, atribut: { ...inst.atribut, [nama]: nilai } }
+            : inst)));
     };
 
+    const jalurKabel = (a, b) => {
+        const midX = Math.round((a.x + b.x) / 2);
+        return a.y === b.y
+            ? `M ${a.x} ${a.y} L ${b.x} ${b.y}`
+            : `M ${a.x} ${a.y} H ${midX} V ${b.y} H ${b.x}`;
+    };
+
+    const kiriTerbuka = panelTerbuka('left');
+    const kananTerbuka = panelTerbuka('right');
+    const bawahTerbuka = panelTerbuka('bottom');
+    const kata = query.trim().toLowerCase();
+    const kategoriTersaring = KATEGORI.map((kategori) => ({
+        ...kategori,
+        items: kategori.ids
+            .map((id) => katalogById[id])
+            .filter((item) => !kata || `${item.nama} ${kategori.nama} ${item.id}`.toLowerCase().includes(kata)),
+    })).filter((kategori) => kategori.items.length > 0);
+    const instTerpilih = byUid[terpilih] || null;
+    const kabelTerpilih = wires.find((w) => w.id === terpilih) || null;
+    const jumlahSekrup = instances.reduce((total, inst) => total + (katalogById[inst.typeId]?.terminal.length || 0), 0);
+
     return (
-        <div className="rakit-app">
+        <div className={`rakit-app${kiriTerbuka ? '' : ' rakit-kiri-ciut'}${kananTerbuka ? '' : ' rakit-kanan-ciut'}${bawahTerbuka ? '' : ' rakit-bawah-ciut'}`}>
             <header className="rakit-topbar">
-                <h1>Electric Circuits Simulator</h1>
+                <div className="rakit-topbar-row">
+                    <h1 className="rakit-judul">Electric Circuits Simulator</h1>
+                    <div className="rakit-topbar-actions">
+                        <button type="button" className="btn-primary" onClick={() => muatPreset('rumah')}>Contoh Rumah</button>
+                        <button type="button" className="btn" onClick={() => muatPreset('dol')}>Contoh DOL</button>
+                        <button type="button" className="btn" disabled={!terpilih} onClick={hapusTerpilih}>Hapus</button>
+                        <button type="button" className="btn" onClick={pasangkan}>Paskan</button>
+                        <button type="button" className="btn btn-danger" onClick={bersihkan}>Kosongkan</button>
+                    </div>
+                    <span className="rakit-meta">{instances.length} komponen · {wires.length} kabel · {jumlahSekrup} sekrup</span>
+                </div>
+                <div className="rakit-statusbar">
+                    <span className="rakit-status-dot" aria-hidden="true" />
+                    <span className="rakit-status-teks">{pesan}</span>
+                    {placingType && !isMobile ? (
+                        <span className="rakit-status-mode">Menempatkan: {katalogById[placingType].nama} — klik kanvas untuk menaruh · Esc batal</span>
+                    ) : null}
+                </div>
             </header>
 
-            <section className="rakit-toolbar" aria-label="Peralatan kanvas">
-                <button type="button" className="btn" onClick={() => muatPreset('rumah')}>Contoh Rumah</button>
-                <button type="button" className="btn" onClick={() => muatPreset('dol')}>Contoh DOL</button>
-                <button type="button" className="btn btn-danger" onClick={bersihkan}>Bersihkan Kanvas</button>
-            </section>
-
-            <div className="rakit-layout">
-                <aside className="rakit-panel" aria-labelledby="judulPalet">
-                    <h2 id="judulPalet">Palet Material</h2>
-                    <div className="palet-list">
-                        {KATALOG.map((item) => (
-                            <button key={item.id} type="button" className="palet-item" onClick={() => tambahKomponen(item.id)}>
-                                <span>{item.nama}</span>
-                                <small>+ Tambah</small>
+            <aside className="rakit-panel-kiri" aria-label="Panel komponen dan contoh">
+                {kiriTerbuka ? (
+                    <>
+                        <div className="rakit-tabs" role="tablist" aria-label="Panel kiri">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tabKiri === 'komponen'}
+                                className={tabKiri === 'komponen' ? 'tab-aktif' : ''}
+                                onClick={() => {
+                                    if (tabKiri === 'komponen') setSearchOpen((v) => !v);
+                                    else { setTabKiri('komponen'); setSearchOpen(true); }
+                                }}
+                            >
+                                Komponen
                             </button>
-                        ))}
-                    </div>
-                </aside>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tabKiri === 'contoh'}
+                                className={tabKiri === 'contoh' ? 'tab-aktif' : ''}
+                                onClick={() => { setTabKiri('contoh'); setSearchOpen(false); }}
+                            >
+                                Sirkuit Contoh
+                            </button>
+                            {!isMobile ? (
+                                <button type="button" className="rakit-toggle-panel" onClick={() => aturPanel('left', false)} aria-label="Sembunyikan panel kiri" title="Sembunyikan panel">‹</button>
+                            ) : null}
+                        </div>
 
-                <section aria-labelledby="judulPapan">
-                    <div className="rakit-canvas-wrap">
-                        <div
-                            ref={boardRef}
-                            className="rakit-board"
-                            onPointerMove={(e) => {
-                                setMouse(posisiDiPapan(e));
-                                geserKomponen(e);
-                            }}
-                            onPointerDown={(e) => {
-                                if (e.target === boardRef.current) {
-                                    setPending(null);
-                                    setTerpilih(null);
-                                }
-                            }}
-                        >
-                            <h2 id="judulPapan" className="sr-only">Papan perakit listrik</h2>
+                        {tabKiri === 'komponen' && searchOpen ? (
+                            <div className="rakit-search">
+                                <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari material…" aria-label="Cari material" />
+                                {query ? <button type="button" onClick={() => setQuery('')} aria-label="Bersihkan pencarian">×</button> : null}
+                            </div>
+                        ) : null}
 
-                            <svg className="rakit-svg" aria-hidden="true">
-                                {pending && titikDari(pending) ? (
-                                    <path
-                                        d={jalurKabel(titikDari(pending), mouse)}
-                                        fill="none"
-                                        stroke="#ffb340"
-                                        strokeWidth="3"
-                                        strokeDasharray="8 7"
-                                    />
-                                ) : null}
-                                {wires.map((wire) => {
-                                    const a = titikDari(wire.from);
-                                    const b = titikDari(wire.to);
-                                    if (!a || !b) return null;
-                                    const d = jalurKabel(a, b);
-                                    const dipilih = terpilih === wire.id;
-                                    return (
-                                        <g key={wire.id}>
-                                            <path
-                                                className="rakit-kabel-hit"
-                                                d={d}
-                                                fill="none"
-                                                stroke="rgba(0,0,0,0)"
-                                                strokeWidth="16"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setTerpilih(wire.id);
-                                                    setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Hapus dari daftar kabel bila perlu.`);
-                                                }}
-                                            />
-                                            <path
-                                                d={d}
-                                                fill="none"
-                                                stroke={dipilih ? '#ffb340' : '#f97316'}
-                                                strokeWidth={dipilih ? 5 : 3.5}
-                                                strokeLinecap="round"
-                                            />
-                                        </g>
-                                    );
-                                })}
-                            </svg>
-
-                            {instances.map((inst) => {
-                                const katalog = katalogById[inst.typeId];
-                                const Tag = katalog.komponen;
-                                return (
-                                    <div
-                                        key={inst.uid}
-                                        ref={(el) => {
-                                            if (el) wrapRefs.current[inst.uid] = el;
-                                            else delete wrapRefs.current[inst.uid];
-                                        }}
-                                        className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}`}
-                                        style={{ left: inst.x, top: inst.y }}
-                                        onPointerDown={() => setTerpilih(inst.uid)}
-                                    >
-                                        <div
-                                            className="rakit-handle"
-                                            onPointerDown={(e) => mulaiGeser(e, inst)}
-                                            onPointerMove={geserKomponen}
-                                            onPointerUp={selesaiGeser}
-                                            onPointerCancel={selesaiGeser}
-                                            title="Seret untuk memindahkan komponen"
-                                        >
-                                            <span><span className="grip">⠿</span> {inst.label}</span>
-                                            <button
-                                                type="button"
-                                                className="hapus-komponen"
-                                                title="Hapus komponen"
-                                                onPointerDown={(e) => e.stopPropagation()}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    hapusKomponen(inst.uid);
-                                                }}
-                                            >
-                                                ×
-                                            </button>
+                        {tabKiri === 'komponen' ? (
+                            <div className="rakit-palet-scroll">
+                                {kategoriTersaring.length === 0 ? (
+                                    <p className="rakit-kosong">Tidak ada material cocok.</p>
+                                ) : kategoriTersaring.map((kategori) => (
+                                    <div key={kategori.nama}>
+                                        <h2 className="rakit-kategori-judul">{kategori.nama}</h2>
+                                        <div className="rakit-palet-grid">
+                                            {kategori.items.map((item) => (
+                                                <button
+                                                    key={item.id}
+                                                    type="button"
+                                                    className={`rakit-palet-item${placingType === item.id ? ' menempatkan' : ''}`}
+                                                    onClick={() => klikPalet(item.id)}
+                                                    onDoubleClick={(e) => { e.preventDefault(); tambahKomponen(item.id); }}
+                                                    title={isMobile ? `Tambah ${item.nama}` : `${item.nama}: klik lalu klik kanvas, seret ke kanvas, atau klik dua kali untuk langsung menaruh`}
+                                                    draggable={!isMobile}
+                                                    onDragStart={(e) => {
+                                                        e.dataTransfer.setData('text/plain', item.id);
+                                                        e.dataTransfer.effectAllowed = 'copy';
+                                                    }}
+                                                >
+                                                    <span className="rakit-palet-ikon" aria-hidden="true">{item.nama.slice(0, 2).toUpperCase()}</span>
+                                                    <span className="rakit-palet-nama">{item.nama}</span>
+                                                    <small>{isMobile ? '+ Tambah' : '+ Letakkan'}</small>
+                                                </button>
+                                            ))}
                                         </div>
-                                        <span className="rakit-host">
-                                            <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
-                                        </span>
                                     </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="rakit-contoh-list">
+                                <button type="button" className="rakit-contoh-item" onClick={() => muatPreset('rumah')}>
+                                    <strong>Contoh Rumah</strong>
+                                    <span>MCB, saklar, lampu, stopkontak</span>
+                                </button>
+                                <button type="button" className="rakit-contoh-item" onClick={() => muatPreset('dol')}>
+                                    <strong>Contoh DOL</strong>
+                                    <span>Motor 3 fasa, kontaktor, TOR</span>
+                                </button>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <button type="button" className="rakit-strip-btn" onClick={() => aturPanel('left', true)} aria-label="Tampilkan panel kiri" title="Panel komponen">›</button>
+                )}
+            </aside>
+
+            <main className="rakit-kanvas-area" aria-label="Kanvas perakit listrik">
+                <div
+                    ref={boardWrapRef}
+                    className={`rakit-canvas-wrap${placingType && !isMobile ? ' menempatkan' : ''}`}
+                    onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
+                    onDrop={(e) => {
+                        e.preventDefault();
+                        const id = e.dataTransfer.getData('text/plain');
+                        if (id && katalogById[id]) tambahKomponen(id, posisiDiPapan(e));
+                    }}
+                    onClick={(e) => {
+                        if (placingType && !isMobile && e.target === boardRef.current) {
+                            tambahKomponen(placingType, posisiDiPapan(e));
+                        }
+                    }}
+                >
+                    <div
+                        ref={boardRef}
+                        className="rakit-board"
+                        onPointerEnter={() => setMouseDiPapan(true)}
+                        onPointerLeave={() => setMouseDiPapan(false)}
+                        onPointerMove={(e) => {
+                            setMouse(posisiDiPapan(e));
+                            geserKomponen(e);
+                        }}
+                        onPointerDown={(e) => {
+                            if (e.target === boardRef.current) {
+                                setPending(null);
+                                setTerpilih(null);
+                            }
+                        }}
+                    >
+                        <h2 className="sr-only">Papan perakit listrik</h2>
+
+                        {placingType && mouseDiPapan && !isMobile ? (
+                            <div className="rakit-ghost" style={{ left: mouse.x, top: mouse.y }} aria-hidden="true">
+                                <span>{katalogById[placingType].nama}</span>
+                            </div>
+                        ) : null}
+
+                        <svg className="rakit-svg" aria-hidden="true">
+                            {pending && titikDari(pending) ? (
+                                <path d={jalurKabel(titikDari(pending), mouse)} fill="none" stroke="#ffb340" strokeWidth="3" strokeDasharray="8 7" />
+                            ) : null}
+                            {wires.map((wire) => {
+                                const a = titikDari(wire.from);
+                                const b = titikDari(wire.to);
+                                if (!a || !b) return null;
+                                const d = jalurKabel(a, b);
+                                const dipilih = terpilih === wire.id;
+                                return (
+                                    <g key={wire.id}>
+                                        <path
+                                            className="rakit-kabel-hit"
+                                            d={d}
+                                            fill="none"
+                                            stroke="rgba(0,0,0,0)"
+                                            strokeWidth="16"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setTerpilih(wire.id);
+                                                setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Hapus dari panel bawah bila perlu.`);
+                                            }}
+                                        />
+                                        <path d={d} fill="none" stroke={dipilih ? '#ffb340' : '#f97316'} strokeWidth={dipilih ? 5 : 3.5} strokeLinecap="round" />
+                                    </g>
                                 );
                             })}
+                        </svg>
 
-                            {instances.flatMap((inst) => {
-                                const katalog = katalogById[inst.typeId];
-                                return katalog.terminal.map((terminal) => {
-                                    const titik = titikDari({ uid: inst.uid, terminal });
-                                    if (!titik) return null;
-                                    const aktif = pending?.uid === inst.uid && pending?.terminal === terminal;
-                                    const terkabel = terminalTerpakai.has(kunciTitik(inst.uid, terminal));
-                                    return (
+                        {instances.map((inst) => {
+                            const katalog = katalogById[inst.typeId];
+                            const Tag = katalog.komponen;
+                            return (
+                                <div
+                                    key={inst.uid}
+                                    ref={(el) => {
+                                        if (el) wrapRefs.current[inst.uid] = el;
+                                        else delete wrapRefs.current[inst.uid];
+                                    }}
+                                    className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}`}
+                                    style={{ left: inst.x, top: inst.y }}
+                                    onPointerDown={() => setTerpilih(inst.uid)}
+                                >
+                                    <div
+                                        className="rakit-handle"
+                                        onPointerDown={(e) => mulaiGeser(e, inst)}
+                                        onPointerMove={geserKomponen}
+                                        onPointerUp={selesaiGeser}
+                                        onPointerCancel={selesaiGeser}
+                                        title="Seret untuk memindahkan komponen"
+                                    >
+                                        <span><span className="grip">⠿</span> {inst.label}</span>
                                         <button
-                                            key={kunciTitik(inst.uid, terminal)}
                                             type="button"
-                                            className={`rakit-terminal${aktif ? ' aktif' : ''}${terkabel ? ' terkabel' : ''}`}
-                                            style={{ left: titik.x, top: titik.y }}
-                                            title={`${inst.label} — sekrup ${terminal}`}
-                                            aria-label={`Sekrup ${terminal} pada ${inst.label}`}
+                                            className="hapus-komponen"
+                                            title="Hapus komponen"
                                             onPointerDown={(e) => e.stopPropagation()}
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                klikTerminal(inst.uid, terminal);
+                                                hapusKomponen(inst.uid);
                                             }}
                                         >
-                                            {terminal}
+                                            ×
                                         </button>
-                                    );
-                                });
-                            })}
-                        </div>
-                    </div>
-                </section>
-
-                <aside className="rakit-panel" aria-labelledby="judulKabelTerpasang">
-                    <h2 id="judulKabelTerpasang">Kabel Terpasang</h2>
-                    {wires.length === 0 ? (
-                        <p className="rakit-kosong">Belum ada kabel.</p>
-                    ) : (
-                        <ul className="rakit-daftar-kabel">
-                            {wires.map((wire) => (
-                                <li key={wire.id} className={terpilih === wire.id ? 'terpilih' : ''}>
-                                    <span>
-                                        {namaSambungan(wire.from)}
-                                        <br />
-                                        → {namaSambungan(wire.to)}
+                                    </div>
+                                    <span className="rakit-host">
+                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
                                     </span>
-                                    <button type="button" className="btn btn-danger" onClick={() => hapusKabel(wire.id)}>
-                                        Lepas
+                                </div>
+                            );
+                        })}
+
+                        {instances.flatMap((inst) => {
+                            const katalog = katalogById[inst.typeId];
+                            return katalog.terminal.map((terminal) => {
+                                const titik = titikDari({ uid: inst.uid, terminal });
+                                if (!titik) return null;
+                                const aktif = pending?.uid === inst.uid && pending?.terminal === terminal;
+                                const terkabel = terminalTerpakai.has(kunciTitik(inst.uid, terminal));
+                                return (
+                                    <button
+                                        key={kunciTitik(inst.uid, terminal)}
+                                        type="button"
+                                        className={`rakit-terminal${aktif ? ' aktif' : ''}${terkabel ? ' terkabel' : ''}`}
+                                        style={{ left: titik.x, top: titik.y }}
+                                        title={`${inst.label} — sekrup ${terminal}`}
+                                        aria-label={`Sekrup ${terminal} pada ${inst.label}`}
+                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            klikTerminal(inst.uid, terminal);
+                                        }}
+                                    >
+                                        {terminal}
                                     </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </aside>
-            </div>
+                                );
+                            });
+                        })}
+                    </div>
+                </div>
+                <div className="rakit-kanvas-hint" aria-hidden="true">
+                    {pending ? 'Klik sekrup tujuan…' : placingType ? 'Klik kanvas untuk menaruh…' : 'Geser kartu · klik sekrup untuk kabel'}
+                </div>
+            </main>
+
+            <aside className="rakit-panel-kanan" aria-label="Inspector">
+                {kananTerbuka ? (
+                    <>
+                        <div className="rakit-panel-head">
+                            <h2>Inspector</h2>
+                            {!isMobile ? (
+                                <button type="button" className="rakit-toggle-panel" onClick={() => aturPanel('right', false)} aria-label="Sembunyikan inspector" title="Sembunyikan">›</button>
+                            ) : null}
+                        </div>
+                        {instTerpilih ? (
+                            <div className="rakit-inspector">
+                                <div className="rakit-inspector-judul">
+                                    <strong>{instTerpilih.label}</strong>
+                                    <span>{katalogById[instTerpilih.typeId].nama}</span>
+                                </div>
+                                <div className="rakit-inspector-aksi">
+                                    <button type="button" className="btn" onClick={() => duplikatKomponen(instTerpilih.uid)}>Duplikat</button>
+                                    <button type="button" className="btn btn-danger" onClick={() => hapusKomponen(instTerpilih.uid)}>Hapus</button>
+                                </div>
+                                <h3>Atribut</h3>
+                                {Object.entries(instTerpilih.atribut).map(([nama, nilai]) => (
+                                    <label key={nama} className="rakit-field">
+                                        <span>{nama}</span>
+                                        {typeof nilai === 'boolean' ? (
+                                            <input type="checkbox" checked={nilai} onChange={(e) => ubahAtribut(instTerpilih.uid, nama, e.target.checked)} />
+                                        ) : typeof nilai === 'number' ? (
+                                            <input type="number" value={nilai} onChange={(e) => ubahAtribut(instTerpilih.uid, nama, Number(e.target.value))} />
+                                        ) : (
+                                            <input type="text" value={String(nilai)} onChange={(e) => ubahAtribut(instTerpilih.uid, nama, e.target.value)} />
+                                        )}
+                                    </label>
+                                ))}
+                                <h3>Terminal</h3>
+                                <ul className="rakit-terminal-list">
+                                    {katalogById[instTerpilih.typeId].terminal.map((terminal) => (
+                                        <li key={terminal}>
+                                            <span aria-hidden="true">●</span> {terminal}
+                                            {terminalTerpakai.has(kunciTitik(instTerpilih.uid, terminal)) ? ' — terkabel' : ''}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ) : kabelTerpilih ? (
+                            <div className="rakit-inspector">
+                                <div className="rakit-inspector-judul">
+                                    <strong>Kabel</strong>
+                                    <span>{namaSambungan(kabelTerpilih.from)} → {namaSambungan(kabelTerpilih.to)}</span>
+                                </div>
+                                <button type="button" className="btn btn-danger" onClick={() => hapusKabel(kabelTerpilih.id)}>Hapus Kabel</button>
+                            </div>
+                        ) : (
+                            <div className="rakit-inspector-kosong">
+                                <p>Pilih komponen atau kabel di kanvas untuk melihat detailnya.</p>
+                                <div className="rakit-legenda">
+                                    <span><i className="legenda-kabel" /> Kabel terpasang</span>
+                                    <span><i className="legenda-pending" /> Kabel menunggu titik tujuan</span>
+                                    <span><i className="legenda-sekrup" /> Lubang sekrup terminal</span>
+                                </div>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <button type="button" className="rakit-strip-btn" onClick={() => aturPanel('right', true)} aria-label="Tampilkan inspector" title="Inspector">‹</button>
+                )}
+            </aside>
+
+            <section className="rakit-panel-bawah" aria-label="Kabel terpasang">
+                {bawahTerbuka ? (
+                    <>
+                        <div className="rakit-panel-head">
+                            <h2>Kabel Terpasang <span className="rakit-jumlah">({wires.length})</span></h2>
+                            <div className="rakit-panel-head-aksi">
+                                {wires.length > 0 ? (
+                                    <button type="button" className="btn btn-kecil" onClick={() => { const salin = [...wires]; salin.forEach((wire) => hapusKabel(wire.id)); setWires([]); }}>Lepas Semua</button>
+                                ) : null}
+                                {!isMobile ? (
+                                    <button type="button" className="rakit-toggle-panel" onClick={() => aturPanel('bottom', false)} aria-label="Sembunyikan panel bawah" title="Sembunyikan">⌄</button>
+                                ) : null}
+                            </div>
+                        </div>
+                        <div className="rakit-bawah-scroll">
+                            {wires.length === 0 ? (
+                                <p className="rakit-kosong">Belum ada kabel.</p>
+                            ) : (
+                                <ul className="rakit-daftar-kabel-horizontal">
+                                    {wires.map((wire) => (
+                                        <li key={wire.id} className={terpilih === wire.id ? 'terpilih' : ''}>
+                                            <button type="button" className="rakit-kabel-item" onClick={() => setTerpilih(wire.id)}>
+                                                {namaSambungan(wire.from)} → {namaSambungan(wire.to)}
+                                            </button>
+                                            <button type="button" className="btn btn-kecil btn-danger" onClick={() => hapusKabel(wire.id)}>Lepas</button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    </>
+                ) : (
+                    <button type="button" className="rakit-strip-btn-horizontal" onClick={() => aturPanel('bottom', true)} aria-label="Tampilkan panel kabel" title="Kabel terpasang">⌃</button>
+                )}
+            </section>
         </div>
     );
 }
