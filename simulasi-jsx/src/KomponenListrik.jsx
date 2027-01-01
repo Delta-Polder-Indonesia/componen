@@ -45,6 +45,8 @@ export function Wire({ id, small = false, children }) {
 }
 
 export const PlnMeter = buatElemen('pln-kwh-meter');
+export const MCB1Phase = buatElemen('abb-mcb');
+export const MCB2Phase = buatElemen('abb-mcb-2p');
 export const MCCB = buatElemen('mitsubishi-mccb');
 export const MCB3Phase = buatElemen('abb-mcb-3p');
 export const Contactor = buatElemen('schneider-contactor');
