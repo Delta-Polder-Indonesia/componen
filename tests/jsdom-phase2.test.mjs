@@ -267,6 +267,127 @@ check('parseRating "K 50A" -> 50A kurva K; "75" -> 75',
   check('netlist menolak net tidak dikenal', threw === true);
 }
 
+console.log('\n[9] Phase 3: kabel bebas <skun-wire> <-> netlist');
+const KB = S.kabelBebas;
+check('kabelBebas tersedia', !!KB);
+check('4 kabel terdaftar, semuanya bebas di awal',
+  KB?.daftarKabel().length === 4 && KB.daftarKabel().every((k) => !k.start && !k.end),
+  JSON.stringify(KB?.daftarKabel()));
+
+// 9a. Adapter: titik snap terminal atas TOR via offset logis dari rect host.
+tor.getBoundingClientRect = () => ({ left: 100, top: 50, width: 245, height: 300, right: 345, bottom: 350, x: 100, y: 50, toJSON() { return {}; } });
+const snap1 = A.terminalSnapPoint(tor, '1L1');
+const snap3 = A.terminalSnapPoint(tor, '5L3');
+check('snap TOR 1L1 dari offset logis (baris 84% + pin 14px)',
+  snap1 && Math.abs(snap1.x - 138.6) < 1 && snap1.y === 61, JSON.stringify(snap1));
+check('snap TOR 5L3 dari offset logis', snap3 && Math.abs(snap3.x - 306.4) < 1 && snap3.y === 61, JSON.stringify(snap3));
+check('kontrak Phase 2 utuh: terminalPoint(1L1) tetap null', A.terminalPoint(tor, '1L1') === null);
+check('registry kabel bebas memuat tor1|1L1 -> D.R dan timer1|5 -> C2',
+  KB.registry.some((e) => e.key === 'tor1|1L1' && e.net === 'D.R') &&
+  KB.registry.some((e) => e.key === 'timer1|5' && e.net === 'C2'));
+
+// 9b. Pasang + klasifikasi valid/tidak valid.
+KB.lepasSemua(true); await tick();
+check('pasang satu ujung selalu boleh (belum ada rangkaian)', KB.pasang('kabelR', 'end', 'mccb1', 'load-1').ok === true);
+const klas = KB.klasifikasi('kabelR', 'start');
+check('klasifikasi: P.R (R) valid dari B.R', klas['mcb3p1|load-1']?.valid === true);
+check('klasifikasi: MO.T (T) tidak valid korslet R–T dari B.R',
+  klas['tor1|6T3']?.valid === false && klas['tor1|6T3']?.kode === 'korslet', JSON.stringify(klas['tor1|6T3']));
+check('klasifikasi: B.N (N) tidak valid korslet R–N dari B.R',
+  klas['km1|A2']?.valid === false && klas['km1|A2']?.kode === 'korslet');
+check('klasifikasi: terminal spare KM21 (tanpa potensial) valid', klas['km1|21-NC']?.valid === true);
+check('pasang ujung kedua valid -> menjadi link netlist',
+  KB.pasang('kabelR', 'start', 'mcb3p1', 'load-1').ok === true &&
+  S.netlist.links.some((l) => l.id === 'kabel-bebas:kabelR' &&
+    ((l.from === 'B.R' && l.to === 'P.R') || (l.from === 'P.R' && l.to === 'B.R'))),
+  JSON.stringify(S.netlist.links.filter((l) => l.id === 'kabel-bebas:kabelR')));
+KB.lepas('kabelR', 'start'); KB.lepas('kabelR', 'end'); await tick();
+check('lepas kedua ujung -> link kabel hilang dari netlist',
+  !S.netlist.links.some((l) => l.id === 'kabel-bebas:kabelR'));
+
+// 9c. Blokir korslet langsung fasa–netral & fasa–fasa, dan terminal yang sama.
+KB.pasang('kabelN', 'end', 'mcb3p1', 'load-1'); // P.R
+const vRN = KB.validasi('kabelN', 'start', 'km1', 'A2'); // B.N
+check('korslet fasa–netral R–N diblokir validasi', vRN.ok === false && vRN.kode === 'korslet', JSON.stringify(vRN));
+const vRT = KB.validasi('kabelN', 'start', 'tor1', '6T3'); // MO.T
+check('korslet fasa–fasa R–T diblokir validasi', vRT.ok === false && vRT.kode === 'korslet');
+check('pasang korslet ditolak tanpa mengubah keadaan',
+  KB.pasang('kabelN', 'start', 'km1', 'A2').ok === false &&
+  KB.daftarKabel().find((k) => k.id === 'kabelN').start === null);
+KB.pasang('kabelT', 'end', 'motor1', 'U1');
+const vSama = KB.validasi('kabelT', 'start', 'motor1', 'U1');
+check('kedua ujung pada terminal yang sama diblokir', vSama.ok === false && vSama.kode === 'terminal-sama', JSON.stringify(vSama));
+
+// 9d. Korslet tidak langsung lewat terminal bersama (dua kabel satu terminal).
+KB.lepasSemua(true); await tick();
+KB.pasang('kabelS', 'end', 'km1', '21-NC');            // X.KM21 (netral potensial)
+KB.pasang('kabelS', 'start', 'mccb1', 'line-1');       // M.R (R) -> kabelS aktif R<->X.KM21
+KB.pasang('kabelN', 'end', 'km1', '21-NC');            // terminal sama, kabel lain: boleh
+const vInd = KB.validasi('kabelN', 'start', 'km1', 'A2'); // B.N: jalur R-…-X.KM21-…-N
+check('korslet tidak langsung R–N lewat terminal bersama diblokir',
+  vInd.ok === false && vInd.kode === 'korslet', JSON.stringify(vInd));
+KB.lepasSemua(true); await tick();
+check('lepasSemua membersihkan semua link kabel bebas',
+  !S.netlist.links.some((l) => String(l.id || '').startsWith('kabel-bebas:')));
+
+// 9e. Integrasi solver: patch bypass menghidupkan motor meski STOP ditekan & KM lepas.
+pbStop.setPressed(true); await tick();
+check('STOP ditekan -> motor berhenti (kontrol normal)', motor.state === 'stop' && km.state === 'off');
+KB.pasang('kabelR', 'end', 'mcb3p1', 'load-1'); KB.pasang('kabelR', 'start', 'motor1', 'U1');
+KB.pasang('kabelS', 'end', 'mcb3p1', 'load-2'); KB.pasang('kabelS', 'start', 'motor1', 'V1');
+KB.pasang('kabelT', 'end', 'mcb3p1', 'load-3'); KB.pasang('kabelT', 'start', 'motor1', 'W1');
+await tick(); await sleep(120);
+check('motor JALAN lewat 3 kabel bypass meski STOP ditekan & KM OFF',
+  motor.state === 'forward' && km.state === 'off', `motor=${motor.state} km=${km.state}`);
+check('kabel bypass bertegangan (alur cahaya komponen menyala)',
+  KB.wires().kabelR.el.getAttribute('energized') === 'true' && KB.wires().kabelS.el.energized === true,
+  `R=${KB.wires().kabelR.el.getAttribute('energized')} S=${KB.wires().kabelS.el.energized}`);
+KB.lepasSemua(true); await tick();
+check('lepas semua kabel bypass -> motor berhenti lagi (STOP masih ditekan)', motor.state === 'stop');
+pbStop.setPressed(false); await tick();
+
+// 9f. Gestur drag-drop sungguhan: stub rect terminal, dispatch wire-drag/wire-drop.
+const nodeLine1 = mccb.shadowRoot.querySelector('[data-terminal="line-1"]');
+nodeLine1.getBoundingClientRect = () => ({ left: 290, top: 190, width: 20, height: 20, right: 310, bottom: 210, x: 290, y: 190, toJSON() { return {}; } });
+const kwN = KB.wires().kabelN.el;
+kwN.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+kwN.setEndpoints(100, 100, 295, 196);
+kwN.dispatchEvent(new window.CustomEvent('wire-drag', { bubbles: true, detail: { id: 'kabelN', activeHandle: 'end', start: { x: 100, y: 100 }, end: { x: 295, y: 196 } } }));
+const marker = window.document.querySelector('.snap-marker');
+check('selama drag: marker snap tampil kelas valid di terminal terdekat',
+  marker && marker.style.display === 'block' && marker.classList.contains('valid'),
+  marker ? `${marker.className} display=${marker.style.display}` : 'marker tidak ada');
+kwN.dispatchEvent(new window.CustomEvent('wire-drop', { bubbles: true, detail: { id: 'kabelN', releasedHandle: 'end', start: { x: 100, y: 100 }, end: { x: 295, y: 196 } } }));
+await tick();
+const kabelNState = KB.daftarKabel().find((k) => k.id === 'kabelN');
+check('drop di dekat terminal MCCB line-1 -> tercolok & snap persis ke titik terminal',
+  kabelNState.end?.compId === 'mccb1' && kabelNState.end?.terminal === 'line-1' &&
+  kwN.endpoints.end.x === 300 && kwN.endpoints.end.y === 200,
+  `${JSON.stringify(kabelNState.end)} ep=${JSON.stringify(kwN.endpoints.end)}`);
+check('marker sembunyi sesudah drop', marker.style.display === 'none');
+
+// 9g. Drop invalid (korslet) mengembalikan ujung ke posisi asal.
+KB.pasang('kabelT', 'start', 'tor1', '6T3'); // MO.T (T)
+const nodeA2 = km.shadowRoot.querySelector('[data-terminal="A2"]');
+nodeA2.getBoundingClientRect = () => ({ left: 390, top: 190, width: 20, height: 20, right: 410, bottom: 210, x: 390, y: 190, toJSON() { return {}; } });
+const kwT = KB.wires().kabelT.el;
+const originEnd = { x: kwT.endpoints.end.x, y: kwT.endpoints.end.y };
+kwT.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+kwT.setEndpoints(kwT.endpoints.start.x, kwT.endpoints.start.y, 398, 197);
+kwT.dispatchEvent(new window.CustomEvent('wire-drag', { bubbles: true, detail: { id: 'kabelT', activeHandle: 'end', start: { x: kwT.endpoints.start.x, y: kwT.endpoints.start.y }, end: { x: 398, y: 197 } } }));
+check('selama drag: marker kelas invalid di A2 (korslet T–N dari ujung lain)',
+  marker.classList.contains('invalid'), marker.className);
+kwT.dispatchEvent(new window.CustomEvent('wire-drop', { bubbles: true, detail: { id: 'kabelT', releasedHandle: 'end', start: { x: kwT.endpoints.start.x, y: kwT.endpoints.start.y }, end: { x: 398, y: 197 } } }));
+await tick();
+const kabelTState = KB.daftarKabel().find((k) => k.id === 'kabelT');
+check('drop korslet ditolak: ujung tetap bebas & posisi kembali ke asal drag',
+  kabelTState.end === null && kabelTState.start?.terminal === '6T3' &&
+  kwT.endpoints.end.x === originEnd.x && kwT.endpoints.end.y === originEnd.y,
+  `end=${JSON.stringify(kabelTState.end)} ep=${JSON.stringify(kwT.endpoints.end)} origin=${JSON.stringify(originEnd)}`);
+KB.lepasSemua(true); await tick();
+check('akhir Phase 3: tidak ada link kabel bebas tertinggal & motor berhenti',
+  !S.netlist.links.some((l) => String(l.id || '').startsWith('kabel-bebas:')) && motor.state === 'stop');
+
 console.log(`\n=== HASIL: ${pass} PASS, ${fail} FAIL ===`);
 if (errors.length) { console.log('\nError halaman selama tes:'); errors.slice(0, 8).forEach((e) => console.log(' -', e)); }
 window.close();

@@ -91,20 +91,30 @@ Tujuan: rangkaian dinyatakan sebagai data, bukan rumus tempel per skenario.
 **Kriteria selesai:** skenario Phase 4 yang sama menghasilkan keadaan akhir yang sama persis
 antara cara event-chain dan netlist (tes regresi manual/otomatis).
 
-## Phase 3 — Kanvas & perkabelan bebas (3–5 hari)
+## Phase 3 — Kanvas & perkabelan bebas ✅ SELESAI
 
 Tujuan: dari “panel tetap” menjadi “meja praktikum”.
 
-- [ ] Tata letak panel tetap dulu (sudah ada di PoC `simulasi/index.html` dengan garis konektor menyala).
-- [ ] Mode bebas: `<skun-wire>` di-drag; saat ujung skun dekat terminal (`data-terminal` + `getBoundingClientRect`
-      dari shadow DOM yang terbuka), jepret (snap) dan catat pasangan terminal → netlist.
-      Event `wire-drag`/`wire-drop` + `endpoints` yang sudah ada dipakai apa adanya.
-- [ ] Beri `<skun-wire>` identitas net (`data-net="L1"` dsb.) agar solver bisa mewarnai:
-      fase bertegangan menyala, netral biru, PE hijau-kuning (Phase 2 meletakkan `energized`).
-- [ ] Perbaiki kecil di komponen: tambah `data-terminal` pada terminal atas TOR (1L1/3L2/5L3).
+- [x] Tata letak panel tetap dipertahankan (`simulasi/index.html` panel 1 & 2), kabel bebas ditambahkan
+      sebagai lapisan di atasnya (panel 3) tanpa mengubah komponen.
+- [x] Mode bebas (`simulasi/kabel-bebas.js`): 4 `<skun-wire>` (R/S/T/N) bisa ditarik ujungnya;
+      snap ke titik terminal (`data-terminal` + `getBoundingClientRect` dari shadow DOM terbuka,
+      koordinat viewport yang sama dengan sistem koordinat skun-wire), dicatat sebagai pasangan
+      terminal → link `kabel-bebas:<id>` di netlist solver. Event `wire-drag`/`wire-drop` + `endpoints`
+      dipakai apa adanya; ujung yang tercolok di-reposisi otomatis saat scroll/resize.
+- [x] Validasi sebelum masuk netlist: terminal kandidat ditandai valid (hijau) / tidak valid (merah)
+      selama drag; korsleting fasa–netral, fasa–fasa, langsung maupun tidak langsung lewat terminal
+      bersama diblokir berdasarkan net aktual kedua ujung (union potensial atas link kabel permanen);
+      ujung yang ditolak kembali ke posisi sebelum drag.
+- [x] Pewarnaan bertegangan: solver meletakkan `energized` pada kabel yang kedua ujungnya tercolok
+      dan kedua net-nya hidup (alur cahaya komponen), daftar kabel aktif tampil di panel 3.
+- [x] Terminal atas TOR **tidak** diubah di komponen: dipakai offset logis dari rect host
+      (baris pin tembaga 84% terpusat, pin 14px) via `SimAdapter.terminalSnapPoint()` —
+      `components/*.js` tetap tidak berubah.
 
-**Kriteria selesai:** pengguna bisa melepas kabel DOL dan memasangnya kembali ke terminal lain,
-lalu keadaan motor mengikuti sambungan terakhir.
+**Kriteria selesai:** ✅ pengguna bisa melepas & memasang kabel bebas antar-terminal lalu keadaan motor
+mengikuti sambungan terakhir (bahkan bypass STOP); teruji `npm test` — **91 PASS, 0 FAIL**
+(62 uji Phase 2 tetap lulus + 29 uji Phase 3 baru).
 
 ## Phase 4 — Skenario bawaan (2–3 hari per skenario)
 
@@ -173,7 +183,7 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 | 0 | Fondasi repo + extract | 0,5–1 hari | ✅ sebagian besar (tool + README) |
 | 1 | Kontrak & adapter | 1–2 hari | ✅ terbukti di PoC, tinggal formalisasi |
 | 2 | Mesin netlist | 2–4 hari | ✅ selesai (`simulasi/netlist.js` + `adapter.js`) |
-| 3 | Kanvas + kabel bebas | 3–5 hari | ❌ |
+| 3 | Kanvas + kabel bebas | 3–5 hari | ✅ selesai (`simulasi/kabel-bebas.js`) |
 | 4A/4B | DOL + timer | — | ✅ `simulasi/` |
 | 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ❌ |
 | 4D | Star-delta | 2–3 hari | ❌ |

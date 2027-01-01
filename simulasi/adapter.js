@@ -190,6 +190,53 @@
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }
 
+    /* ---- Phase 3: titik snap terminal ---- */
+
+    /**
+     * Node DOM terminal untuk penandaan visual. Untuk pin tembaga atas TOR
+     * ( tanpa data-terminal ) mengembalikan elemen .copper-pin yang sesuai:
+     * urutan di markup adalah 1L1, 3L2, 5L3.
+     */
+    const TOR_TOP_TERMINALS = ['1L1', '3L2', '5L3'];
+    function terminalNode(el, terminal) {
+        if (!el || !el.shadowRoot) return null;
+        const byAttr = el.shadowRoot.querySelector('[data-terminal="' + String(terminal).replace(/"/g, '') + '"]');
+        if (byAttr) return byAttr;
+        const idx = TOR_TOP_TERMINALS.indexOf(terminal);
+        if (idx >= 0 && typeOf(el) === 'schneider-tor') {
+            return el.shadowRoot.querySelectorAll('.copper-pin')[idx] || null;
+        }
+        return null;
+    }
+
+    /**
+     * Offset logis pin tembaga atas TOR dari rect host komponen.
+     * Markup komponen: .tor-unit{align-items:center} > .copper-pins-row{width:84%;
+     * height:22px; justify-content:space-between; padding:0 12px} dengan 3 pin 14px.
+     * Maka: baris mulai di 8% lebar host & terpusat 84%; pusat pin kiri =
+     * rowLeft+19, tengah = tengah host, kanan = rowLeft+rowW-19; y = top+11.
+     */
+    function torTopTerminalPoint(el, terminal) {
+        const idx = TOR_TOP_TERMINALS.indexOf(terminal);
+        if (idx < 0 || !el || typeOf(el) !== 'schneider-tor') return null;
+        if (typeof el.getBoundingClientRect !== 'function') return null;
+        const r = el.getBoundingClientRect();
+        if (!r || !r.width) return null;
+        const rowLeft = r.left + r.width * 0.08;
+        const rowW = r.width * 0.84;
+        const xs = [rowLeft + 19, r.left + r.width / 2, rowLeft + rowW - 19];
+        return { x: xs[idx], y: r.top + 11 };
+    }
+
+    /**
+     * Titik snap kanvas Phase 3: data-terminal bila ada, selain itu offset
+     * logis (TOR atas). terminalPoint() asli TIDAK diubah (tetap null untuk
+     * TOR atas — kontrak Phase 2 dipertahankan).
+     */
+    function terminalSnapPoint(el, terminal) {
+        return terminalPoint(el, terminal) || torTopTerminalPoint(el, terminal);
+    }
+
     /* ---------------- penggerak (drivers) ---------------- */
 
     /** Gerakkan koil kontaktor lewat energize() (memancarkan event), lalu verifikasi. */
@@ -281,6 +328,10 @@
         motorJumpers,
         listDomTerminals,
         terminalPoint,
+        TOR_TOP_TERMINALS,
+        terminalNode,
+        torTopTerminalPoint,
+        terminalSnapPoint,
         syncContactorEnergize,
         syncTimerEnergize,
         driveMotor,
