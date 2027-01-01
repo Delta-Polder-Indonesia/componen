@@ -62,6 +62,8 @@
         ['MO.R', 'MO.S', 'MO.T'].forEach((n) => net(n, n.slice(3), false));    // keluar TOR ke motor U1/V1/W1
         ['MU.U2', 'MU.V2', 'MU.W2'].forEach((n) => net(n, null, false));        // ujung bebas motor
         ['C0', 'C1', 'C2', 'C3', 'C4', 'C5'].forEach((n) => net(n, 'R', false)); // kontrol (disadap dari P.R)
+        // Phase 3: net cadangan untuk terminal bebas yang belum terpakai di rangkaian tetap.
+        ['X.KM21', 'X.KM22', 'X.T1', 'X.T4', 'X.T8', 'X.T12'].forEach((n) => net(n, null, false));
 
         const links = [];
         // Meter (gerbang suplai) -> MCCB -> MCB 3P
@@ -124,6 +126,32 @@
     }
 
     const netlist = bangunNetlist();
+
+    /* Phase 3: registry terminal komponen -> net skenario (untuk kabel bebas).
+       Timer: pin 9 = sisi C3 (COM bersama NO1 5-9 & NC1 1-9), 13/14 = koil.
+       Terminal meter tidak dibuka (fungsi 1-4 mengikuti datasheet; gerbangnya
+       sudah dimodelkan sebagai gate-R/S/T/N). */
+    const TERMINAL_NET = {
+        'mccb1|line-1': 'M.R', 'mccb1|line-2': 'M.S', 'mccb1|line-3': 'M.T',
+        'mccb1|load-1': 'B.R', 'mccb1|load-2': 'B.S', 'mccb1|load-3': 'B.T',
+        'mcb3p1|line-1': 'B.R', 'mcb3p1|line-2': 'B.S', 'mcb3p1|line-3': 'B.T',
+        'mcb3p1|load-1': 'P.R', 'mcb3p1|load-2': 'P.S', 'mcb3p1|load-3': 'P.T',
+        'km1|1-L1': 'P.R', 'km1|2-T1': 'D.R', 'km1|3-L2': 'P.S', 'km1|4-T2': 'D.S',
+        'km1|5-L3': 'P.T', 'km1|6-T3': 'D.T', 'km1|13-NO': 'C1', 'km1|14-NO': 'C2',
+        'km1|21-NC': 'X.KM21', 'km1|22-NC': 'X.KM22', 'km1|A1': 'C4', 'km1|A2': 'B.N',
+        'tor1|1L1': 'D.R', 'tor1|2T1': 'MO.R', 'tor1|3L2': 'D.S', 'tor1|4T2': 'MO.S',
+        'tor1|5L3': 'D.T', 'tor1|6T3': 'MO.T', 'tor1|95': 'C3', 'tor1|96': 'C4',
+        'tor1|97': 'C0', 'tor1|98': 'C5',
+        'motor1|U1': 'MO.R', 'motor1|V1': 'MO.S', 'motor1|W1': 'MO.T',
+        'motor1|U2': 'MU.U2', 'motor1|V2': 'MU.V2', 'motor1|W2': 'MU.W2',
+        'pbStop|1': 'C0', 'pbStop|2': 'C1', 'pbStart|3': 'C1', 'pbStart|4': 'C2',
+        'lampStop|X1': 'C0', 'lampStop|X2': 'B.N',
+        'lampRun|X1': 'C4', 'lampRun|X2': 'B.N',
+        'lampTrip|X1': 'C5', 'lampTrip|X2': 'B.N',
+        'timer1|14': 'C1', 'timer1|13': 'B.N', 'timer1|5': 'C2', 'timer1|9': 'C3',
+        'timer1|1': 'X.T1', 'timer1|4': 'X.T4', 'timer1|8': 'X.T8', 'timer1|12': 'X.T12'
+    };
+    let kabelBebas = null; // dibuat sesudah scheduler ada, di bawah
 
     /* Kabel korsleting Fasa-Netral untuk demonstrasi (di luar jalur normal). */
     const faultLink = NS.wire('P.R', 'B.N', 'korslet-fasa-netral');
@@ -195,6 +223,7 @@
         A.driveLamp(lampTrip, !!res.loads['lamp-trip'].energized);
         A.driveLamp(lampStop, !!res.loads['lamp-stop'].energized);
         A.driveMeterLoad(meter, motorRun ? 5800 : 0);
+        if (kabelBebas) kabelBebas.perbaruiEnergized(res); // Phase 3: cahaya alir kabel bebas
 
         /* ---- tampilan panel ---- */
         el('coilBadge').classList.toggle('on', km.state === 'on');
@@ -271,6 +300,22 @@
     // Setter diam MCB/MCCB/kontaktor: amati atribut `state`-nya (AUDIT no. 5).
     A.observeSilentStates([mccb, mcb3p, km], schedule);
 
+    // Phase 3: buat kabel bebas <skun-wire> (butuh scheduler untuk solve ulang).
+    if (window.SimKabelBebas) {
+        kabelBebas = window.SimKabelBebas.create({
+            adapter: A, solver: NS, netlist, schedule, log,
+            elemen: {
+                mccb1: mccb, mcb3p1: mcb3p, km1: km, tor1: tor, motor1: motor,
+                pbStop, pbStart, lampStop, lampRun, lampTrip, timer1: timer
+            },
+            terminalNet: TERMINAL_NET,
+            dockEl: el('kabelDock'),
+            listEl: el('daftarKabel')
+        });
+    } else {
+        console.error('SimKabelBebas belum dimuat — kabel bebas Phase 3 nonaktif.');
+    }
+
     chkTimer.addEventListener('change', () => {
         log(chkTimer.checked ? 'Mode timer ON-delay aktif: motor menunggu timer selesai.' : 'Mode timer nonaktif (DOL langsung).');
         if (!chkTimer.checked) A.syncTimerEnergize(timer, false);
@@ -293,6 +338,7 @@
         A.setBreakerState(mccb, 'off');
         A.setBreakerState(mcb3p, 'off');
         A.resetTor(tor);
+        if (kabelBebas) kabelBebas.lepasSemua(true);
         if (faultInstalled) setFault(false, true);
         A.syncTimerEnergize(timer, false);
         log('Simulasi di-reset: MCCB & MCB 3P OFF, TOR normal, korsleting dilepas.');
@@ -310,6 +356,8 @@
         faultLink,
         setFault,
         hasilTerakhir: () => lastResult,
+        kabelBebas,
+        terminalNet: TERMINAL_NET,
         adapter: A,
         solver: NS,
         meter, mccb, mcb3p, km, tor, motor, pbStop, pbStart, timer

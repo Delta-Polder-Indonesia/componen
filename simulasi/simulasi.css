@@ -107,5 +107,21 @@ body {
 .log { margin: 0; padding-left: 18px; line-height: 1.7; color: #cfd5df; max-height: 260px; overflow: auto; }
 .log li:first-child { color: #fff; }
 
+/* Phase 3: kabel bebas */
+.kabel-dock {
+    min-height: 120px; border: 1px dashed #454e61; border-radius: 12px; background: #11141a;
+    display: flex; align-items: flex-start; padding: 12px 14px;
+}
+.kabel-dock-label { color: var(--muted); font-size: 13px; }
+.daftar-kabel { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.kabel-row { display: flex; align-items: center; gap: 10px; color: #cfd5df; font-size: 14px; }
+.kabel-chip { width: 22px; height: 8px; border-radius: 4px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.25); }
+.snap-marker {
+    position: fixed; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+    pointer-events: none; z-index: 101; border: 3px solid #37d67a;
+    box-shadow: 0 0 0 3px rgba(55,214,122,.35), 0 0 14px rgba(55,214,122,.6);
+}
+.snap-marker.invalid { border-color: #ff5347; box-shadow: 0 0 0 3px rgba(255,83,71,.35), 0 0 14px rgba(255,83,71,.65); }
+
 .footer { color: var(--muted); text-align: center; padding: 10px 20px 30px; line-height: 1.6; }
 .footer code { color: #ffd9d0; }

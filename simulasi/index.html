@@ -107,6 +107,22 @@
     </div>
 </section>
 
+<section class="panel" aria-labelledby="judulKabel">
+    <h2 id="judulKabel">3 · Kabel Bebas (Phase 3) — tarik &amp; colokkan sendiri</h2>
+    <p class="hint">
+        Empat kabel skun (<code>kabelR/S/T/N</code>) terparkir di kotak di bawah. <b>Tarik ujung skun</b> dengan mouse/sentuh:
+        terminal dalam jangkauan snap ditandai — <span style="color:#37d67a">hijau = valid</span>,
+        <span style="color:#ff5347">merah = tidak valid (menimbulkan korsleting fasa–netral / fasa–fasa
+        berdasarkan net aktual kedua ujung)</span>. Lepaskan di terminal untuk men-snap; kabel yang kedua
+        ujungnya tercolok langsung menjadi jalur di netlist solver (mis. bypass kontaktor lewat STOP).
+        Kabel yang ditolak dikembalikan ke posisi asal. Tarik badan kabel untuk melengkungkan; klik dua kali untuk meluruskan.
+    </p>
+    <div id="kabelDock" class="kabel-dock">
+        <span class="kabel-dock-label">Area parkir kabel — tarik ujung skun dari sini ke terminal komponen di panel 1 &amp; 2</span>
+    </div>
+    <ul id="daftarKabel" class="daftar-kabel" aria-live="polite"></ul>
+</section>
+
 <section class="monitor">
     <div class="panel">
         <h2>Status Rangkaian</h2>
@@ -152,6 +168,8 @@
 <!-- Mesin netlist + adapter kontrak terminal (Phase 2), lalu logika skenario -->
 <script src="adapter.js"></script>
 <script src="netlist.js"></script>
+<script src="../components/skun-wire.js"></script>
+<script src="kabel-bebas.js"></script>
 <script src="simulasi.js"></script>
 </body>
 </html>
