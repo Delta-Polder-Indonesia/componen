@@ -49,8 +49,8 @@ npm test   # regresi jsdom: 170 PASS, 0 FAIL (penutupan Phase 6)
 
 Versi kanvas JSX/React tersedia di [`simulasi-jsx/`](simulasi-jsx/): pengguna menaruh
 material dari palet, menggesernya di papan kanvas, lalu menyambungkan kabel sendiri pada
-lubang sekrup terminal komponen (`src/CircuitCanvas.jsx`, melalui wrapper JSX di
-`src/KomponenListrik.jsx`). Materialnya tetap Web Components yang sama dari `components/`;
+lubang sekrup terminal komponen (`src/canvas/CircuitCanvas.jsx`, melalui wrapper JSX di
+`src/components/KomponenListrik.jsx`). Materialnya tetap Web Components yang sama dari `components/`;
 solver panel tetap berada di halaman HTML statis. Jalankan dengan:
 
 ```bash
@@ -100,12 +100,9 @@ Setiap komponen adalah file JS mandiri yang mendaftarkan satu custom element:
 </script>
 ```
 
-File di `components/` adalah hasil extract otomatis dari file demo asli — jangan edit manual.
-Ubah file sumbernya, lalu jalankan:
-
-```bash
-python3 tools/extract-components.py
-```
+File di `components/` adalah hasil extract otomatis dari halaman demo asli per komponen
+(file demo di root kini telah dihapus; salinannya tetap ada di riwayat git) — jangan edit
+manual kecuali benar-benar perlu mengubah materialnya.
 
 > ⚠️ Simulasi edukasi tanpa tegangan asli. Instalasi listrik nyata hanya boleh dikerjakan
 > oleh orang yang berkompeten dan berizin.
