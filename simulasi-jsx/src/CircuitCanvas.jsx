@@ -414,26 +414,18 @@ export default function CircuitCanvas() {
     return (
         <div className="rakit-app">
             <header className="rakit-topbar">
-                <div>
-                    <h1>Electric Circuits Simulator — Rakit Listrik di Kanvas</h1>
-                    <p>
-                        Ambil material dari palet, geser posisinya, lalu sambungkan kabel sendiri pada
-                        lubang sekrup terminal tiap komponen. Klik sekrup pertama, gerakkan mouse, lalu klik sekrup tujuan.
-                    </p>
-                </div>
+                <h1>Electric Circuits Simulator</h1>
             </header>
 
             <section className="rakit-toolbar" aria-label="Peralatan kanvas">
                 <button type="button" className="btn" onClick={() => muatPreset('rumah')}>Contoh Rumah</button>
                 <button type="button" className="btn" onClick={() => muatPreset('dol')}>Contoh DOL</button>
                 <button type="button" className="btn btn-danger" onClick={bersihkan}>Bersihkan Kanvas</button>
-                <span className="rakit-status" aria-live="polite">{pesan}</span>
             </section>
 
             <div className="rakit-layout">
                 <aside className="rakit-panel" aria-labelledby="judulPalet">
                     <h2 id="judulPalet">Palet Material</h2>
-                    <p className="hint">Klik material untuk menaruhnya di kanvas. Setelah itu geser lewat pegangan kartunya.</p>
                     <div className="palet-list">
                         {KATALOG.map((item) => (
                             <button key={item.id} type="button" className="palet-item" onClick={() => tambahKomponen(item.id)}>
@@ -579,9 +571,8 @@ export default function CircuitCanvas() {
 
                 <aside className="rakit-panel" aria-labelledby="judulKabelTerpasang">
                     <h2 id="judulKabelTerpasang">Kabel Terpasang</h2>
-                    <p className="hint">Setiap baris adalah satu kabel yang disambungkan pada dua lubang sekrup. Klik kabel di papan atau tombol hapus untuk melepasnya.</p>
                     {wires.length === 0 ? (
-                        <p className="rakit-kosong">Belum ada kabel. Klik titik sekrup pada komponen, lalu klik sekrup tujuan.</p>
+                        <p className="rakit-kosong">Belum ada kabel.</p>
                     ) : (
                         <ul className="rakit-daftar-kabel">
                             {wires.map((wire) => (
@@ -598,11 +589,6 @@ export default function CircuitCanvas() {
                             ))}
                         </ul>
                     )}
-                    <p className="hint">
-                        Komponen yang sudah ada tetap bisa diklik untuk memakai kontrol bawaannya
-                        (mis. saklar, ELCB, tombol, dan tuas pemutus). Halaman panel lama tetap tersedia di
-                        <code> simulasi/index.html</code> sebagai simulasi solver tetap.
-                    </p>
                 </aside>
             </div>
         </div>
