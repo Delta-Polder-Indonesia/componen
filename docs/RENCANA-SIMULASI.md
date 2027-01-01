@@ -150,19 +150,27 @@ MCCB `state='trip'`; satu fase hilang → motor berhenti + lampu STOP. Semua dip
 **Kriteria selesai tiap skenario:** daftar langkah uji tertulis (nyalakan X → harapkan Y) yang
 bisa dijalankan orang lain tanpa membaca kode.
 
-## Phase 5 — Komponen material baru (2–4 hari per kelompok)
+## Phase 5 — Komponen material baru ⚠️ SEBAGIAN (dasar rumah & kontrol selesai)
 
 Urutan kebutuhan untuk skenario 4C/4D, mengikuti pola komponen yang ada
 (shadow DOM, atribut `state`, event `*-change` dengan `detail.id`, `data-terminal`):
 
-1. `pln-3phase-source` / busbar R-S-T-N-PE — sumber 3-phase + netral + tanah untuk panel.
-2. `wall-switch` (tunggal & tukar/two-way), `lamp-load` (fitting + lampu, atribut `watt`),
-   `wall-socket` (stopkontak), `generic-load` (kipas/setrika/AC — cukup pilih watt).
-3. `elcb-rcb` (pengaman bocor arus, tombol test), `main-switch`, `fuse`.
-4. `emergency-stop` (mushroom NC), `selector-switch`, `control-power-supply` (220 VAC → 12/24 VDC).
-5. `phase-sequence-lamp` (R-S-T) untuk motor — opsional.
+- [x] **Selesai:** `wall-toggle-switch` (saklar tunggal, in→out), `load-lamp` (lampu beban, X1/X2, atribut `watt`),
+      `wall-socket` (stopkontak L/PE/N, atribut `load-watt`), `elcb-rcb` (in-L/in-N→out-L/out-N, tombol TEST,
+      `trip()/reset()`), `emergency-stop` (NC 11–12 + NO 13–14, latching), `control-psu`
+      (L/N → DC+/DC−, gerbang **terisolasi** `kind:'isolated-gate'` di netlist — menghantar di BFS
+      tanpa ditandai korslet antar-domain). Semua dengan `data-terminal` di **semua** terminal
+      (termasuk atas), terdaftar di `adapter.js` (`TERMINALS`, `contactsFor`, `NET_BARU`/
+      `NET_POTENTIALS_BARU` untuk net H.* rumah & DC.* kontrol) dan bisa dicolok kabel bebas
+      (`kabel-bebas.js` memakai potensial net baru sebagai fallback + mendaftarkannya ke netlist).
+      Terpajang di panel 4 `simulasi/index.html`; **chip demo lama di `components/*.js` tidak diubah**
+      (file baru digenerate via `tools/extract-components.py` dari file demo baru di root).
+- [ ] **Belum:** `pln-3phase-source` / busbar R-S-T-N-PE, saklar tukar (two-way), beban generik
+      berkatalog watt (kipas/setrika/AC), `main-switch`, `fuse`, `selector-switch`,
+      `phase-sequence-lamp` (R-S-T), dan skenario rumah penuhnya (Phase 4C) yang memakai
+      komponen-komponen di atas sebagai rangkaian utuh di halaman.
 
-Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + terminal bernama) sejak hari pertama.
+Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + terminal bernama) sejak hari pertama. ✅
 
 ## Phase 6 — Uji, aksesibilitas, dokumentasi (2–3 hari)
 
@@ -188,7 +196,7 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 | 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ❌ |
 | 4D | Star-delta | 2–3 hari | ❌ |
 | 4E | Skenario gangguan | 1 hari | ⚠️ TOR trip sudah bisa |
-| 5 | Komponen baru | 2–4 hari/kelompok | ❌ |
+| 5 | Komponen baru | 2–4 hari/kelompok | ⚠️ sebagian: 6 komponen dasar rumah & kontrol selesai; sisanya (sumber 3F, saklar tukar, beban katalog, dll.) belum |
 | 6 | Uji & polish | 2–3 hari | ❌ |
 
 **Risiko utama & mitigasinya**

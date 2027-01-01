@@ -34,6 +34,13 @@ SOURCES = {
     "Push Button": "industrial-push-button",
     "TIMER DELAY RELAY H3Y-2 12V": "omron-timer-h3y2",
     "Thermal Overload Relay /Thermal Overload Relay": "schneider-tor",
+    # Phase 5: komponen dasar instalasi rumah & kontrol
+    "Saklar Tunggal": "wall-toggle-switch",
+    "Lampu Beban": "load-lamp",
+    "Stopkontak": "wall-socket",
+    "ELCB": "elcb-rcb",
+    "E-Stop": "emergency-stop",
+    "PSU Kontrol DC": "control-psu",
 }
 
 SCRIPT_RE = re.compile(r"<script>(.*?)</script>", re.S | re.I)

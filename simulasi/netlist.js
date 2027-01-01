@@ -34,8 +34,11 @@
         return { id: id || null, from, to, kind: 'wire', closed: () => true };
     }
 
-    function contact(from, to, closed, id) {
-        return { id: id || null, from, to, kind: 'contact', closed };
+    function contact(from, to, closed, id, opts) {
+        // opts.isolated: gerbang antar-domain (mis. PSU AC->DC). Tetap menghantar
+        // untuk BFS, tetapi TIDAK ikut union-find deteksi korslet (domain beda
+        // potensial memang seharusnya terpisah secara galvanis).
+        return { id: id || null, from, to, kind: 'contact', closed, isolated: !!(opts && opts.isolated) };
     }
 
     function createNetlist(def) {
@@ -95,8 +98,11 @@
         return live;
     }
 
-    /* Union-find atas link tertutup -> komponen yang mencampur potensial = korslet. */
+    /* Union-find atas link tertutup -> komponen yang mencampur potensial = korslet.
+       Link isolated (gerbang PSU AC->DC) dikecualikan: ia memang menghubungkan
+       dua domain potensial yang terpisah secara galvanis. */
     function detectShorts(nl, closedLinks) {
+        closedLinks = closedLinks.filter((l) => !l.isolated);
         const parent = {};
         Object.keys(nl.nets).forEach((n) => { parent[n] = n; });
         function find(x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }

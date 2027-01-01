@@ -55,12 +55,24 @@
             return { key, compId, terminal, net: terminalNet[key], el: elemen[compId] || null };
         }).filter((e) => !!e.el);
 
+        // Phase 5: daftarkan net baru (H.*/DC.*) ke netlist bila belum ada,
+        // agar link kabel bebas yang menunjuknya sah bagi solver.
+        (opts.netBaru || (A && A.NET_BARU) || []).forEach((def) => {
+            if (def && def.name && !netlist.nets[def.name]) {
+                netlist.nets[def.name] = { name: def.name, potential: def.potential || null, source: false };
+            }
+        });
+
         const registryByKey = {};
         registry.forEach((e) => { registryByKey[e.key] = e; });
 
+        // Phase 5: potensial net baru (H.* rumah, DC.* kontrol) dari adapter
+        // dipakai sebagai fallback bila net belum terdaftar di netlist skenario.
+        const potensiBaru = opts.potensiNetBaru || (A && A.NET_POTENTIALS_BARU) || {};
         function potensiNet(net) {
             const n = netlist.nets[net];
-            return n && n.potential ? n.potential : null;
+            if (n && n.potential) return n.potential;
+            return potensiBaru[net] || null;
         }
 
         /* ---- union-find potensial atas link kabel permanen ---- */
@@ -389,7 +401,7 @@
         return {
             pasang, lepas, lepasSemua, validasi, klasifikasi,
             terminalTerdekat, titikTerminal, reposisiSemua, perbaruiEnergized,
-            daftarKabel, registry,
+            daftarKabel, registry, potensiNet,
             wires: () => wires,
             destroy() {
                 disposers.forEach((fn) => { try { fn(); } catch (e) {} });

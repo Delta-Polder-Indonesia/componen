@@ -55,10 +55,41 @@
             nc: TIMER_SOCKET.ncPairs, no: TIMER_SOCKET.noPairs,
             com: [TIMER_SOCKET.com1, TIMER_SOCKET.com2]
         },
-        'pln-kwh-meter':          { terminal: ['1', '2', '3', '4'] }
+        'pln-kwh-meter':          { terminal: ['1', '2', '3', '4'] },
+        // Phase 5: komponen dasar instalasi rumah & kontrol
+        'wall-toggle-switch':     { daya: [['in', 'out']] },
+        'load-lamp':              { terminal: ['X1', 'X2'] },
+        'wall-socket':            { terminal: ['L', 'N', 'PE'] },
+        'elcb-rcb':               { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
+        'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
+        'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
     };
 
     const SIDES_3P = ['R', 'S', 'T'];
+
+    /**
+     * Phase 5: definisi net baru instalasi rumah (AC 1-fasa) & jalur DC kontrol,
+     * beserta label potensialnya untuk deteksi korslet. Fasa rumah memakai
+     * kelas potensial 'R' yang sama dengan fasa panel 3-fasa, sehingga kabel
+     * bebas tidak salah menilai sambungan H.L <-> P.R (sama-sama fasa).
+     * 'PE' dan 'DC+'/'DC-'/'GND' adalah kelas tersendiri: mencampurnya dengan
+     * fasa/netral lain dalam satu komponen kabel = korslet.
+     */
+    const NET_BARU = [
+        { name: 'H.L', potential: 'R' },     // fasa rumah 1-fasa
+        { name: 'H.N', potential: 'N' },     // netral rumah
+        { name: 'H.PE', potential: 'PE' },   // arde rumah
+        { name: 'H.SW', potential: 'R' },    // keluaran saklar (fasa hasil saklar)
+        { name: 'H.EINL', potential: 'R' },  // masuk ELCB fasa
+        { name: 'H.EINN', potential: 'N' },  // masuk ELCB netral
+        { name: 'DC.P', potential: 'DC+' },  // output DC positif PSU
+        { name: 'DC.N', potential: 'DC-' },  // output DC negatif PSU (return)
+        { name: 'DC.GND', potential: 'GND' },// tanah referensi DC
+        { name: 'DC.CTL', potential: 'DC+' },// jalur kontrol DC sesudah E-stop NC
+        { name: 'DC.CTL2', potential: 'DC+' }// jalur NO bantu E-stop
+    ];
+    const NET_POTENTIALS_BARU = {};
+    NET_BARU.forEach((n) => { NET_POTENTIALS_BARU[n.name] = n.potential; });
 
     function typeOf(el) { return (el && el.tagName || '').toLowerCase(); }
 
@@ -153,7 +184,24 @@
                 }));
             }
 
-            default: return []; // motor, pilot lamp, skun-wire: bukan kontak pengalih
+            case 'wall-toggle-switch': return breakerPairContacts(el, 'main');
+
+            case 'elcb-rcb': return TERMINALS['elcb-rcb'].daya.map((p, i) => ({
+                id: 'main-' + (i === 0 ? 'L' : 'N'), kind: 'daya', from: p[0], to: p[1],
+                closed: () => !!el.isConducting
+            }));
+
+            case 'emergency-stop': return [
+                { id: 'aux-nc-11-12', kind: 'auxNC', from: '11', to: '12', closed: () => !!el.isNcClosed },
+                { id: 'aux-no-13-14', kind: 'auxNO', from: '13', to: '14', closed: () => !!el.isNoClosed }
+            ];
+
+            case 'control-psu': return [
+                { id: 'gate-dc-plus', kind: 'isolated-gate', isolated: true, from: 'L', to: 'DC+', closed: () => !!el.isConducting },
+                { id: 'gate-dc-minus', kind: 'isolated-gate', isolated: true, from: 'N', to: 'DC-', closed: () => !!el.isConducting }
+            ];
+
+            default: return []; // motor, pilot/load lamp, socket, skun-wire: beban/titik, bukan pengalih
         }
     }
 
@@ -274,6 +322,17 @@
         return { kurva: m[1] ? m[1].toUpperCase() : null, ampere: parseFloat(m[2].replace(',', '.')) };
     }
 
+    /**
+     * Daya beban sebuah elemen bila sedang menghantar/menyala (Phase 5):
+     * load-lamp -> watt saat lit; wall-socket -> loadWatt; lainnya 0.
+     */
+    function loadWattOf(el) {
+        if (!el) return 0;
+        if (typeOf(el) === 'load-lamp') return el.lit ? (parseFloat(el.watt) || 0) : 0;
+        if (typeOf(el) === 'wall-socket') return parseFloat(el.loadWatt) || 0;
+        return 0;
+    }
+
     /* ---------------- pengamat & penjadwal ---------------- */
 
     /**
@@ -322,6 +381,8 @@
         TIMER_SOCKET,
         TERMINALS,
         SIDES_3P,
+        NET_BARU,
+        NET_POTENTIALS_BARU,
         typeOf,
         contactsFor,
         contactById,
@@ -341,6 +402,7 @@
         tripTor,
         resetTor,
         parseRating,
+        loadWattOf,
         observeSilentStates,
         createScheduler
     };
