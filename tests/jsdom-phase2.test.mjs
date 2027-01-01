@@ -625,14 +625,22 @@ check('daya stopkontak diset programmatis 350 -> dropdown preset ikut tersinkron
 await pilihPreset('0');
 
 window.document.getElementById('BtnResetPraktik').click(); await tick();
-check('reset praktikum: jejak STOP (D4) terhapus, langkah suplai (D1) tetap tercentang',
-  langkahDone('langkah-d1') === true && langkahDone('langkah-d4') === false);
+check('reset praktikum: jejak D2/D3/D4 terhapus, langkah suplai (D1) tetap tercentang',
+  langkahDone('langkah-d1') === true && langkahDone('langkah-d2') === false &&
+  langkahDone('langkah-d3') === false && langkahDone('langkah-d4') === false);
 pbStart.setPressed(true); await tick(); pbStart.setPressed(false); await tick();
 check('D2+D3 tercentang: motor jalan & tetap jalan sesudah START dilepas (seal-in)',
   motor.state === 'forward' && langkahDone('langkah-d2') === true && langkahDone('langkah-d3') === true);
+check('indikator sesaat D2/D3 menyala saat motor sedang jalan',
+  window.document.getElementById('status-d2')?.textContent.includes('AKTIF SAAT INI') &&
+  window.document.getElementById('langkah-d3')?.classList.contains('sedang-aktif') === true);
 pbStop.setPressed(true); await tick();
 check('D4 tercentang: STOP ditekan sesudah jalan -> motor berhenti',
   motor.state === 'stop' && langkahDone('langkah-d4') === true);
+check('D2+D3 tetap tercatat selesai sesudah motor berhenti, tanpa indikator sedang aktif',
+  motor.state === 'stop' && langkahDone('langkah-d2') === true && langkahDone('langkah-d3') === true &&
+  window.document.getElementById('status-d2')?.textContent === '' &&
+  window.document.getElementById('langkah-d3')?.classList.contains('sedang-aktif') === false);
 pbStop.setPressed(false); await tick();
 pbStart.setPressed(true); await tick(); pbStart.setPressed(false); await tick();
 demoSak.state = 'on'; await tick();
@@ -667,6 +675,20 @@ check('tombol Injeksi TOR: TOR trip -> motor berhenti, diagnosis menyebut TOR',
 window.document.getElementById('BtnFaultReset').click(); await tick();
 check('Reset Gangguan me-reset TOR (motor tetap berhenti, perlu START lagi)',
   tor.isTripped === false && motor.state === 'stop');
+
+pbStart.setPressed(true); await tick(); pbStart.setPressed(false); await tick();
+window.document.getElementById('BtnFaultTor').click();
+window.document.getElementById('BtnFaultElcb').click(); await tick();
+check('diagnosis multi-gejala: TOR + ELCB aktif sekaligus dirinci dua-duanya',
+  tor.isTripped === true && demoElcb.isTripped === true && motor.state === 'stop' &&
+  stTxt('teksDiagnosis').includes('2 gejala aktif') &&
+  stTxt('teksDiagnosis').includes('TOR trip') && stTxt('teksDiagnosis').includes('ELCB trip'),
+  `diag=${stTxt('teksDiagnosis')}`);
+window.document.getElementById('BtnFaultReset').click(); await tick();
+check('Reset Gangguan membersihkan diagnosis multi-gejala (TOR & ELCB normal kembali)',
+  tor.isTripped === false && demoElcb.isTripped === false &&
+  !stTxt('teksDiagnosis').includes('gejala aktif sekaligus'),
+  `diag=${stTxt('teksDiagnosis')}`);
 
 window.document.getElementById('BtnFaultSupply').click(); await tick();
 check('tombol Injeksi Suplai Putus: meter off, P.R mati, diagnosis menyebut meter',
