@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Instalasi Listrik — DOL Starter Motor 3-Phase</title>
+    <link rel="stylesheet" href="simulasi.css">
+</head>
+<body>
+<header class="topbar">
+    <div>
+        <h1>Simulasi Instalasi Listrik</h1>
+        <p>PoC (bukti konsep) — Motor 3-Phase <b>Direct-On-Line (DOL)</b> + Timer, memakai material komponen
+           <code>&lt;pln-kwh-meter&gt;</code>, <code>&lt;mitsubishi-mccb&gt;</code>, <code>&lt;abb-mcb-3p&gt;</code>,
+           <code>&lt;schneider-contactor&gt;</code>, <code>&lt;schneider-tor&gt;</code>, <code>&lt;three-phase-motor&gt;</code>,
+           <code>&lt;industrial-push-button&gt;</code>, <code>&lt;industrial-pilot-lamp&gt;</code>, <code>&lt;omron-timer-h3y2&gt;</code>.</p>
+    </div>
+    <div id="statusPill" class="status-pill is-off">TIDAK ADA SUPLAI</div>
+</header>
+
+<section class="toolbar" aria-label="Kontrol simulasi">
+    <label class="toggle">
+        <input type="checkbox" id="ChkTimer">
+        Pakai timer ON-delay (motor jalan setelah jeda)
+    </label>
+    <button type="button" id="BtnOverload" class="btn btn-danger">Simulasikan Beban Lebih (TOR Trip)</button>
+    <button type="button" id="BtnResetTor" class="btn">Reset TOR</button>
+    <button type="button" id="BtnResetAll" class="btn">Reset Simulasi</button>
+</section>
+
+<section class="panel" aria-labelledby="judulDaya">
+    <h2 id="judulDaya">1 · Rangkaian Daya (Power)</h2>
+    <p class="hint">Klik <b>MCCB</b> dan <b>MCB 3-Phase</b> untuk ON/OFF. Garis yang menyala = fasa bertegangan sampai titik itu.</p>
+    <div class="flow" id="powerFlow">
+        <div class="unit">
+            <pln-kwh-meter id="meterPln1" kwh="45.80" state="on" load-watt="0" width="245px"></pln-kwh-meter>
+            <span class="unit-name">Meter PLN 1-phase (sumber)</span>
+        </div>
+        <div class="wire" id="wireMeterMccb"><span>R–S–T</span></div>
+        <div class="unit">
+            <mitsubishi-mccb id="mccb1" ampere="75" state="off" width="280px"></mitsubishi-mccb>
+            <span class="unit-name">MCCB Utama 75A</span>
+        </div>
+        <div class="wire" id="wireMccbMcb"><span>R–S–T</span></div>
+        <div class="unit">
+            <abb-mcb-3p id="mcb3p1" rating="K 50A" state="off" width="245px"></abb-mcb-3p>
+            <span class="unit-name">MCB 3-Phase 50A</span>
+        </div>
+        <div class="wire" id="wireMain"><span>L1–L2–L3</span></div>
+        <div class="unit stack">
+            <schneider-contactor id="km1" model="LC1D32" state="off" width="230px"></schneider-contactor>
+            <schneider-tor id="tor1" model="LRD21" min-amp="12" max-amp="18" current-amp="15" tripped="false" width="245px"></schneider-tor>
+            <span class="unit-name">Kontaktor + Thermal Overload Relay</span>
+        </div>
+        <div class="wire" id="wireMotor"><span>2T1–4T2–6T3</span></div>
+        <div class="unit">
+            <three-phase-motor id="motor1" power="5.5 kW" rpm="1450" state="stop" connection="star" color="blue" width="380px"></three-phase-motor>
+            <span class="unit-name">Motor 3-Phase 5,5 kW (star)</span>
+        </div>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="judulKontrol">
+    <h2 id="judulKontrol">2 · Rangkaian Kontrol (Koil Kontaktor A1–A2)</h2>
+    <p class="hint">
+        Tahan <b>START</b> (hijau, NO) sesaat → kontaktor “ngunci” lewat kontak bantu NO 13–14-nya sendiri (seal-in).
+        Tekan <b>STOP</b> (merah, NC) sesaat → koil putus dan motor berhenti walau START sudah dilepas.
+        Kontak NC TOR 95–96 ikut seri di koil: kalau TOR trip, koil ikut putus.
+        Klik dial <b>timer</b> untuk mengubah jedanya; timer hanya dipakai kalau kotak centang di atas aktif —
+        di mode timer, <b>tahan START</b>: timer menghitung sejak START ditekan dan motor berputar setelah jeda habis.
+    </p>
+    <div class="flow">
+        <div class="unit">
+            <industrial-push-button id="pbStop" color="red" label="STOP" contact="nc" width="115px"></industrial-push-button>
+            <span class="unit-name">STOP (NC 1–2)</span>
+        </div>
+        <div class="wire small" id="wireStop"><span>seri</span></div>
+        <div class="unit">
+            <industrial-push-button id="pbStart" color="green" label="START" contact="no" width="115px"></industrial-push-button>
+            <span class="unit-name">START (NO 3–4)</span>
+        </div>
+        <div class="wire small" id="wireSeal"><span>seal-in 13–14</span></div>
+        <div class="unit">
+            <omron-timer-h3y2 id="timer1" voltage="12V DC" max-sec="10" set-sec="3" width="175px"></omron-timer-h3y2>
+            <span class="unit-name">Timer ON-delay (NO sesudah jeda)</span>
+        </div>
+        <div class="wire small" id="wireTorNc"><span>TOR 95–96</span></div>
+        <div class="unit">
+            <span class="coil-badge" id="coilBadge">KOIL A1–A2<br><b>OFF</b></span>
+            <span class="unit-name">Koil kontaktor KM1</span>
+        </div>
+    </div>
+    <div class="lamps">
+        <div class="unit">
+            <industrial-pilot-lamp id="lampStop" color="red" label="STOP" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Berhenti</span>
+        </div>
+        <div class="unit">
+            <industrial-pilot-lamp id="lampRun" color="green" label="RUN" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Jalan</span>
+        </div>
+        <div class="unit">
+            <industrial-pilot-lamp id="lampTrip" color="yellow" label="TRIP" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Trip TOR (NO 97–98)</span>
+        </div>
+    </div>
+</section>
+
+<section class="monitor">
+    <div class="panel">
+        <h2>Status Rangkaian</h2>
+        <table class="status-table">
+            <tbody>
+                <tr><td>Suplai (meter + MCCB + MCB 3P)</td><td id="stSupply">—</td></tr>
+                <tr><td>Koil A1–A2 bertegangan</td><td id="stCoil">—</td></tr>
+                <tr><td>Kontaktor KM1</td><td id="stContactor">—</td></tr>
+                <tr><td>TOR 95–96 (NC)</td><td id="stTor">—</td></tr>
+                <tr><td>Timer NO (sesudah jeda)</td><td id="stTimer">—</td></tr>
+                <tr><td>Motor</td><td id="stMotor">—</td></tr>
+                <tr><td>Beban terbaca meter</td><td id="stLoad">—</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="panel">
+        <h2>Log Kejadian</h2>
+        <ul id="logList" class="log" aria-live="polite"></ul>
+        <p class="hint">Catatan PoC: komponen digerakkan dari JavaScript (<code>evaluasi()</code> di
+           <code>simulasi.js</code>) mengikuti event <code>*-change</code> yang dipancarkan tiap komponen —
+           bukan diklik manual satu-satu. Motor &amp; lampu adalah <i>output</i>, jadi klik manual padanya
+           akan dikembalikan ke keadaan hasil hitungan rangkaian.</p>
+    </div>
+</section>
+
+<footer class="footer">
+    Simulasi edukasi <b>tanpa tegangan asli</b>. Perencanaan pengembangan lengkap (audit + tahapan kerja) ada di
+    <code>docs/AUDIT.md</code> dan <code>docs/RENCANA-SIMULASI.md</code>.
+</footer>
+
+<!-- Komponen material (hasil extract dari file demo asli oleh tools/extract-components.py) -->
+<script src="../components/pln-kwh-meter.js"></script>
+<script src="../components/mitsubishi-mccb.js"></script>
+<script src="../components/abb-mcb-3p.js"></script>
+<script src="../components/schneider-contactor.js"></script>
+<script src="../components/schneider-tor.js"></script>
+<script src="../components/three-phase-motor.js"></script>
+<script src="../components/industrial-push-button.js"></script>
+<script src="../components/industrial-pilot-lamp.js"></script>
+<script src="../components/omron-timer-h3y2.js"></script>
+<!-- Logika simulasi -->
+<script src="simulasi.js"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+# Rencana Pekerjaan — Simulasi Instalasi Listrik dari Komponen Material
+
+> Pertanyaan awal: *“Bisa tidak komponen-komponen ini dipakai untuk simulasi instalasi listrik?”*
+> **Jawaban: bisa.** Semua komponen sudah memancarkan event perubahan dan bisa diatur
+> dari JavaScript (`state`, `energize()`, `trip()`, `lit`, `loadWatt`, …).
+> Yang perlu dibuat adalah **lapisan simulator** di atasnya: solver rangkaian yang membaca
+> event komponen, menghitung siapa yang bertegangan, lalu mengatur komponen output.
+> Audit lengkapnya di [`AUDIT.md`](AUDIT.md).
+
+Dokumen ini adalah rencana kerjanya: tahap, tugas, deliverable, dan cara memeriksa bahwa tiap tahap selesai.
+
+---
+
+## Arsitektur yang dipilih
+
+```
+┌────────────────────────────── Halaman panel (HTML) ──────────────────────────────┐
+│  <pln-kwh-meter> <mitsubishi-mccb> <abb-mcb-3p> <schneider-contactor> <schneider-tor> │
+│  <three-phase-motor> <industrial-push-button> <industrial-pilot-lamp> <omron-timer>  │
+│  <skun-wire> (visual kabel, Phase 3)                                                │
+└───────────────▲───────────────────────────────────────────┬───────────────────────┘
+    event *-change │ (detail: id, state, kontak tertutup)   │ state / energize() / lit / loadWatt
+┌────────────────┴───────────────────────────────────────────▼───────────────────────┐
+│  ADAPTER per jenis komponen: petakan terminal & kontak tiap tag ke model rangkaian  │
+│  mis. abb-mcb → kontak daya `line⇄load` bila isConducting;                         │
+│       schneider-tor → NC 95-96 & NO 97-98;  timer → pasangan soket 1-9,5-9,8-12…   │
+└───────────────────────────────▲───────────────────────────────────────────────────┘
+                                 │ netlist (titik simpul + kontak yang bisa buka/tutup)
+┌───────────────────────────────┴───────────────────────────────────────────────────┐
+│  SOLVER: mulai dari sumber (R/S/T atau L/N), telusuri kontak yang TERTUTUP,         │
+│  kontak-kontak koil yang mendapat tegangan ikut menutup, ulangi sampai stabil      │
+│  (fixed-point). Hitung juga arus total per pengaman dari beban yang bertegangan.   │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Dua tingkat solver dipakai bertahap:
+
+1. **Event-chain (Phase 1, sudah jadi PoC)** — untuk skenario tetap: dengarkan semua `*-change`,
+   hariung ulang dengan rumus seri/paralel eksplisit per skenario. Cepat, mudah diaudit kebenarannya.
+2. **Netlist graph (Phase 2)** — untuk panel bebas: rangkaian dinyatakan sebagai daftar titik
+   (“net”) dan kontak bersyarat; solver BFS dari sumber. Satu mesin untuk semua skenario,
+   dan bisa dipakai juga untuk mode “pasang kabel sendiri” (Phase 3).
+
+---
+
+## Phase 0 — Fondasi repo (0,5–1 hari)
+
+Tujuan: komponen bisa dimuat sebagai library, bukan halaman demo.
+
+- [ ] Ekstrak `<script>` tiap file demo menjadi `components/<tag>.js` — **sudah dibuat**:
+      `tools/extract-components.py` + 12 file hasil extract (syntax check `node --check` lulus).
+- [ ] Tambah `README.md` (daftar tag + cara menjalankan demo & simulasi) — **sudah dibuat**.
+- [ ] (Opsional, jangan buru-buru) Rename file demo jadi `nama-komponen.html` agar bisa dibuka langsung;
+      pertahankan isi, jangan ubah kode komponennya.
+- [ ] Buang listener demo `console.log` dari hasil extract untuk halaman produksi, atau pisahkan
+      sebagai `components/<tag>.demo.js`.
+
+**Kriteria selesai:** halaman kosong mana pun bisa memuat `<abb-mcb>` hanya dengan satu `<script src>`.
+
+## Phase 1 — Kontrak & adapter simulasi (1–2 hari)
+
+Tujuan: satu cara resmi menggerakkan semua komponen, tanpa klik manual yang bentrok.
+
+- [ ] Tetapkan untuk tiap komponen: cara **membaca** (`isConducting`, `isNoClosed`, `isNcClosed`, …)
+      dan cara **mengatur** (`state=`, `energize(bool)`, `tor.trip()`, `lamp.lit=`, `meter.loadWatt=`).
+      Tabelnya sudah terverifikasi di `AUDIT.md` §2 — jadikan `simulasi/adapter.js` satu fungsi per jenis.
+- [ ] Tambahkan **mode driven** pada komponen output bila perlu diubah: atribut baru `interactive="false"`
+      mematikan handler klik internal (motor, pilot lamp, kontaktor, meter, MCB).
+      Tanpa mengubah komponen: solver cukup tidak mendengarkan event output tsb. (cara PoC sekarang).
+- [ ] Parser rating: `parseRating("K 50A")` → `{kurva:'K', ampere:50}` untuk MCB;
+      MCCB sudah angka (`ampere`).
+- [ ] Saklar mute global untuk suara WebAudio (`window.SIM_SOUND = false` dibaca komponen bila tersedia),
+      atau bungkus `AudioContext` bersama.
+
+**Kriteria selesai:** tidak ada komponen yang berubah sendiri kecuali oleh solver atau klik pengguna
+yang memang dimaksudkan sebagai input (push button, MCB/MCCB saklar utama, dial timer, setting TOR).
+
+## Phase 2 — Mesin netlist (2–4 hari)
+
+Tujuan: rangkaian dinyatakan sebagai data, bukan rumus tempel per skenario.
+
+- [ ] Model: *net* (`L1 L2 L3 N`, `CTRL+`, `A1`, …), *kontak* = {dari, ke, syarat():
+      baca adapter}, *koil* = {net+, net−, aktifkan komponen}.
+- [ ] Solver iteratif: bertegangan = BFS dari sumber lewat kontak tertutup; koil yang kakinya
+      bertegangan → komponen aktif → kontaknya berubah → BFS ulang; berhenti saat stabil (maks. mis. 20 iterasi).
+      Inilah yang membuat **seal-in** dan rantai STOP/TOR bekerja secara umum.
+- [ ] Perhitungan arus sederhana: tiap beban punya daya (W) / arus (A); jumlahkan per jalur pengaman;
+      bila melebihi rating MCCB/MCB/TOR-setting → picu `trip()` / set `state='trip'` (MCCB) atau OFF + tandai MCB.
+- [ ] Validasi netlist saat dimuat: terminal tidak dikenal, net menggantung, koil tanpa jalur pulang (N) → tampilkan peringatan di panel.
+
+**Kriteria selesai:** skenario Phase 4 yang sama menghasilkan keadaan akhir yang sama persis
+antara cara event-chain dan netlist (tes regresi manual/otomatis).
+
+## Phase 3 — Kanvas & perkabelan bebas (3–5 hari)
+
+Tujuan: dari “panel tetap” menjadi “meja praktikum”.
+
+- [ ] Tata letak panel tetap dulu (sudah ada di PoC `simulasi/index.html` dengan garis konektor menyala).
+- [ ] Mode bebas: `<skun-wire>` di-drag; saat ujung skun dekat terminal (`data-terminal` + `getBoundingClientRect`
+      dari shadow DOM yang terbuka), jepret (snap) dan catat pasangan terminal → netlist.
+      Event `wire-drag`/`wire-drop` + `endpoints` yang sudah ada dipakai apa adanya.
+- [ ] Beri `<skun-wire>` identitas net (`data-net="L1"` dsb.) agar solver bisa mewarnai:
+      fase bertegangan menyala, netral biru, PE hijau-kuning (Phase 2 meletakkan `energized`).
+- [ ] Perbaiki kecil di komponen: tambah `data-terminal` pada terminal atas TOR (1L1/3L2/5L3).
+
+**Kriteria selesai:** pengguna bisa melepas kabel DOL dan memasangnya kembali ke terminal lain,
+lalu keadaan motor mengikuti sambungan terakhir.
+
+## Phase 4 — Skenario bawaan (2–3 hari per skenario)
+
+### 4A. DOL starter motor 3-phase — **sudah jadi (PoC)**
+Meter → MCCB 75A → MCB 3P 50A → KM1 → TOR → Motor 5,5 kW (star);
+kontrol: STOP (NC) seri, START (NO) ∥ seal-in KM 13–14, TOR 95–96 seri ke koil A1–A2;
+lampu RUN/STOP dari koil, TRIP dari TOR 97–98; beban meter ±5.800 W saat jalan.
+File: `simulasi/index.html` + `simulasi/simulasi.js` (`evaluasi()`).
+
+### 4B. + Timer ON-delay — **sudah jadi di PoC yang sama**
+Centang “Pakai timer”: menahan START menyuplai koil timer (sesudah STOP); kontak NO timer
+(5–9/8–12 sesudah jeda `set-sec`, default 3 dtk, maksimal 10 dtk) ikut seri sebelum koil KM1,
+sehingga motor berputar setelah jeda habis dan sesudah itu seal-in yang menahan rangkaian.
+Melepas START sebelum jeda selesai membatalkan timer — sama seperti rangkaian fisiknya.
+Catatan: timer fisiknya 12 V DC (pin 13–14) — di panel digambar sebagai kotak logika kontrol;
+di Phase 5 bisa ditambah komponen catu daya kontrol 220 V AC → 12 V DC agar gambarnya utuh.
+
+### 4C. Instalasi listrik rumah 1-phase (target utama berikutnya)
+`pln-kwh-meter` → MCB utama 2P (`abb-mcb-2p`) → cabang-cabang `<abb-mcb>` 1P →
+saklar + lampu, stopkontak + beban (setrika/kipas dsb. dalam watt) → `meter.loadWatt` = jumlah beban aktif.
+Perlu komponen baru Phase 5 (saklar, lampu beban, stopkontak). Skenario uji: nyalakan 2 grup,
+matikan MCB satu grup, beban grup lain tetap menyala; total watt di meter berubah.
+
+### 4D. Star-delta starter
+Butuh KM utama + KM star + KM delta (pakai ulang `<schneider-contactor>` 3× dan
+`three-phase-motor connection=star|delta`) + timer perpindahan. Tanpa komponen baru —
+hanya netlist/penjadwalan baru. Ini alasan motor dibuat punya mode `star/delta` sejak awal.
+
+### 4E. Skenario gangguan
+Beban lebih → TOR trip (sudah bisa: tombol PoC memanggil `tor.trip()`); hubung singkat →
+MCCB `state='trip'`; satu fase hilang → motor berhenti + lampu STOP. Semua dipicu solver, bukan klik komponen.
+
+**Kriteria selesai tiap skenario:** daftar langkah uji tertulis (nyalakan X → harapkan Y) yang
+bisa dijalankan orang lain tanpa membaca kode.
+
+## Phase 5 — Komponen material baru (2–4 hari per kelompok)
+
+Urutan kebutuhan untuk skenario 4C/4D, mengikuti pola komponen yang ada
+(shadow DOM, atribut `state`, event `*-change` dengan `detail.id`, `data-terminal`):
+
+1. `pln-3phase-source` / busbar R-S-T-N-PE — sumber 3-phase + netral + tanah untuk panel.
+2. `wall-switch` (tunggal & tukar/two-way), `lamp-load` (fitting + lampu, atribut `watt`),
+   `wall-socket` (stopkontak), `generic-load` (kipas/setrika/AC — cukup pilih watt).
+3. `elcb-rcb` (pengaman bocor arus, tombol test), `main-switch`, `fuse`.
+4. `emergency-stop` (mushroom NC), `selector-switch`, `control-power-supply` (220 VAC → 12/24 VDC).
+5. `phase-sequence-lamp` (R-S-T) untuk motor — opsional.
+
+Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + terminal bernama) sejak hari pertama.
+
+## Phase 6 — Uji, aksesibilitas, dokumentasi (2–3 hari)
+
+- [ ] Uji regresi per skenario (4A–4E) sebagai checklist; idealnya uji otomatis headless
+      (klik/atur state komponen di DOM, baca keadaan akhir) karena komponen bekerja tanpa server.
+- [ ] Keyboard: `tabindex` + `Enter/Space` pada MCB, push button, kontaktor; `aria-label` keadaan
+      (on/off/trip) pada tiap komponen interaktif.
+- [ ] `disconnectedCallback` pada 8 file yang belum punya (daftar di AUDIT temuan no. 7), terutama Push Button.
+- [ ] Saklar suara global; bentrok `AudioContext` per klik diperhalus.
+- [ ] Dokumentasi pengguna: panduan “cara menjalankan tiap skenario” + gambar rangkaian tiap skenario.
+
+---
+
+## Estimasi waktu & urutan kerjakan
+
+| Phase | Isi | Perkiraan | Sudah |
+|---|---|---|---|
+| 0 | Fondasi repo + extract | 0,5–1 hari | ✅ sebagian besar (tool + README) |
+| 1 | Kontrak & adapter | 1–2 hari | ✅ terbukti di PoC, tinggal formalisasi |
+| 2 | Mesin netlist | 2–4 hari | ❌ berikutnya |
+| 3 | Kanvas + kabel bebas | 3–5 hari | ❌ |
+| 4A/4B | DOL + timer | — | ✅ `simulasi/` |
+| 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ❌ |
+| 4D | Star-delta | 2–3 hari | ❌ |
+| 4E | Skenario gangguan | 1 hari | ⚠️ TOR trip sudah bisa |
+| 5 | Komponen baru | 2–4 hari/kelompok | ❌ |
+| 6 | Uji & polish | 2–3 hari | ❌ |
+
+**Risiko utama & mitigasinya**
+
+- *Klik manual komponen output bentrok dengan solver* → mode driven (Phase 1).
+- *Koordinat `<skun-wire>` absolut* → snap dari luar memakai rect terminal; jangan ubah fisika kabelnya.
+- *Timer 12 V DC di dunia 220 V AC* → gambar sebagai kontrol logika, atau tambah PSU kontrol (Phase 5).
+- *Suara WebAudio berisik di kelas* → mute global (Phase 1/6).
+- *Rating MCB string & TOR tanpa setter `tripped`* → parse di adapter; pakai `tor.trip()/reset()`.
+
+## Cara menjalankan PoC sekarang
+
+```bash
+python3 -m http.server 8000
+# buka http://localhost:8000/simulasi/
+```
+
+Jalankan juga bila komponen berubah: `python3 tools/extract-components.py` untuk memperbarui `components/`.
+62
+**62**

@@ -1,0 +1,63 @@
+# Komponen Material Listrik (Web Components)
+
+Kumpulan komponen material instalasi/control listrik dalam bentuk **Web Component**
+(Custom Elements + Shadow DOM), siap dirangkai menjadi halaman simulasi instalasi listrik.
+Tanpa dependensi eksternal — semua CSS/JS inline di dalam tiap komponen.
+
+## Komponen yang tersedia
+
+| Tag | Komponen | File demo asli | Versi JS (`components/`) |
+|---|---|---|---|
+| `<skun-wire>` | Kabel skun lentur (drag, glow bertegangan) | `Kabel` | `components/skun-wire.js` |
+| `<pln-kwh-meter>` | Meteran PLN (kWh, `load-watt`) | `Meteran listrik` | `components/pln-kwh-meter.js` |
+| `<mitsubishi-mccb>` | MCCB Mitsubishi NF125-CV 75A | `MCCB Mitsubishi NF125-CV 75A` | `components/mitsubishi-mccb.js` |
+| `<abb-mcb>` | MCB 1-phase ABB S201 | `MCB 1-Phase ABB S201 K16A` | `components/abb-mcb.js` |
+| `<abb-mcb-2p>` | MCB 2-pole ABB S202M | `MCB 2-ABB S202M` | `components/abb-mcb-2p.js` |
+| `<abb-mcb-3p>` | MCB 3-phase ABB S203M | `MCB 3-Phase ABB S203M K50A` | `components/abb-mcb-3p.js` |
+| `<schneider-contactor>` | Kontaktor Schneider LC1D32 | `Kontaktor Magnetik Schneider Electric TeSys D LC1D32` | `components/schneider-contactor.js` |
+| `<schneider-tor>` | Thermal Overload Relay Schneider LRD | `Thermal Overload Relay /Thermal Overload Relay` | `components/schneider-tor.js` |
+| `<three-phase-motor>` | Motor listrik 3-phase (star/delta) | `Motor Listrik 3-Phase` | `components/three-phase-motor.js` |
+| `<industrial-push-button>` | Push button NO/NC | `Push Button` | `components/industrial-push-button.js` |
+| `<industrial-pilot-lamp>` | Pilot lamp X1-X2 | `Pilot Lamp` | `components/industrial-pilot-lamp.js` |
+| `<omron-timer-h3y2>` | Timer delay Omron H3Y-2 | `TIMER DELAY RELAY H3Y-2 12V` | `components/omron-timer-h3y2.js` |
+
+Detail atribut, event, terminal, dan API tiap komponen: [`docs/AUDIT.md`](docs/AUDIT.md).
+
+## Simulasi instalasi listrik
+
+**Bukti konsep sudah jalan** — DOL starter motor 3-phase + timer di [`simulasi/`](simulasi/) —
+dan rencana pengembangan lengkapnya ada di [`docs/RENCANA-SIMULASI.md`](docs/RENCANA-SIMULASI.md).
+
+```bash
+python3 -m http.server 8000
+# buka http://localhost:8000/simulasi/
+```
+
+Cara main: ON-kan MCCB → MCB 3-Phase, tahan START (hijau) sesaat sampai motor jalan
+(seal-in 13-14 mengunci kontaktor), tekan STOP (merah) untuk berhenti.
+Aktifkan centang timer untuk melihat motor menunggu jeda, atau paksa beban lebih untuk melihat TOR trip.
+
+## Memakai komponen di halaman sendiri
+
+Setiap komponen adalah file JS mandiri yang mendaftarkan satu custom element:
+
+```html
+<script src="components/abb-mcb.js"></script>
+<abb-mcb id="mcb1" rating="C 16A" state="off" width="95px"></abb-mcb>
+
+<script>
+  document.getElementById('mcb1').addEventListener('breaker-change', (e) => {
+    console.log(e.detail); // { id, type, state, isConducting, rating }
+  });
+</script>
+```
+
+File di `components/` adalah hasil extract otomatis dari file demo asli — jangan edit manual.
+Ubah file sumbernya, lalu jalankan:
+
+```bash
+python3 tools/extract-components.py
+```
+
+> ⚠️ Simulasi edukasi tanpa tegangan asli. Instalasi listrik nyata hanya boleh dikerjakan
+> oleh orang yang berkompeten dan berizin.
