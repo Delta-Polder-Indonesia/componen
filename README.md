@@ -47,10 +47,11 @@ python3 -m http.server 8000
 npm test   # regresi jsdom: 170 PASS, 0 FAIL (penutupan Phase 6)
 ```
 
-Halaman yang sama juga tersedia sebagai aplikasi **JSX/React** di [`simulasi-jsx/`](simulasi-jsx/):
-panel-panelnya ditulis sebagai komponen JSX (`src/App.jsx`) dan material listriknya dipakai
-melalui wrapper JSX di `src/KomponenListrik.jsx`, tetap memakai Web Components yang sama dari
-`components/` beserta solver lama. Jalankan dengan:
+Versi kanvas JSX/React tersedia di [`simulasi-jsx/`](simulasi-jsx/): pengguna menaruh
+material dari palet, menggesernya di papan kanvas, lalu menyambungkan kabel sendiri pada
+lubang sekrup terminal komponen (`src/CircuitCanvas.jsx`, melalui wrapper JSX di
+`src/KomponenListrik.jsx`). Materialnya tetap Web Components yang sama dari `components/`;
+solver panel tetap berada di halaman HTML statis. Jalankan dengan:
 
 ```bash
 cd simulasi-jsx
