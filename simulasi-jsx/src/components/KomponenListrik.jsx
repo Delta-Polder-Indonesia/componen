@@ -27,23 +27,6 @@ function buatElemen(tag) {
     };
 }
 
-export function Unit({ label, className = '', children }) {
-    return (
-        <div className={`unit ${className}`.trim()}>
-            {children}
-            {label ? <span className="unit-name">{label}</span> : null}
-        </div>
-    );
-}
-
-export function Wire({ id, small = false, children }) {
-    return (
-        <div className={`wire${small ? ' small' : ''}`} id={id}>
-            <span>{children}</span>
-        </div>
-    );
-}
-
 export const PlnMeter = buatElemen('pln-kwh-meter');
 export const MCB1Phase = buatElemen('abb-mcb');
 export const MCB2Phase = buatElemen('abb-mcb-2p');

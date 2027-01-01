@@ -17,7 +17,7 @@ import {
     ELCB,
     EmergencyStop,
     ControlPSU,
-} from './KomponenListrik.jsx';
+} from '../components/KomponenListrik.jsx';
 import './CircuitCanvas.css';
 
 const LEBAR_PAPAN = 1500;
