@@ -21,6 +21,7 @@ import '../../../packages/komponen-listrik/elcb-rcb.js';
 import '../../../packages/komponen-listrik/emergency-stop.js';
 import '../../../packages/komponen-listrik/control-psu.js';
 import '../../../packages/komponen-listrik/fork-skun-lug.js';
+import '../../../packages/komponen-listrik/three-phase-transformer.js';
 
 // Gaya halaman yang sama dengan versi HTML statis.
 import '../../simulasi-statis/simulasi.css';

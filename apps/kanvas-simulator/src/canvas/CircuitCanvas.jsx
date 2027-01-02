@@ -18,6 +18,7 @@ import {
     EmergencyStop,
     ControlPSU,
     ForkSkunLug,
+    ThreePhaseTransformer,
 } from '../components/KomponenListrik.jsx';
 import './CircuitCanvas.css';
 
@@ -41,6 +42,12 @@ function gabungTitik(...daftar) {
 }
 
 const KATALOG = [
+    {
+        id: 'trafo-distribusi', nama: 'Trafo Distribusi 3P', komponen: ThreePhaseTransformer, lebar: 260,
+        atribut: { kva: '160', voltage: '380/220', state: 'on' },
+        terminal: ['R', 'S', 'T', 'N'],
+        titik: { R: [0.285, 0.122], S: [0.438, 0.122], T: [0.592, 0.122], N: [0.746, 0.145] },
+    },
     {
         id: 'meter', nama: 'Meter PLN', komponen: PlnMeter, lebar: 190,
         atribut: { kwh: '45.80', state: 'on', 'load-watt': '0' },
@@ -201,6 +208,7 @@ const katalogById = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
 // Parameter numerik utama tiap komponen untuk dial putar & baris nilai panel
 // pengaturan: [kunci atribut, satuan tampil, akhiran tersimpan pada atribut].
 const PARAM_KHUSUS = {
+    'trafo-distribusi': ['kva', 'kVA', ''],
     meter: ['kwh', 'kWh', ''],
     mccb: ['ampere', 'A', ''],
     tor: ['current-amp', 'A', ''],
@@ -261,7 +269,7 @@ const DIGIT_DIAL = [9, 1, 2, 3, 4, 5, 6, 7, 8].map((digit, idx) => {
 
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
-    { nama: 'Sumber & Proteksi', ids: ['meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
+    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
     { nama: 'Daya & Motor', ids: ['kontaktor', 'tor', 'motor'] },
     { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
     { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
