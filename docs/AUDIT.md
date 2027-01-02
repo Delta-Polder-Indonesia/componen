@@ -73,8 +73,9 @@ Catatan pasangan kontak yang sudah benar secara listrik di dalam komponen:
 2. **Tidak ada README/index.** Orang baru tidak tahu daftar tag/atribut/event tanpa membedah 8.000 baris.
    → `README.md` repo ini sudah ditambah pada perubahan yang sama.
 3. **Komponen output bisa diklik dan mengubah dirinya sendiri** — bentrok dengan solver:
-   MCB/MCCB (`toggle()` saat klik), kontaktor (klik plunger), motor (klik poros: stop→forward→reverse,
-   klik tombol: none→star→delta), pilot lamp (klik = toggle `lit`), meter (klik LCD/optical).
+   MCB/MCCB (`toggle()` saat klik), kontaktor (klik plunger), motor (klik poros: stop→forward→reverse
+   — SUDAH DIHAPUS; star/delta kini lewat klik sekrup terminal saja, tanpa teks tombol),
+   pilot lamp (klik = toggle `lit` — juga sudah dihapus), meter (klik LCD/optical).
    Di mode simulasi, solver harus jadi sumber kebenaran; klik manual pada output harus diabaikan/dikembalikan.
    → tambahkan mode `driven`/`interactive=false` per komponen (Phase 1), atau tangani di lapisan simulator (PoC sekarang: tidak mendengarkan `motor-change`/`lamp-change`).
 4. **`rating` MCB berupa string** (`"K 16A"`, `"C 50A"`), MCCB `ampere` angka — solver arus harus

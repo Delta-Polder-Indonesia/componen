@@ -457,6 +457,42 @@ function klikSel(el, sel) {
     A.motorPowerWatt(mo) === 5500 && Math.abs(A.motorCurrentAmp(5500) - 10.92) < 0.05,
     `watt=${A.motorPowerWatt(mo)} amp=${A.motorCurrentAmp(5500)}`);
 }
+{
+  // Motor dibersihkan dari teks demo: tidak ada lagi bar status/tombol
+  // JUMPER/klik poros manual. Star/delta/kosong diganti dengan KLIK
+  // sekrup terminal (pelat tembaga fisik adalah penandanya).
+  const mk = buat('three-phase-motor', { power: '5.5 kW', rpm: '1450', state: 'stop', connection: 'none', color: 'blue' }); await tick();
+  const sr = mk.shadowRoot;
+  const teksMotor = sr.textContent || '';
+  check('Motor bersih dari teks demo (tanpa pill status/tombol JUMPER)',
+    !sr.getElementById('statusPill') && !sr.getElementById('connBtn') && !sr.getElementById('shaftHitbox')
+    && !/JUMPER|FORWARD|REVERSE|STOP •/.test(teksMotor),
+    teksMotor.trim().slice(0, 60));
+  check('Motor tanpa hitbox poros manual (putaran hanya dari solver)',
+    !sr.querySelector('.shaft-hitbox'));
+  const klikSekrup = (id) => sr.getElementById(id).dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  check('Motor awal connection none (kosong, tanpa pelat)', mk.connection === 'none'
+    && sr.getElementById('jumperStar').style.display === 'none'
+    && sr.getElementById('jumperDelta').style.display === 'none');
+  klikSekrup('term-U1'); await tick();
+  check('Klik sekrup U1: kosong -> star (pelat bawah tampil)', mk.connection === 'star'
+    && sr.getElementById('jumperStar').style.display === 'block');
+  klikSekrup('term-W2'); await tick();
+  check('Klik sekrup W2: star -> delta (pelat vertikal tampil)', mk.connection === 'delta'
+    && sr.getElementById('jumperDelta').style.display === 'flex');
+  klikSekrup('term-V2'); await tick();
+  check('Klik sekrup V2: delta -> kosong (semua pelat hilang)', mk.connection === 'none'
+    && sr.getElementById('jumperStar').style.display === 'none'
+    && sr.getElementById('jumperDelta').style.display === 'none');
+  // Penjaga sumber kanvas: fraksi titik motor sesuai sekrup fisik
+  // (baris bawah W2-U2-V2 di kolom kotak terminal) dan titikDari punya
+  // cadangan fraksi katalog sebelum pengukuran DOM tersedia.
+  const srcMotor = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('Katalog motor: titik U1/W2 segaris kolom kiri kotak terminal',
+    srcMotor.includes('U1: [0.480, 0.448]') && srcMotor.includes('W2: [0.480, 0.562]') && srcMotor.includes('V2: [0.735, 0.562]'));
+  check('titikDari: cadangan fraksi katalog bila belum terukur DOM',
+    srcMotor.includes('Belum terukur dari DOM'));
+}
 // ---- Pilot lamp, load lamp, LED fitting, stopkontak ----
 {
   const pl = buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' }); await tick();

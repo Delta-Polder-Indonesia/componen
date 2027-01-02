@@ -120,7 +120,12 @@ const KATALOG = [
         id: 'motor', nama: 'Motor 3P', komponen: Motor3Phase, lebar: 270,
         atribut: { power: '5.5 kW', rpm: '1450', state: 'stop', connection: 'star', color: 'blue' },
         terminal: ['U1', 'V1', 'W1', 'U2', 'V2', 'W2'],
-        titik: gabungTitik(baris(['U1', 'V1', 'W1'], 0.30), baris(['U2', 'V2', 'W2'], 0.78)),
+        // Fraksi katalog = posisi sekrup asli di kotak terminal (lebar
+        // 270, tanpa bar demo di atas motor): kolom di 48%/61%/74% dan
+        // baris atas 45% / bawah 56%. Urutan bawah fisik: W2-U2-V2.
+        // Dipakai hanya sebelum pengukuran DOM selesai; pengukuran
+        // [data-terminal] selalu didahulukan bila tersedia.
+        titik: { U1: [0.480, 0.448], V1: [0.608, 0.448], W1: [0.735, 0.448], W2: [0.480, 0.562], U2: [0.608, 0.562], V2: [0.735, 0.562] },
     },
     {
         id: 'tombol-stop', nama: 'STOP (NC)', komponen: PushButton, lebar: 85,
@@ -762,7 +767,16 @@ export default function CircuitCanvas() {
             return null;
         }
         const off = titikTerminal[kunciTitik(sambungan.uid, sambungan.terminal)];
-        if (!off) return null;
+        if (!off) {
+            // Belum terukur dari DOM (mis. komponen baru ditaruh dari
+            // palet): pakai fraksi katalog agar snap skun tetap bisa
+            // bekerja segera — sebelumnya titik ini null sehingga skun
+            // tidak pernah menempel pada komponen yang belum terukur.
+            const el = wrapRefs.current[sambungan.uid];
+            const f = katalogById[inst.typeId]?.titik?.[sambungan.terminal];
+            if (el && f) return { x: inst.x + f[0] * el.offsetWidth, y: inst.y + f[1] * el.offsetHeight };
+            return null;
+        }
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
 

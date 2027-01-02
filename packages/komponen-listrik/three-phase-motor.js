@@ -1,6 +1,9 @@
-// <three-phase-motor> — diekstrak otomatis dari file demo "Motor Listrik 3-Phase"
-// Jangan edit manual: ubah file sumbernya, lalu jalankan
-//   python3 tools/extract-components.py
+// <three-phase-motor> — motor induksi 3-fasa (dirawat di repo ini).
+// Sekrup di kotak terminal: baris atas U1/V1/W1, baris bawah W2/U2/V2.
+// Pelat jumper tembaga diganti dengan KLIK salah satu sekrup terminal:
+// kosong -> star -> delta -> kosong (tanpa tombol/teks penanda; pelat
+// tembaga fisik di kotak terminal adalah penandanya). Putaran poros
+// hanya digerakkan solver (state), tidak bisa diklik manual.
         /**
          * Definisi Custom Web Component: <three-phase-motor>
          * Motor Induksi 3-Phase Berwarna dengan bentuk sesuai ilustrasi industri:
@@ -145,64 +148,28 @@
 
             updateUI() {
                 if (!this.shadowRoot) return;
-                const statusPill = this.shadowRoot.getElementById('statusPill');
                 const jumperStar = this.shadowRoot.getElementById('jumperStar');
                 const jumperDelta = this.shadowRoot.getElementById('jumperDelta');
-                const connBtn = this.shadowRoot.getElementById('connBtn');
-
-                if (statusPill) {
-                    if (this._state === 'forward') {
-                        statusPill.textContent = `↻ FORWARD (${this._rpm} RPM)`;
-                        statusPill.className = 'status-pill active-cw';
-                    } else if (this._state === 'reverse') {
-                        statusPill.textContent = `↺ REVERSE (${this._rpm} RPM)`;
-                        statusPill.className = 'status-pill active-ccw';
-                    } else {
-                        statusPill.textContent = `STOP • ${this._power}`;
-                        statusPill.className = 'status-pill';
-                    }
-                }
-
-                if (jumperStar && jumperDelta && connBtn) {
+                if (jumperStar && jumperDelta) {
                     jumperStar.style.display = this._connection === 'star' ? 'block' : 'none';
                     jumperDelta.style.display = this._connection === 'delta' ? 'flex' : 'none';
-
-                    if (this._connection === 'star') {
-                        connBtn.textContent = 'JUMPER: STAR (Y)';
-                        connBtn.style.background = '#15803d';
-                    } else if (this._connection === 'delta') {
-                        connBtn.textContent = 'JUMPER: DELTA (Δ)';
-                        connBtn.style.background = '#b45309';
-                    } else {
-                        connBtn.textContent = 'JUMPER: LEPAS';
-                        connBtn.style.background = '#374151';
-                    }
                 }
             }
 
             setupEvents() {
-                const shaftHitbox = this.shadowRoot.getElementById('shaftHitbox');
-                const connBtn = this.shadowRoot.getElementById('connBtn');
-
-                // Klik poros motor di kanan untuk uji putaran manual (Stop -> Forward -> Reverse)
-                if (shaftHitbox) {
-                    shaftHitbox.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        if (this._state === 'stop') this.state = 'forward';
-                        else if (this._state === 'forward') this.state = 'reverse';
-                        else this.state = 'stop';
-                    });
-                }
-
-                // Klik tombol Jumper di pojok kotak terminal untuk memasang/melepas pelat tembaga Star/Delta
-                if (connBtn) {
-                    connBtn.addEventListener('click', (e) => {
+                // Klik salah satu sekrup terminal untuk mengganti pelat
+                // jumper tembaga: kosong -> star -> delta -> kosong.
+                // Tanpa tombol/teks penanda — pelat tembaga fisik di kotak
+                // terminal adalah penanda jenis sambungannya. Poros tidak
+                // bisa diklik manual: putaran hanya dari solver (state).
+                this.shadowRoot.querySelectorAll('.term-screw').forEach((screw) => {
+                    screw.addEventListener('click', (e) => {
                         e.stopPropagation();
                         if (this._connection === 'none') this.connection = 'star';
                         else if (this._connection === 'star') this.connection = 'delta';
                         else this.connection = 'none';
                     });
-                }
+                });
             }
 
             getBodyPalette() {
@@ -258,59 +225,7 @@
                         align-items: center;
                     }
 
-                    /* Baris Atas Mini Kontrol (Status Putaran & Opsi Jumper Pelat Tembaga) */
-                    .top-meta-bar {
-                        width: 92%;
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                        margin-bottom: 4px;
-                        padding: 0 4px;
-                        box-sizing: border-box;
-                    }
-
-                    .status-pill {
-                        font-size: 9.5px;
-                        font-weight: 800;
-                        padding: 2px 8px;
-                        border-radius: 10px;
-                        background: #1f2937;
-                        color: #cbd5e1;
-                        border: 1px solid #4b5563;
-                        box-shadow: 0 2px 4px rgba(0,0,0,0.4);
-                    }
-
-                    .status-pill.active-cw {
-                        background: #15803d;
-                        color: #ffffff;
-                        border-color: #4ade80;
-                        box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
-                    }
-
-                    .status-pill.active-ccw {
-                        background: #b45309;
-                        color: #ffffff;
-                        border-color: #fbbf24;
-                        box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
-                    }
-
-                    .conn-btn {
-                        font-size: 9px;
-                        font-weight: 800;
-                        padding: 2px 8px;
-                        border-radius: 10px;
-                        background: #374151;
-                        color: #f8fafc;
-                        border: 1px solid #6b7280;
-                        cursor: pointer;
-                        box-shadow: 0 2px 4px rgba(0,0,0,0.4);
-                    }
-
-                    .conn-btn:hover {
-                        filter: brightness(1.15);
-                    }
-
-                    /* --- KONTAINER UTAMA BODI MOTOR (PERSIS PROPORSI GAMBAR) --- */
+                    /* --- KONTAINER UTAMA BODI MOTOR --- */
                     .motor-body-wrap {
                         width: 100%;
                         aspect-ratio: 1.68 / 1;
@@ -429,7 +344,7 @@
                         border: 1.5px solid #1e293b;
                         box-shadow: 0 2px 3px rgba(0,0,0,0.8), inset 0 1px 1px rgba(255,255,255,0.85);
                         position: relative;
-                        cursor: crosshair;
+                        cursor: pointer;
                         z-index: 3;
                     }
 
@@ -491,26 +406,12 @@
                         box-shadow: 0 1px 3px rgba(0,0,0,0.7);
                     }
 
-                    /* Hitbox Poros Rotor di Kanan */
-                    .shaft-hitbox {
-                        position: absolute;
-                        right: 0;
-                        top: 36%;
-                        width: 14%;
-                        height: 28%;
-                        cursor: pointer;
-                        z-index: 6;
-                    }
+                    /* Poros rotor tidak interaktif: klik manual dihapus,
+                       putaran hanya digerakkan solver lewat state. */
                 </style>
 
                 <div class="motor-scene">
-                    <!-- Mini Bar Status & Tombol Jumper -->
-                    <div class="top-meta-bar">
-                        <span class="status-pill" id="statusPill">STOP • ${this._power}</span>
-                        <button type="button" class="conn-btn" id="connBtn" title="Klik untuk pasang/lepas pelat jumper Star/Delta">JUMPER: LEPAS</button>
-                    </div>
-
-                    <!-- Bodi Motor Berwarna (SVG + Terminal Box Interaktif) -->
+                    <!-- Bodi Motor Berwarna (SVG + Kotak Terminal) -->
                     <div class="motor-body-wrap">
                         <svg class="motor-svg" viewBox="0 0 380 226" xmlns="http://www.w3.org/2000/svg">
                             <defs>
@@ -634,8 +535,6 @@
                             </div>
                         </div>
 
-                        <!-- Area Klik pada Poros untuk Uji Putaran -->
-                        <div class="shaft-hitbox" id="shaftHitbox" title="Klik poros untuk uji putaran (Stop / Forward / Reverse)"></div>
                     </div>
                 </div>
                 `;
