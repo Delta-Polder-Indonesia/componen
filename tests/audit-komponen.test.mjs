@@ -499,6 +499,35 @@ function klikSel(el, sel) {
   check('Trafo klik tangki -> off', tr.state === 'off' && tr.isEnergized === false, `state=${tr.state}`);
   klikSel(tr, '#trafoTankHitbox'); await tick();
   check('Trafo klik tangki lagi -> on', tr.state === 'on' && tr.isEnergized === true);
+  // Pamflet pelat nama di bodi trafo: merek + kode model + spek tertulis.
+  const pamflet = tr.shadowRoot.getElementById('pamfletTrafo')?.textContent || '';
+  check('Trafo pamflet tercetak di bodi (STARLITE, kode, spek kVA/V)',
+    pamflet.includes('STARLITE') && pamflet.includes('2021-160-H')
+    && pamflet.includes('TRAFO DISTRIBUSI 3 FASA') && pamflet.includes('160 kVA')
+    && pamflet.includes('380/220'), pamflet.replace(/\s+/g, ' ').trim());
+  // Saklar fisik hijau ON / merah OFF di bodi trafo.
+  const isiSaklar = (id, aktif) => {
+    const g = tr.shadowRoot.getElementById(id);
+    const r = g?.querySelector('rect');
+    return !!g && !!r && g.getAttribute('class')?.includes('aktif') === aktif;
+  };
+  const klikSaklar = (id) => tr.shadowRoot.getElementById(id)
+    ?.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+  check('Trafo saklar hijau/merah ada; ON -> hijau aktif, merah redup',
+    !!tr.shadowRoot.getElementById('saklarOn') && !!tr.shadowRoot.getElementById('saklarOff')
+    && isiSaklar('saklarOn', true) && isiSaklar('saklarOff', false)
+    && tr.shadowRoot.querySelector('#saklarOn rect')?.getAttribute('fill') === '#22c55e'
+    && tr.shadowRoot.querySelector('#saklarOff rect')?.getAttribute('fill') === '#7f1d1d');
+  klikSaklar('saklarOff'); await tick();
+  check('Trafo klik saklar MERAH -> off (merah aktif terang)',
+    tr.state === 'off' && isiSaklar('saklarOff', true) && isiSaklar('saklarOn', false)
+    && tr.shadowRoot.querySelector('#saklarOff rect')?.getAttribute('fill') === '#ef4444');
+  klikSaklar('saklarOff'); await tick();
+  check('Trafo klik saklar MERAH lagi tetap off (bukan toggle tangki)', tr.state === 'off');
+  klikSaklar('saklarOn'); await tick();
+  check('Trafo klik saklar HIJAU -> on', tr.state === 'on' && tr.isEnergized === true);
+  klikSaklar('saklarOn'); await tick();
+  check('Trafo klik saklar HIJAU lagi tetap on', tr.state === 'on');
 }
 // ---- Rotary value dial (kanvas kanan bawah) ----
 {

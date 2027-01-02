@@ -3,7 +3,11 @@
 // porselen coklat berulir di tutup tangki — R, S, T (fasa) dan N (netral).
 // Cincin terminal tiap bushing punya data-terminal="R|S|T|N" sebagai titik
 // sambung kanvas (skun menempel pada baut terminal kuningan di atasnya).
-// Klik tangki untuk ON/OFF suplai; memancarkan event 'transformer-change'
+// Pamflet pelat nama (STARLITE + kode model + spek) tercetak di tengah
+// tangki seperti trafo asli; di bawahnya panel saklar fisik di bodi trafo:
+// tombol HIJAU "I ON" dan tombol MERAH "O OFF" dengan LED status.
+// Klik tombol hijau/merah (atau klik tangki) untuk ON/OFF suplai;
+// memancarkan event 'transformer-change'
 // (bubbles + composed, detail { id, state, isEnergized, kva, voltage }).
 
 class ThreePhaseTransformer extends HTMLElement {
@@ -88,6 +92,10 @@ class ThreePhaseTransformer extends HTMLElement {
         }));
     }
 
+    esc(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     setupEvents() {
         const tankBody = this.shadowRoot.getElementById('trafoTankHitbox');
         if (!tankBody) return;
@@ -96,23 +104,76 @@ class ThreePhaseTransformer extends HTMLElement {
             e.stopPropagation();
             this.state = this.isEnergized ? 'off' : 'on';
         });
+
+        // Saklar fisik di bodi trafo: tombol hijau = ON, tombol merah = OFF.
+        // stopPropagation agar klik tombol tidak ikut men-toggle lewat tangki.
+        const btnOn = this.shadowRoot.getElementById('saklarOn');
+        const btnOff = this.shadowRoot.getElementById('saklarOff');
+        if (btnOn) {
+            btnOn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.state = 'on';
+            });
+            btnOn.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.state = 'on';
+                }
+            });
+        }
+        if (btnOff) {
+            btnOff.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.state = 'off';
+            });
+            btnOff.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.state = 'off';
+                }
+            });
+        }
     }
 
     updateVisualState() {
+        const on = this.isEnergized;
         const led = this.shadowRoot.getElementById('statusLed');
         const statusText = this.shadowRoot.getElementById('statusLabel');
         const pinDots = this.shadowRoot.querySelectorAll('.terminal-live-ring');
+        const btnOn = this.shadowRoot.getElementById('saklarOn');
+        const btnOff = this.shadowRoot.getElementById('saklarOff');
 
         if (led) {
-            led.setAttribute('fill', this.isEnergized ? '#22c55e' : '#ef4444');
+            led.setAttribute('fill', on ? '#22c55e' : '#ef4444');
         }
         if (statusText) {
-            statusText.textContent = this.isEnergized ? 'ON' : 'OFF';
-            statusText.setAttribute('fill', this.isEnergized ? '#4ade80' : '#f87171');
+            statusText.textContent = on ? 'ON' : 'OFF';
+            statusText.setAttribute('fill', on ? '#4ade80' : '#f87171');
         }
         pinDots.forEach(dot => {
-            dot.setAttribute('opacity', this.isEnergized ? '1' : '0.25');
+            dot.setAttribute('opacity', on ? '1' : '0.25');
         });
+        // Tombol aktif terang penuh; tombol non-aktif redup.
+        if (btnOn) {
+            const r = btnOn.querySelector('rect');
+            if (r) {
+                r.setAttribute('fill', on ? '#22c55e' : '#14532d');
+                r.setAttribute('stroke', on ? '#dcfce7' : '#166534');
+                r.setAttribute('opacity', on ? '1' : '0.55');
+            }
+            btnOn.classList.toggle('aktif', on);
+        }
+        if (btnOff) {
+            const r = btnOff.querySelector('rect');
+            if (r) {
+                r.setAttribute('fill', on ? '#7f1d1d' : '#ef4444');
+                r.setAttribute('stroke', on ? '#991b1b' : '#fee2e2');
+                r.setAttribute('opacity', on ? '0.55' : '1');
+            }
+            btnOff.classList.toggle('aktif', !on);
+        }
     }
 
     // Generator SVG satu unit Bushing Keramik Coklat Berulir (Sheds) tampak depan lurus
@@ -195,6 +256,11 @@ class ThreePhaseTransformer extends HTMLElement {
             `;
         }
 
+        const on = this.isEnergized;
+        const kvaEsc = this.esc(this._kva);
+        const voltEsc = this.esc(this._voltage);
+        const kodeModel = `2021-${kvaEsc}-H`;
+
         this.shadowRoot.innerHTML = `
         <style>
             :host {
@@ -230,9 +296,24 @@ class ThreePhaseTransformer extends HTMLElement {
                 display: block;
                 overflow: visible;
             }
+
+            .saklar-btn {
+                cursor: pointer;
+                outline: none;
+            }
+
+            .saklar-btn:hover rect,
+            .saklar-btn:focus rect {
+                stroke: #ffffff;
+                stroke-width: 1.6;
+            }
+
+            .saklar-btn.aktif rect {
+                stroke-width: 1.6;
+            }
         </style>
 
-        <div class="trafo-wrapper" id="trafoTankHitbox" title="Trafo Distribusi 3-Phase + Netral (${this._kva} kVA) - Klik tangki untuk ON/OFF">
+        <div class="trafo-wrapper" id="trafoTankHitbox" title="Trafo Distribusi 3-Phase + Netral (${this.esc(this._kva)} kVA) - Klik tombol HIJAU (ON) / MERAH (OFF) di bodi trafo, atau klik tangki untuk ON/OFF">
             <svg class="trafo-svg" viewBox="0 0 260 245" xmlns="http://www.w3.org/2000/svg">
                 <defs>
                     <!-- Gradasi Tangki Utama Abu-abu Baja Industri -->
@@ -268,6 +349,13 @@ class ThreePhaseTransformer extends HTMLElement {
                         <stop offset="0%" stop-color="#92400e" />
                         <stop offset="40%" stop-color="#fde047" />
                         <stop offset="100%" stop-color="#854d0e" />
+                    </linearGradient>
+
+                    <!-- Gradasi Pelat Pamflet Nama (plat logam terang) -->
+                    <linearGradient id="plateGrad_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#f9fafb" />
+                        <stop offset="55%" stop-color="#e5e7eb" />
+                        <stop offset="100%" stop-color="#c9ced6" />
                     </linearGradient>
                 </defs>
 
@@ -316,15 +404,53 @@ class ThreePhaseTransformer extends HTMLElement {
                 <rect x="33" y="81" width="12" height="18" rx="1.5" fill="#6b7280" stroke="#1f2937" stroke-width="1" />
                 <rect x="31" y="79" width="16" height="3" rx="1" fill="#9ca3af" stroke="#1f2937" stroke-width="0.9" />
 
-                <!-- 6. NAMEPLATE & INDIKATOR STATUS ON/OFF PADA TANGKI -->
-                <g transform="translate(184, 194.5)">
-                    <rect x="0" y="0" width="46" height="10.5" rx="1.5" fill="#111827" stroke="#374151" stroke-width="0.7" />
-                    <circle id="statusLed" cx="6" cy="5.2" r="2.3" fill="${this.isEnergized ? '#22c55e' : '#ef4444'}" />
-                    <text id="statusLabel" x="11.5" y="7.6" font-family="Arial, sans-serif" font-size="6.5" font-weight="800" fill="${this.isEnergized ? '#4ade80' : '#f87171'}">${this.isEnergized ? 'ON' : 'OFF'}</text>
-                    <text x="43" y="7.6" text-anchor="end" font-family="Arial, sans-serif" font-size="5.5" font-weight="700" fill="#d1d5db">${this._kva}kVA</text>
+                <!-- 6. PAMFLET PELAT NAMA DI TENGAH TANGKI (seperti trafo asli:
+                     pita hitam merek di atas, kode model + tulisan spek di bawah),
+                     terpasang di atas sirip radiator dengan 4 sekrup sudut -->
+                <g id="pamfletTrafo" class="pamflet-trafo">
+                    <rect x="80" y="119" width="100" height="52" rx="2" fill="#1f2937" opacity="0.35" />
+                    <rect x="78" y="117" width="104" height="54" rx="2" fill="url(#plateGrad_${uid})" stroke="#111827" stroke-width="1.2" />
+                    <!-- Pita hitam merek -->
+                    <path d="M78 119 Q78 117 80 117 L180 117 Q182 117 182 119 L182 134 L78 134 Z" fill="#111827" />
+                    <text x="130" y="129.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="800" font-style="italic" letter-spacing="1.5" fill="#f9fafb">STARLITE</text>
+                    <line x1="78" y1="134" x2="182" y2="134" stroke="#b45309" stroke-width="1.1" />
+                    <!-- Kode model persis format pelat asli: 2021-<kVA>-H -->
+                    <text x="130" y="147" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.8" fill="#111827">${kodeModel}</text>
+                    <!-- Tulisan spek di pamflet -->
+                    <text x="130" y="155.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" font-weight="700" letter-spacing="0.6" fill="#374151">TRAFO DISTRIBUSI 3 FASA</text>
+                    <text x="130" y="163.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6.8" font-weight="800" fill="#111827">${kvaEsc} kVA &#8226; ${voltEsc} V &#8226; 50 Hz</text>
+                    <text x="130" y="169.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="5" font-weight="600" fill="#6b7280">Dyn11 &#8226; ONAN &#8226; No. 001</text>
+                    <!-- Sekrup sudut pamflet -->
+                    <g fill="#9ca3af" stroke="#374151" stroke-width="0.6">
+                        <circle cx="83" cy="122" r="1.8" /><circle cx="177" cy="122" r="1.8" />
+                        <circle cx="83" cy="166" r="1.8" /><circle cx="177" cy="166" r="1.8" />
+                    </g>
+                    <g stroke="#4b5563" stroke-width="0.7">
+                        <line x1="81.8" y1="122" x2="84.2" y2="122" /><line x1="175.8" y1="122" x2="178.2" y2="122" />
+                        <line x1="81.8" y1="166" x2="84.2" y2="166" /><line x1="175.8" y1="166" x2="178.2" y2="166" />
+                    </g>
                 </g>
 
-                <!-- 7. EMPAT BUSHING PORSELEN COKLAT SEJAJAR LURUS (3 PHASA: R, S, T + 1 NETRAL: N) -->
+                <!-- 7. PANEL SAKLAR ON/OFF FISIK DI BODI TRAFO: tombol HIJAU "I ON"
+                     dan tombol MERAH "O OFF" + LED status. Tombol aktif terang,
+                     non-aktif redup. Klik tombol = state pasti (bukan toggle). -->
+                <g id="panelSaklarTrafo">
+                    <rect x="90" y="174" width="84" height="34" rx="3" fill="#1f2937" stroke="#111827" stroke-width="1.2" />
+                    <circle id="statusLed" cx="97" cy="181.5" r="3" fill="${on ? '#22c55e' : '#ef4444'}" stroke="#0b0f16" stroke-width="0.7" />
+                    <text id="statusLabel" x="103" y="184.2" font-family="Arial, sans-serif" font-size="7.5" font-weight="800" fill="${on ? '#4ade80' : '#f87171'}">${on ? 'ON' : 'OFF'}</text>
+                    <text x="168" y="184.2" text-anchor="end" font-family="Arial, sans-serif" font-size="6" font-weight="700" fill="#d1d5db">${kvaEsc}kVA</text>
+
+                    <g id="saklarOn" class="saklar-btn saklar-on${on ? ' aktif' : ''}" tabindex="0" role="button" aria-label="Saklar ON trafo">
+                        <rect x="95" y="188" width="34" height="15" rx="2.5" fill="${on ? '#22c55e' : '#14532d'}" stroke="${on ? '#dcfce7' : '#166534'}" stroke-width="${on ? '1.6' : '1'}" opacity="${on ? '1' : '0.55'}" />
+                        <text x="112" y="198.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="800" fill="#ffffff" pointer-events="none">I ON</text>
+                    </g>
+                    <g id="saklarOff" class="saklar-btn saklar-off${on ? '' : ' aktif'}" tabindex="0" role="button" aria-label="Saklar OFF trafo">
+                        <rect x="131" y="188" width="34" height="15" rx="2.5" fill="${on ? '#7f1d1d' : '#ef4444'}" stroke="${on ? '#991b1b' : '#fee2e2'}" stroke-width="${on ? '1' : '1.6'}" opacity="${on ? '0.55' : '1'}" />
+                        <text x="148" y="198.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="800" fill="#ffffff" pointer-events="none">O OFF</text>
+                    </g>
+                </g>
+
+                <!-- 8. EMPAT BUSHING PORSELEN COKLAT SEJAJAR LURUS (3 PHASA: R, S, T + 1 NETRAL: N) -->
                 ${this.buildBushingSVG(74,  99, 'R', '#dc2626', uid, false)}
                 ${this.buildBushingSVG(114, 99, 'S', '#eab308', uid, false)}
                 ${this.buildBushingSVG(154, 99, 'T', '#9ca3af', uid, false)}
