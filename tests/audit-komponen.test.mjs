@@ -523,6 +523,8 @@ function klikSel(el, sel) {
     srcMulut.includes('Math.min(t, 12)'));
   check('Motor: mulut skun berhenti di penanda putih label terminal (33px)',
     srcMulut.includes("pemilik.typeId === 'motor' ? Math.min(t, 33)"));
+  check('Motor: jarak skun atas/bawah ke kotak label sama (tepi label terukur dari DOM)',
+    srcMulut.includes('__labelAtas') && srcMulut.includes('__labelBawah') && srcMulut.includes('.label-strip'));
   check('bautTetap: koreksi posisi skun menyimpang, drag tidak dilawan',
     srcMulut.includes('kunciSama') && srcMulut.includes('dragRef.current?.uid === inst.uid'));
 }

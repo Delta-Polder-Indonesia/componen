@@ -563,6 +563,19 @@ export default function CircuitCanvas() {
                 }
             });
 
+            // Motor: tepi luar strip label putih terminal (atas & bawah)
+            // diukur dari DOM — target mulut skun motor berhenti di sini
+            // agar jarak skun atas dan bawah ke kotak label sama persis.
+            if (inst.typeId === 'motor' && (inst.rotasi || 0) % 360 === 0) {
+                const strip = host.shadowRoot?.querySelectorAll('.label-strip');
+                if (strip && strip.length >= 2) {
+                    const atas = strip[0].getBoundingClientRect();
+                    const bawah = strip[1].getBoundingClientRect();
+                    next[kunciTitik(inst.uid, '__labelAtas')] = { x: 0, y: (atas.top - wrapRect.top) / zoom };
+                    next[kunciTitik(inst.uid, '__labelBawah')] = { x: 0, y: (bawah.bottom - wrapRect.top) / zoom };
+                }
+            }
+
             // Jangkar kabel skun: bibir barrel diukur dari DOM komponennya.
             // Kabel berlabuh di sini — skun jadi jembatan ke baut lewat garpunya.
             const jangkar = host.shadowRoot?.querySelector('[data-anchor="kabel"]');
@@ -822,6 +835,14 @@ export default function CircuitCanvas() {
                 : (thetaDeg === 0 ? batas.powerAtas : batas.powerBawah);
             if (y !== undefined && y !== null) return { x: tBaut.x, y };
         }
+        if (pemilik.typeId === 'motor' && (thetaDeg === 0 || thetaDeg === 180)) {
+            // Berhenti tepat di tepi luar penanda putih label terminal:
+            // atas -> tepi atas label U1/V1/W1, bawah -> tepi bawah label
+            // W2/U2/V2 — jarak skun atas & bawah ke kotak label sama
+            // persis karena kedua tepi diukur dari DOM aslinya.
+            const lab = titikTerminal[kunciTitik(pemilik.uid, thetaDeg === 0 ? '__labelAtas' : '__labelBawah')];
+            if (lab) return { x: tBaut.x, y: pemilik.y + lab.y };
+        }
         const kotak = kotakPemilik[pemilik.uid];
         if (!kotak) return null;
         const r = (thetaDeg * Math.PI) / 180;
@@ -839,8 +860,8 @@ export default function CircuitCanvas() {
         if (!Number.isFinite(t)) return null;
         // Berhenti tepat di dekat baut: mulut selongsong maksimal 12px
         // dari pusat baut ke arah luar (bukan di tepi bodi pemilik bila
-        // bautnya jauh di dalam). Khusus motor, targetnya penanda putih
-        // label terminal (±33px dari pusat sekrup: tepi luar label
+        // bautnya jauh di dalam). Khusus motor bila label putihnya belum
+        // terukur, cadangan ±33px dari pusat sekrup (tepi luar label
         // U1/V1/W1 untuk baris atas, W2/U2/V2 untuk baris bawah).
         const tEfektif = pemilik.typeId === 'motor' ? Math.min(t, 33) : Math.min(t, 12);
         return { x: tBaut.x + ax * tEfektif, y: tBaut.y + ay * tEfektif };
