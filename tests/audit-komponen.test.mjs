@@ -378,6 +378,20 @@ function klikSel(el, sel) {
   check('E-Stop klik -> pressed, NC buka, NO tutup',
     es.isPressed === true && es.isNcClosed === false && es.isNoClosed === true, `pressed=${es.isPressed}`);
   check('adapter E-Stop NC 11-12 buka saat pressed', A.contactById(es, 'aux-nc-11-12').closed() === false);
+  // Tampilan demo baru: baut sudut = terminal, penanda NC/NO tercetak di bodi.
+  const termDom = [...es.shadowRoot.querySelectorAll('[data-terminal]')].map((n) => n.getAttribute('data-terminal'));
+  const cetak = [...es.shadowRoot.querySelectorAll('.term-print')].map((n) => n.textContent.trim());
+  check('E-Stop: baut sudut terminal 11,12,13,14 berurutan (atas NC, bawah NO)',
+    termDom.join() === '11,12,13,14', termDom.join());
+  check('E-Stop: penanda cetak 11·NC 12·NC 13·NO 14·NO di bodi dekat baut',
+    cetak.join('|') === '11 · NC|12 · NC|13 · NO|14 · NO', cetak.join('|'));
+  check('E-Stop: teks melengkung EMERGENCY/STOP tampil',
+    es.shadowRoot.querySelector('.label-top-text')?.textContent === 'EMERGENCY'
+    && es.shadowRoot.querySelector('.label-bot-text')?.textContent === 'STOP');
+  klikSel(es, '.mushroom'); await tick();
+  const rot = es.shadowRoot.querySelector('.arrows-svg')?.style.transform || '';
+  check('E-Stop klik lagi: lepas kunci + panah twist berputar 60deg, NC tutup lagi',
+    es.isPressed === false && es.isNcClosed === true && /rotate\(60deg\)/.test(rot), `rot=${rot}`);
 }
 // ---- PSU ----
 {

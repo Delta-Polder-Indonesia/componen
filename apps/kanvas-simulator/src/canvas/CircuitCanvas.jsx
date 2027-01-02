@@ -200,7 +200,7 @@ const KATALOG = [
         id: 'estop', nama: 'E-Stop', komponen: EmergencyStop, lebar: 136,
         atribut: { label: 'E-STOP', pressed: 'false' },
         terminal: ['11', '12', '13', '14'],
-        titik: gabungTitik(baris(['11', '12'], 0.92), baris(['13', '14'], 0.08)),
+        titik: { 11: [0.11, 0.11], 12: [0.89, 0.11], 13: [0.11, 0.89], 14: [0.89, 0.89] },
     },
     {
         id: 'psu', nama: 'PSU Kontrol DC', komponen: ControlPSU, lebar: 152,
