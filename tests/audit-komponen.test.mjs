@@ -510,6 +510,20 @@ function klikSel(el, sel) {
   check('Katalog motor diperlebar ke 340 agar sekrup renggang untuk skun',
     srcPanelMotor.includes('komponen: Motor3Phase, lebar: 340'));
 }
+{
+  // Mulut skun yang menempel berhenti tepat di dekat baut (bukan di
+  // tepi bodi pemilik): baut yang jauh di dalam bodi — mis. sekrup
+  // kotak terminal motor — tidak lagi membuat selongsong menggantung
+  // jauh dari terminal fisiknya. Skun yang sudah menempel tetapi
+  // posisinya menyimpang (mis. kotak pemilik belum terukur saat
+  // pertama menempel) dikoreksi >2px, tanpa melawan drag pengguna
+  // dan tanpa menimpa putaran manual.
+  const srcMulut = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('targetMulutSkun dibatasi tepat di dekat baut (maks 12px)',
+    srcMulut.includes('Math.min(t, 12)'));
+  check('bautTetap: koreksi posisi skun menyimpang, drag tidak dilawan',
+    srcMulut.includes('kunciSama') && srcMulut.includes('dragRef.current?.uid === inst.uid'));
+}
 // ---- Pilot lamp, load lamp, LED fitting, stopkontak ----
 {
   const pl = buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' }); await tick();

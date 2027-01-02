@@ -5,8 +5,8 @@
 // Atribut: color ("yellow"|"black"|"blue"|"red" atau hex), size
 // ("large"|"medium"|"small"), angle (derajat), width, attached
 // (mode menempel di baut: besi garpu disembunyikan di bawah baut,
-// hanya selongsong isolasi yang terlihat — mulutnya berhenti di
-// garis perbatasan, kepala baut utuh terlihat di bawahnya).
+// hanya selongsong isolasi yang terlihat — mulut selongsong berhenti
+// tepat di dekat kepala baut).
 class ForkSkunLug extends HTMLElement {
     static get observedAttributes() {
         return ['color', 'size', 'angle', 'width', 'attached'];

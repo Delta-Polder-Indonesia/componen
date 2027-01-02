@@ -781,10 +781,13 @@ export default function CircuitCanvas() {
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
 
-    // ---- Model poros contoh: mulut bawah selongsong adalah poros skun ----
-    // Saat tercolok, SELURUH elemen ditaruh agar poros mulut pas di garis
-    // batas/tepi pemilik pada sisi terminalnya (bukan titik garpu di baut),
-    // lalu diputar mengikuti arah terminal — persis snapToTerminal contoh.
+    // ---- Model poros skun: mulut bawah selongsong adalah porosnya ----
+    // Saat tercolok, elemen ditaruh agar poros mulut berhenti tepat di
+    // dekat bautnya (maksimal 12px dari baut ke arah luar; bila baut
+    // dekat tepi bodi, mulut berhenti di tepi itu), lalu diputar
+    // mengikuti arah terminal. Baut yang jauh di dalam bodi (mis.
+    // sekrup kotak terminal motor) tidak lagi membuat selongsong
+    // menggantung jauh di tepi bodi.
     function sudutArahanSkun(baut) {
         const pemilik = byUid[baut.uid];
         const tBaut = titikDari(baut);
@@ -833,7 +836,11 @@ export default function CircuitCanvas() {
             if (ty > 0) t = Math.min(t, ty);
         }
         if (!Number.isFinite(t)) return null;
-        return { x: tBaut.x + ax * t, y: tBaut.y + ay * t };
+        // Berhenti tepat di dekat baut: mulut selongsong maksimal 12px
+        // dari pusat baut ke arah luar (bukan di tepi bodi pemilik bila
+        // bautnya jauh di dalam, mis. sekrup motor).
+        const tEfektif = Math.min(t, 12);
+        return { x: tBaut.x + ax * tEfektif, y: tBaut.y + ay * tEfektif };
     }
 
     function posisiDariPivotMulut(target, thetaTotalDeg, lebar) {
@@ -849,11 +856,12 @@ export default function CircuitCanvas() {
         return { x: target.x - lebar / 2 - rot.x, y: target.y - elemH / 2 - rot.y };
     }
 
-    // Perilaku skun mengikuti arah terminal saat pertama menempel (seperti
-    // contoh): baut di separuh atas pemilik -> selongsong ke atas (0°),
-    // separuh bawah -> 180°. Titik garpu dijaga
-    // tetap di baut dengan mengoreksi posisi instans; putaran manual
-    // sesudahnya tidak ditimpa (hanya transisi lepas->menempel yang dipicu).
+    // Perilaku skun mengikuti arah terminal saat pertama menempel:
+    // baut di separuh atas pemilik -> selongsong ke atas (0°), separuh
+    // bawah -> 180°. Posisi skun yang sudah menempel dikoreksi bila
+    // menyimpang >2px dari poros mulutnya (mis. kotak pemilik belum
+    // terukur saat pertama menempel); putaran manual sesudahnya tidak
+    // pernah ditimpa.
     const bautTetapRef = useRef({});
     useEffect(() => {
         const baru = {};
@@ -862,15 +870,19 @@ export default function CircuitCanvas() {
             const baut = bautDiFork(inst) || tempelan[inst.uid] || null;
             const kunci = baut ? `${baut.uid}|${baut.terminal}` : null;
             baru[inst.uid] = kunci;
-            if (!baut || kunci === bautTetapRef.current[inst.uid]) return;
+            if (!baut) return;
+            if (dragRef.current?.uid === inst.uid) return; // sedang diseret: jangan dilawan
             if ((inst.balik || 0) === -1) return;
-            const diinginkan = sudutArahanSkun(baut);
             const kini = (((inst.rotasi || 0) % 360) + 360) % 360;
+            const kunciSama = kunci === bautTetapRef.current[inst.uid];
+            let diinginkan = sudutArahanSkun(baut);
+            if (kunciSama && kini !== diinginkan) return; // putaran manual: jangan ditimpa
+            if (kunciSama) diinginkan = kini; // koreksi posisi saja, rotasi dipertahankan
             const target = targetMulutSkun(baut, diinginkan);
             if (!target) return;
             const lebarSkun = katalogById[inst.typeId].lebar;
             const posBaru = posisiDariPivotMulut(target, diinginkan + parseFloat(inst.atribut.angle || 0), lebarSkun);
-            if (diinginkan === kini && Math.abs(posBaru.x - inst.x) < 0.5 && Math.abs(posBaru.y - inst.y) < 0.5) return;
+            if (Math.abs(posBaru.x - inst.x) < 2 && Math.abs(posBaru.y - inst.y) < 2 && diinginkan === kini) return;
             const geser = { x: posBaru.x - inst.x, y: posBaru.y - inst.y };
             setInstances((lama) => lama.map((i) => (i.uid === inst.uid
                 ? { ...i, x: posBaru.x, y: posBaru.y, rotasi: diinginkan }
