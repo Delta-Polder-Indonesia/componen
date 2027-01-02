@@ -262,12 +262,16 @@ export default function CircuitCanvas() {
     const [placingType, setPlacingType] = useState(null);
     const [mouseDiPapan, setMouseDiPapan] = useState(false);
     const [zoom, setZoom] = useState(1);
+    const [pan, setPan] = useState({ x: 0, y: 0 });
 
     const boardRef = useRef(null);
     const boardWrapRef = useRef(null);
-    const zoomScrollRef = useRef(null);
     const zoomRef = useRef(1);
+    const panViewRef = useRef({ x: 0, y: 0 });
     const panRef = useRef(null);
+    const pointersRef = useRef(new Map());
+    const pinchRef = useRef(null);
+    const clickSuppressedRef = useRef(false);
     const wrapRefs = useRef({});
     const counterRef = useRef({});
     const dragRef = useRef(null);
@@ -488,37 +492,36 @@ export default function CircuitCanvas() {
         return () => window.removeEventListener('keydown', padaTombol);
     }, []);
 
+    // Model viewport ala repo referensi: dunia digambar dengan
+    // translate(pan) lalu scale(zoom); layar ke dunia: (titik - pan) / zoom.
+    const MIN_ZOOM = 0.35;
+    const MAX_ZOOM = 2.5;
+
+    function aturViewport(scaleBaru, panBaru) {
+        const dibatasi = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scaleBaru));
+        zoomRef.current = dibatasi;
+        panViewRef.current = { x: panBaru.x, y: panBaru.y };
+        setZoom(dibatasi);
+        setPan({ x: panBaru.x, y: panBaru.y });
+    }
+
     function ubahZoom(baru, pusatClient) {
-        const dibatasi = Math.max(0.25, Math.min(3, baru));
+        const dibatasi = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, baru));
         const wrap = boardWrapRef.current;
         if (!wrap) {
-            zoomRef.current = dibatasi;
-            setZoom(dibatasi);
+            aturViewport(dibatasi, panViewRef.current);
             return;
         }
-        const zoomLama = zoomRef.current;
         const rect = wrap.getBoundingClientRect();
         const titikX = pusatClient ? pusatClient.x - rect.left : wrap.clientWidth / 2;
         const titikY = pusatClient ? pusatClient.y - rect.top : wrap.clientHeight / 2;
-        const titikBoardX = (wrap.scrollLeft + titikX) / zoomLama;
-        const titikBoardY = (wrap.scrollTop + titikY) / zoomLama;
-        zoomScrollRef.current = {
-            x: titikBoardX * dibatasi - titikX,
-            y: titikBoardY * dibatasi - titikY,
-        };
-        zoomRef.current = dibatasi;
-        setZoom(dibatasi);
+        const duniaX = (titikX - panViewRef.current.x) / zoomRef.current;
+        const duniaY = (titikY - panViewRef.current.y) / zoomRef.current;
+        aturViewport(dibatasi, {
+            x: titikX - duniaX * dibatasi,
+            y: titikY - duniaY * dibatasi,
+        });
     }
-
-    useEffect(() => {
-        const wrap = boardWrapRef.current;
-        const target = zoomScrollRef.current;
-        if (wrap && target) {
-            wrap.scrollLeft = target.x;
-            wrap.scrollTop = target.y;
-        }
-        zoomScrollRef.current = null;
-    }, [zoom]);
 
     useEffect(() => {
         const wrap = boardWrapRef.current;
@@ -536,12 +539,41 @@ export default function CircuitCanvas() {
     function pasangkan() {
         const wrap = boardWrapRef.current;
         if (!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
-        const z = Math.min(wrap.clientWidth / LEBAR_PAPAN, wrap.clientHeight / TINGGI_PAPAN);
-        zoomScrollRef.current = { x: 0, y: 0 };
-        const dibatasi = Math.max(0.1, Math.min(3, z));
-        zoomRef.current = dibatasi;
-        setZoom(dibatasi);
+        if (instances.length === 0) {
+            aturViewport(1, { x: wrap.clientWidth / 2, y: wrap.clientHeight / 2 });
+            return;
+        }
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        instances.forEach((inst) => {
+            const el = wrapRefs.current[inst.uid];
+            const w = el?.offsetWidth || katalogById[inst.typeId]?.lebar || 160;
+            const h = el?.offsetHeight || 160;
+            minX = Math.min(minX, inst.x);
+            minY = Math.min(minY, inst.y);
+            maxX = Math.max(maxX, inst.x + w);
+            maxY = Math.max(maxY, inst.y + h);
+        });
+        minX -= 40;
+        minY -= 40;
+        maxX += 40;
+        maxY += 40;
+        const skala = Math.max(
+            MIN_ZOOM,
+            Math.min(1.5, wrap.clientWidth / (maxX - minX), wrap.clientHeight / (maxY - minY)),
+        );
+        aturViewport(skala, {
+            x: wrap.clientWidth / 2 - ((minX + maxX) / 2) * skala,
+            y: wrap.clientHeight / 2 - ((minY + maxY) / 2) * skala,
+        });
     }
+
+    useEffect(() => {
+        pasangkan();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const panelTerbuka = (sisi) => isMobile || panel[sisi];
     const aturPanel = (sisi, terbuka) => setPanel((lama) => ({ ...lama, [sisi]: terbuka }));
@@ -695,53 +727,104 @@ export default function CircuitCanvas() {
                         const pan = panRef.current;
                         panRef.current = null;
                         if (pan?.bergeser) return;
+                        if (clickSuppressedRef.current) {
+                            clickSuppressedRef.current = false;
+                            return;
+                        }
                         if (placingType && !isMobile && e.target === boardRef.current) {
                             tambahKomponen(placingType, posisiDiPapan(e));
                         }
                     }}
                     onPointerLeave={() => { panRef.current = null; }}
                 >
-                  <div
-                    className="rakit-board-sizer"
-                    style={{ width: LEBAR_PAPAN * zoom, height: TINGGI_PAPAN * zoom }}
-                  >
                     <div
                         ref={boardRef}
                         className="rakit-board"
-                        style={{ transform: `scale(${zoom})` }}
+                        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                         onPointerEnter={() => setMouseDiPapan(true)}
                         onPointerLeave={() => setMouseDiPapan(false)}
                         onPointerMove={(e) => {
                             setMouse(posisiDiPapan(e));
+                            if (pointersRef.current.has(e.pointerId)) {
+                                pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                            }
+                            if (pinchRef.current && pointersRef.current.size >= 2) {
+                                const [a, b] = [...pointersRef.current.values()];
+                                const wrap = boardWrapRef.current;
+                                const awal = pinchRef.current;
+                                if (wrap && a && b) {
+                                    const rect = wrap.getBoundingClientRect();
+                                    const jarak = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+                                    const tengahX = (a.x + b.x) / 2 - rect.left;
+                                    const tengahY = (a.y + b.y) / 2 - rect.top;
+                                    const duniaX = (awal.tengahX - awal.pan.x) / awal.zoom;
+                                    const duniaY = (awal.tengahY - awal.pan.y) / awal.zoom;
+                                    const skalaBaru = Math.max(
+                                        MIN_ZOOM,
+                                        Math.min(MAX_ZOOM, (awal.zoom * jarak) / awal.jarak),
+                                    );
+                                    aturViewport(skalaBaru, {
+                                        x: tengahX - duniaX * skalaBaru,
+                                        y: tengahY - duniaY * skalaBaru,
+                                    });
+                                }
+                                return;
+                            }
                             geserKomponen(e);
-                            const pan = panRef.current;
-                            const wrap = boardWrapRef.current;
-                            if (pan && wrap) {
-                                const dx = e.clientX - pan.mulaiX;
-                                const dy = e.clientY - pan.mulaiY;
-                                if (Math.abs(dx) + Math.abs(dy) > 4) pan.bergeser = true;
-                                if (pan.bergeser) {
-                                    wrap.scrollLeft = pan.scrollX - dx;
-                                    wrap.scrollTop = pan.scrollY - dy;
+                            const panGerak = panRef.current;
+                            if (panGerak) {
+                                const dx = e.clientX - panGerak.mulaiX;
+                                const dy = e.clientY - panGerak.mulaiY;
+                                if (Math.abs(dx) + Math.abs(dy) > 4) panGerak.bergeser = true;
+                                if (panGerak.bergeser) {
+                                    aturViewport(zoomRef.current, {
+                                        x: panGerak.panAwal.x + dx,
+                                        y: panGerak.panAwal.y + dy,
+                                    });
                                 }
                             }
                         }}
-                        onPointerUp={selesaiGeser}
-                        onPointerCancel={selesaiGeser}
+                        onPointerUp={(e) => {
+                            selesaiGeser();
+                            pointersRef.current.delete(e.pointerId);
+                            if (pinchRef.current && pointersRef.current.size < 2) {
+                                pinchRef.current = null;
+                                clickSuppressedRef.current = true;
+                            }
+                        }}
+                        onPointerCancel={(e) => {
+                            selesaiGeser();
+                            pointersRef.current.delete(e.pointerId);
+                            if (pinchRef.current && pointersRef.current.size < 2) {
+                                pinchRef.current = null;
+                                clickSuppressedRef.current = true;
+                            }
+                        }}
                         onPointerDown={(e) => {
+                            pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                            if (pointersRef.current.size === 2) {
+                                const [a, b] = [...pointersRef.current.values()];
+                                const rect = boardWrapRef.current?.getBoundingClientRect();
+                                pinchRef.current = {
+                                    jarak: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+                                    tengahX: (a.x + b.x) / 2 - (rect?.left || 0),
+                                    tengahY: (a.y + b.y) / 2 - (rect?.top || 0),
+                                    zoom: zoomRef.current,
+                                    pan: { ...panViewRef.current },
+                                };
+                                panRef.current = null;
+                                dragRef.current = null;
+                                return;
+                            }
                             if (e.target === boardRef.current) {
                                 setPending(null);
                                 setTerpilih(null);
-                                const wrap = boardWrapRef.current;
-                                if (wrap) {
-                                    panRef.current = {
-                                        mulaiX: e.clientX,
-                                        mulaiY: e.clientY,
-                                        scrollX: wrap.scrollLeft,
-                                        scrollY: wrap.scrollTop,
-                                        bergeser: false,
-                                    };
-                                }
+                                panRef.current = {
+                                    mulaiX: e.clientX,
+                                    mulaiY: e.clientY,
+                                    panAwal: { ...panViewRef.current },
+                                    bergeser: false,
+                                };
                             }
                         }}
                     >
@@ -838,7 +921,6 @@ export default function CircuitCanvas() {
                             });
                         })}
                     </div>
-                  </div>
                 </div>
                 <div className="rakit-kanvas-hint" aria-hidden="true">
                     {pending ? 'Klik sekrup tujuan…' : placingType ? 'Klik kanvas untuk menaruh…' : 'Seret latar: geser · scroll mouse: zoom'}
