@@ -1018,7 +1018,7 @@ export default function CircuitCanvas() {
             cabutTempelan(drag.uid);
             bautTetapRef.current[drag.uid] = null;
         }
-        if (jarakGerak > 4) draggedRef.current = true;
+        if (jarakGerak >= 5) draggedRef.current = true;
         let nx = snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)));
         let ny = snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)));
         // Selama digenggam skun bergerak bebas tanpa magnet yang menariknya
@@ -1058,7 +1058,7 @@ export default function CircuitCanvas() {
         const drag = dragRef.current;
         const benarDigeser = draggedRef.current;
         dragRef.current = null;
-        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-') && benarDigeser) {
+        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-') && drag.skunTerangkat) {
             const instSkun = byUid[drag.uid];
             const off = offsetTerminal(drag.uid, instSkun.typeId, 'fork');
             setInstances((lama) => {
