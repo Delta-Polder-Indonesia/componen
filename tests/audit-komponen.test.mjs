@@ -570,19 +570,33 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('batasKontaktor') && !sumberKanvas.includes('mouthShiftSkun'));
   check('skun pertama menempel diarahkan + diposisikan poros mulutnya di garis batas',
     sumberKanvas.includes('sudutArahanSkun') && sumberKanvas.includes('posisiDariPivotMulut(target, diinginkan'));
-  check('skun langsung terlepas dari baut saat mulai digenggam',
-    sumberKanvas.includes('setSkunDiangkat(inst.uid)')
-    && sumberKanvas.includes('cabutTempelan(inst.uid)')
-    && sumberKanvas.includes('bautTetapRef.current[inst.uid] = null'));
-  check('skun bergerak bebas tanpa magnet selama drag dan snap hanya saat dilepas',
-    sumberKanvas.includes('const benarDigeser = draggedRef.current')
-    && sumberKanvas.includes("&& benarDigeser")
-    && sumberKanvas.includes('setSkunDiangkat(null)')
-    && !sumberKanvas.includes('const dekat = terminalTerdekat({ x: nx + off.x, y: ny + off.y }, drag.uid)'));
-  check('skun tetap lepas setelah diangkat sampai berhasil di-snap kembali',
-    sumberKanvas.includes('skunLepasManualRef.current[inst.uid] = true')
-    && sumberKanvas.includes('delete skunLepasManualRef.current[drag.uid]')
-    && sumberKanvas.includes('skunLepasManualRef.current[inst.uid]'));
+  const blokMulaiGeser = sumberKanvas.slice(
+    sumberKanvas.indexOf('function mulaiGeser'),
+    sumberKanvas.indexOf('function geserKomponen'));
+  const blokGeser = sumberKanvas.slice(
+    sumberKanvas.indexOf('function geserKomponen'),
+    sumberKanvas.indexOf('function selesaiGeser'));
+  const blokSelesaiGeser = sumberKanvas.slice(
+    sumberKanvas.indexOf('function selesaiGeser'),
+    sumberKanvas.indexOf('useEffect(() => {\n        const lepas'));
+  check('skun tetap menempel saat klik; baru terangkat setelah drag melewati 5px',
+    blokMulaiGeser.includes('skunTerangkat: false')
+    && !blokMulaiGeser.includes('setSkunDiangkat(')
+    && blokGeser.includes('if (jarakGerak < 5) return;')
+    && blokGeser.includes('drag.skunTerangkat = true')
+    && blokGeser.includes('setSkunDiangkat(drag.uid)')
+    && blokGeser.includes('cabutTempelan(drag.uid)'));
+  check('skun bergerak bebas tanpa magnet; snap hanya diproses saat drag selesai',
+    blokGeser.includes('Selama digenggam skun bergerak bebas tanpa magnet')
+    && !blokGeser.includes('terminalTerdekat(')
+    && blokSelesaiGeser.includes('if (drag && byUid[drag.uid]?.typeId.startsWith(\'skun-\') && drag.skunTerangkat)')
+    && blokSelesaiGeser.includes('terminalTerdekat(')
+    && blokSelesaiGeser.includes('setSkunDiangkat(null)'));
+  check('skun tetap lepas sampai snap valid; klik tanpa drag tidak mengubah kait',
+    blokGeser.includes('skunLepasManualRef.current[drag.uid] = true')
+    && blokSelesaiGeser.includes('if (!dekat || dekat.jarak > 64)')
+    && blokSelesaiGeser.indexOf('if (!dekat || dekat.jarak > 64)') < blokSelesaiGeser.indexOf('delete skunLepasManualRef.current[drag.uid]')
+    && blokSelesaiGeser.includes('Klik tanpa drag tidak mengubah kait mekanis skun.'));
   check('pilot lamp mengarahkan skun kiri/kanan berdasarkan posisi terminal, bukan atas/bawah',
     sumberKanvas.includes('katalogById[pemilik.typeId]?.komponen === PilotLamp')
     && sumberKanvas.includes('return dx <= 0 ? 270 : 90'));
@@ -609,9 +623,11 @@ function klikSel(el, sel) {
   check('dial arah hanya aktif untuk skun terpilih yang menempel pada baut',
     sumberKanvas.includes('const skunDialAktif = Boolean(skunTerpilih && bautSkunTerpilih')
     && sumberKanvas.includes('skunDialAktif ? "direction" : "value"'));
-  check('dial arah menyediakan empat arah diskret dan tombol putar +/-',
-    ['ubahArahSkun(0)', 'ubahArahSkun(90)', 'ubahArahSkun(180)', 'ubahArahSkun(270)',
-      'ubahArahSkun(nilai)', 'mode={skunDialAktif ? "direction" : "value"}'].every((s) => sumberKanvas.includes(s)));
+  check('dial arah menyediakan empat panah diskret dan tombol putar +/-',
+    ['data-angle="0"', 'data-angle="90"', 'data-angle="180"', 'data-angle="270"',
+      'btnMinus?.addEventListener', 'btnPlus?.addEventListener'].every((s) => dial.includes(s))
+    && sumberKanvas.includes('if (skunDialAktif) ubahArahSkun(nilai)')
+    && sumberKanvas.includes('mode={skunDialAktif ? "direction" : "value"}'));
   check('dial arah dapat diputar dengan drag pointer dan snap ke kelipatan 90 derajat',
     dial.includes("this._mode === 'direction'")
     && dial.includes('Math.round(relative / 90) % 4')
