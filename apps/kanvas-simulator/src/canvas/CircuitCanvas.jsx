@@ -1610,7 +1610,7 @@ export default function CircuitCanvas() {
                                             transformOrigin: 'center',
                                         }}
                                     >
-                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
+                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} attached={bautSkun ? true : undefined} />
                                     </span>
                                 </div>
                             );
