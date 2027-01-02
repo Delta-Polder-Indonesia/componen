@@ -984,16 +984,17 @@ export default function CircuitCanvas() {
         e.preventDefault();
         panRef.current = null;
         setTerpilih(inst.uid);
-        if (inst.typeId.startsWith('skun-')) {
-            // Mengangkat skun langsung memutus kait mekanis ke baut.
-            // Skun baru boleh menempel lagi saat dilepas di dekat terminal.
-            setSkunDiangkat(inst.uid);
-            skunLepasManualRef.current[inst.uid] = true;
-            cabutTempelan(inst.uid);
-            bautTetapRef.current[inst.uid] = null;
-        }
         const awal = posisiDiPapan(e);
-        dragRef.current = { uid: inst.uid, awalMouse: awal, awalX: inst.x, awalY: inst.y };
+        // Pointer-down saja belum berarti skun diangkat. Kait baut baru
+        // diputus setelah gerakan melewati ambang drag, agar klik tetap aman
+        // untuk memilih skun dan memulai penyambungan kabel.
+        dragRef.current = {
+            uid: inst.uid,
+            awalMouse: awal,
+            awalX: inst.x,
+            awalY: inst.y,
+            skunTerangkat: false,
+        };
     }
 
     function geserKomponen(e) {
@@ -1006,7 +1007,18 @@ export default function CircuitCanvas() {
         const sekarang = posisiDiPapan(e);
         const dx = sekarang.x - drag.awalMouse.x;
         const dy = sekarang.y - drag.awalMouse.y;
-        if (dx !== 0 || dy !== 0) draggedRef.current = true;
+        const jarakGerak = Math.hypot(dx, dy);
+        const asal = byUid[drag.uid];
+        if (asal?.typeId.startsWith('skun-') && !drag.skunTerangkat) {
+            // Toleransi kecil mencegah klik biasa dianggap sebagai genggaman.
+            if (jarakGerak < 5) return;
+            drag.skunTerangkat = true;
+            setSkunDiangkat(drag.uid);
+            skunLepasManualRef.current[drag.uid] = true;
+            cabutTempelan(drag.uid);
+            bautTetapRef.current[drag.uid] = null;
+        }
+        if (jarakGerak > 4) draggedRef.current = true;
         let nx = snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)));
         let ny = snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)));
         // Selama digenggam skun bergerak bebas tanpa magnet yang menariknya
@@ -1072,8 +1084,8 @@ export default function CircuitCanvas() {
             });
         }
         if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
+            // Klik tanpa drag tidak mengubah kait mekanis skun.
             setSkunDiangkat(null);
-            if (!benarDigeser) cabutTempelan(drag.uid);
         }
         draggedRef.current = false;
         requestAnimationFrame(ukurTerminal);
