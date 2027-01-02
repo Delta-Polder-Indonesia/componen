@@ -596,12 +596,17 @@ export default function CircuitCanvas() {
     const titikTerminalRef = useRef({});
     useEffect(() => { titikTerminalRef.current = titikTerminal; }, [titikTerminal]);
 
+    const ambilSolver = (A, NS) => {
+        if (!solverKanvasRef.current) solverKanvasRef.current = buatSolverKanvas(A, NS);
+        return solverKanvasRef.current;
+    };
+
     const solveKanvas = useCallback(() => {
         if (!jalanRef.current) return;
         const A = window.SimAdapter;
         const NS = window.NetlistSolver;
         if (!A || !NS) return;
-        if (!solverKanvasRef.current) solverKanvasRef.current = buatSolverKanvas(A, NS);
+        const solver = ambilSolver(A, NS);
         const elemenByUid = {};
         instancesRef.current.forEach((inst) => {
             const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
@@ -630,7 +635,7 @@ export default function CircuitCanvas() {
             return px / PX_PER_METER;
         };
         const wiresSiap = wiresRef.current.map((w) => ({ ...w, panjangM: panjangKabelM(w) }));
-        const out = solverKanvasRef.current.solve({
+        const out = solver.solve({
             instances: instSiap,
             wires: wiresSiap,
             elemenByUid,
@@ -666,10 +671,34 @@ export default function CircuitCanvas() {
             const el = elemenByUid[uid];
             if (el && A.driveMeterSupply) A.driveMeterSupply(el, info);
         });
+        // Lampu ikut LIVE seperti meter asli: di luar mode Simulation
+        // energisasi dihitung dari topologi kabel apa adanya (mode
+        // pratinjau solver — hanya lampu + angka watt meter yang
+        // digerakkan; kontaktor/motor/pengaman tidak berubah). Lampu
+        // menyala begitu rangkaiannya tersambung benar dan padam bila
+        // kabel dilepas, tanpa perlu menekan Simulation.
+        if (!jalanRef.current) {
+            const NS = window.NetlistSolver;
+            if (NS) {
+                try {
+                    ambilSolver(A, NS).solve({
+                        instances: instSiap,
+                        wires: wiresRef.current,
+                        elemenByUid,
+                        resolveKunci: kunciListrikRef.current,
+                        now: Date.now(),
+                        pratinjau: true,
+                    });
+                } catch (e) { /* pratinjau kosmetik; solve Simulation tetap otoritatif */ }
+            }
+        }
     }, []);
 
-    // Output yang digerakkan solver dibersihkan saat simulasi dimatikan,
-    // supaya motor/lampu tidak tetap "hidup" di mode penyuntingan.
+    // Output berat yang digerakkan solver dibersihkan saat simulasi
+    // dimatikan (motor/kontaktor/timer berhenti). Lampu SENGAJA tidak
+    // dipadamkan paksa: sinkronMeterCanvas menghitungnya live dari
+    // topologi kabel lewat mode pratinjau — menyala hanya bila dialiri
+    // arus, padam bila kabelnya dilepas, seperti perangkat asli.
     function matikanOutputSim() {
         const A = window.SimAdapter;
         if (!A) return;
@@ -680,8 +709,6 @@ export default function CircuitCanvas() {
             if (tag === 'schneider-contactor') A.syncContactorEnergize(host, false);
             else if (tag === 'omron-timer-h3y2') A.syncTimerEnergize(host, false);
             else if (tag === 'three-phase-motor') A.driveMotor(host, 'stop');
-            else if (tag === 'industrial-pilot-lamp' || tag === 'load-lamp') A.driveLamp(host, false);
-            else if (tag === 'led-bulb-fitting' && host.isLit) host.state = 'off';
         });
     }
 
@@ -708,12 +735,15 @@ export default function CircuitCanvas() {
         if (jalan) solveKanvas();
     }, [jalan, instances, wires, solveKanvas, sinkronMeterCanvas]);
 
-    // Trafo di-toggle saat mode edit: meter ikut padam/hidup live.
+    // Komponen di-toggle saat mode edit (trafo, meter, saklar, pengaman,
+    // e-stop, tombol, PSU): meter & lampu ikut padam/hidup live karena
+    // sinkronMeterCanvas selalu menghitung ulang dari topologi kabel.
     useEffect(() => {
         const board = boardRef.current;
         const pemicu = () => sinkronMeterCanvas();
-        board?.addEventListener('transformer-change', pemicu);
-        return () => board?.removeEventListener('transformer-change', pemicu);
+        const namaEvent = ['transformer-change', 'meter-change', 'switch-change', 'breaker-change', 'elcb-change', 'estop-change', 'button-change', 'psu-change'];
+        namaEvent.forEach((n) => board?.addEventListener(n, pemicu));
+        return () => namaEvent.forEach((n) => board?.removeEventListener(n, pemicu));
     }, [sinkronMeterCanvas]);
 
     useEffect(() => {
@@ -870,6 +900,28 @@ export default function CircuitCanvas() {
         let best = null;
         instances.forEach((inst) => {
             if (inst.uid === abaikanUid || inst.typeId.startsWith('skun-')) return;
+            katalogById[inst.typeId].terminal.forEach((terminal) => {
+                const p = titikDari({ uid: inst.uid, terminal });
+                if (!p) return;
+                const jarak = Math.hypot(p.x - titik.x, p.y - titik.y);
+                if (!best || jarak < best.jarak) best = { uid: inst.uid, terminal, x: p.x, y: p.y, jarak };
+            });
+        });
+        return best;
+    }
+
+    // Terminal terdekat di antara pemilik yang kotaknya (diperluas 48px)
+    // mengandung titik uji — cadangan bila garpu dilepas tepat di atas
+    // bodi komponen tetapi jarak titik garpu ke baut terukur > 64px
+    // (mis. titik garpu hasil ukur DOM bergeser saat skun terotasi).
+    function terminalDiBodi(titik, abaikanUid) {
+        let best = null;
+        instances.forEach((inst) => {
+            if (inst.uid === abaikanUid || inst.typeId.startsWith('skun-')) return;
+            const el = wrapRefs.current[inst.uid];
+            const w = el?.offsetWidth || 0;
+            const h = el?.offsetHeight || 0;
+            if (!(titik.x >= inst.x - 48 && titik.x <= inst.x + w + 48 && titik.y >= inst.y - 48 && titik.y <= inst.y + h + 48)) return;
             katalogById[inst.typeId].terminal.forEach((terminal) => {
                 const p = titikDari({ uid: inst.uid, terminal });
                 if (!p) return;
@@ -1178,8 +1230,12 @@ export default function CircuitCanvas() {
         if (drag && byUid[drag.uid]?.typeId.startsWith('skun-') && drag.skunTerangkat) {
             const kini = byUid[drag.uid];
             const off = offsetTerminal(drag.uid, kini.typeId, 'fork');
-            const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
+            const titikUji = { x: kini.x + off.x, y: kini.y + off.y };
+            let dekat = terminalTerdekat(titikUji, drag.uid);
             if (!dekat || dekat.jarak > 64) {
+                dekat = terminalDiBodi(titikUji, drag.uid);
+            }
+            if (!dekat) {
                 cabutTempelan(drag.uid);
             } else {
                 // Efek samping di luar updater setInstances: updater harus
