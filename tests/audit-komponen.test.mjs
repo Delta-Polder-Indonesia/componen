@@ -752,6 +752,33 @@ function klikSel(el, sel) {
     `lit=${led.isLit} powered=${met.isPowered}`);
 }
 {
+  // hitungInfoMeter dipakai kanvas menyinkronkan tampilan meter setiap
+  // kabel berubah — play atau tidak (lepas kabel = padam seketika).
+  const { hitungInfoMeter } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const trI = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
+  const metI = buat('pln-kwh-meter', { kwh: '10', state: 'on', 'load-watt': '0', 'solver-driven': 'true' });
+  await tick();
+  const instI = [
+    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
+    { uid: 'meter', terminals: ['1', '2', '3', '4'] },
+  ];
+  const elsI = { trafo: trI, meter: metI };
+  const rkI = (s) => `${s.uid}|${s.terminal}`;
+  const WI = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
+  let infoI = hitungInfoMeter(A, instI, [], elsI, rkI).get('meter');
+  check('infoMeter tanpa kabel: tidak powered (padam)', infoI.powered === false && infoI.fasa === null);
+  const kabelI = [WI('i1', 'trafo', 'R', 'meter', '1'), WI('i2', 'trafo', 'N', 'meter', '3')];
+  infoI = hitungInfoMeter(A, instI, kabelI, elsI, rkI).get('meter');
+  check('infoMeter kabel benar: powered 220V 50Hz fasa R',
+    infoI.powered === true && infoI.voltage === 220 && infoI.hz === 50 && infoI.fasa === 'R', JSON.stringify(infoI));
+  trI.state = 'off'; await tick();
+  infoI = hitungInfoMeter(A, instI, kabelI, elsI, rkI).get('meter');
+  check('infoMeter trafo OFF: tidak powered (padam)', infoI.powered === false);
+  trI.state = 'on'; await tick();
+  infoI = hitungInfoMeter(A, instI, [kabelI[0]], elsI, rkI).get('meter');
+  check('infoMeter kabel dilepas (sisa fasa): tidak powered (padam)', infoI.powered === false);
+}
+{
   // Arus kabel vs kapasitas ukuran + trip beban lebih MCB (trafo->meter->MCB->soket).
   const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
   const solver = buatSolverKanvas(A, window.NetlistSolver);

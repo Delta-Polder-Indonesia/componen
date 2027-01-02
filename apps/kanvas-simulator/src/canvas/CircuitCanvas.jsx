@@ -26,7 +26,7 @@ import {
 } from '../components/KomponenListrik.jsx';
 import '../../../simulasi-statis/adapter.js';
 import '../../../simulasi-statis/netlist.js';
-import { buatSolverKanvas, KAPASITAS_KABEL } from './solverKanvas.js';
+import { buatSolverKanvas, hitungInfoMeter, KAPASITAS_KABEL } from './solverKanvas.js';
 import './CircuitCanvas.css';
 
 const LEBAR_PAPAN = 12000;
@@ -628,6 +628,30 @@ export default function CircuitCanvas() {
         setPesanSim((lama) => (lama === pesanBaru ? lama : pesanBaru));
     }, []);
 
+    // Tampilan meter mengikuti kabelnya SEPERTI meter asli: setiap
+    // perubahan kabel/komponen — Simulation jalan atau berhenti —
+    // info suplai dihitung ulang dari topologinya dan diterapkan.
+    // Kabel lepas/salah pasang = LCD & LED padam seketika.
+    const sinkronMeterCanvas = useCallback(() => {
+        const A = window.SimAdapter;
+        if (!A || !hitungInfoMeter) return;
+        const elemenByUid = {};
+        instancesRef.current.forEach((inst) => {
+            const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
+            if (host) elemenByUid[inst.uid] = host;
+        });
+        const instSiap = instancesRef.current.map((inst) => ({
+            uid: inst.uid,
+            label: inst.label,
+            terminals: katalogById[inst.typeId].terminal,
+        }));
+        const infoMap = hitungInfoMeter(A, instSiap, wiresRef.current, elemenByUid, kunciListrikRef.current);
+        infoMap.forEach((info, uid) => {
+            const el = elemenByUid[uid];
+            if (el && A.driveMeterSupply) A.driveMeterSupply(el, info);
+        });
+    }, []);
+
     // Output yang digerakkan solver dibersihkan saat simulasi dimatikan,
     // supaya motor/lampu tidak tetap "hidup" di mode penyuntingan.
     function matikanOutputSim() {
@@ -661,10 +685,20 @@ export default function CircuitCanvas() {
         };
     }, [jalan, solveKanvas]);
 
-    // Kabel/komponen berubah saat simulasi hidup -> hitung ulang segera.
+    // Kabel/komponen berubah: meter selalu disinkronkan dengan
+    // kabelnya (play atau tidak), lalu hitung ulang bila hidup.
     useEffect(() => {
+        sinkronMeterCanvas();
         if (jalan) solveKanvas();
-    }, [jalan, instances, wires, solveKanvas]);
+    }, [jalan, instances, wires, solveKanvas, sinkronMeterCanvas]);
+
+    // Trafo di-toggle saat mode edit: meter ikut padam/hidup live.
+    useEffect(() => {
+        const board = boardRef.current;
+        const pemicu = () => sinkronMeterCanvas();
+        board?.addEventListener('transformer-change', pemicu);
+        return () => board?.removeEventListener('transformer-change', pemicu);
+    }, [sinkronMeterCanvas]);
 
     useEffect(() => {
         instances.forEach((inst) => {

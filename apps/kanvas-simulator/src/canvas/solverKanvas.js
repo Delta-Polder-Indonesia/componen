@@ -26,6 +26,8 @@
  *    saat benar, keluaran 2:L-OUT / 4:N-OUT bertegangan dan
  *    tampilan meter membaca tegangan fasa-netral trafo + Hz.
  *    Salah/tanpa sumber: meter padam total dan keluaran mati.
+ *    Info ini (hitungInfoMeter) juga dipakai kanvas menyinkronkan
+ *    tampilan meter setiap kabel berubah — play atau tidak.
  *  - Koil kontaktor & timer di-energize solver lewat driver adapter;
  *    sesudah konvergensi output diterapkan: motor jalan/berhenti,
  *    lampu pilot & LED menyala, meter membaca total daya beban hidup.
@@ -72,6 +74,78 @@ export function kapasitasKabel(mm) {
 export function tahananPerMeter(mm) { return mm > 0 ? RHO_TEMBAGA / mm : 0; }
 const JEDA_TERMAL_MS = 2500;
 
+/**
+ * Info suplai tiap meter PLN dari topologi kabelnya — dipakai solver
+ * untuk seeding DAN kanvas untuk menyinkronkan tampilan meter setiap
+ * kabel berubah, play atau tidak (perilaku meter asli: lepas kabel =
+ * padam). Mengembalikan Map uid -> { powered, voltage, hz, fasa }.
+ * powered hanya true bila input 1:L-IN menerima fasa R/S/T dan
+ * 3:N-IN menerima N dari trafo yang ON. Jalur dicari dengan
+ * union-find kabel + kontak internal daya (status kontak diabaikan;
+ * coil/gate/terisolasi bukan jalur suplai).
+ */
+export function hitungInfoMeter(A, instances, wires, elemenByUid, resolveKunci) {
+    const hasil = new Map();
+    if (!A) return hasil;
+    const kunciDari = (s) => (resolveKunci ? resolveKunci(s) : `${s.uid}|${s.terminal}`);
+    const ufParent = new Map();
+    const ufFind = (k) => {
+        let r = k;
+        while (ufParent.has(r)) r = ufParent.get(r);
+        let cur = k;
+        while (ufParent.has(cur)) { const nx = ufParent.get(cur); ufParent.set(cur, r); cur = nx; }
+        return r;
+    };
+    const ufUnion = (a, b) => {
+        const ra = ufFind(a); const rb = ufFind(b);
+        if (ra !== rb) ufParent.set(ra, rb);
+    };
+    (wires || []).forEach((w) => ufUnion(kunciDari(w.from), kunciDari(w.to)));
+    (instances || []).forEach((inst) => {
+        const el = elemenByUid && elemenByUid[inst.uid];
+        if (!el) return;
+        A.contactsFor(el).forEach((c) => {
+            if (c.kind === 'coil' || c.kind === 'gate' || c.kind === 'isolated-gate') return;
+            ufUnion(inst.uid + '|' + c.from, inst.uid + '|' + c.to);
+        });
+        A.motorJumpers(el).forEach((j) => ufUnion(inst.uid + '|' + j.from, inst.uid + '|' + j.to));
+    });
+    const trafoPerRoot = new Map();
+    (instances || []).forEach((inst) => {
+        const el = elemenByUid && elemenByUid[inst.uid];
+        if (!el || A.typeOf(el) !== 'three-phase-transformer') return;
+        const on = typeof el.isEnergized === 'boolean' ? el.isEnergized : el.state === 'on';
+        ['R', 'S', 'T', 'N'].forEach((term) => {
+            const root = ufFind(inst.uid + '|' + term);
+            if (!trafoPerRoot.has(root)) trafoPerRoot.set(root, []);
+            trafoPerRoot.get(root).push({ term, on, el });
+        });
+    });
+    const teganganLN = (el) => {
+        const mentah = String((el && el.getAttribute && el.getAttribute('voltage')) || (el && el.voltage) || '380/220');
+        const bagian = mentah.split('/').map((s) => parseFloat(s)).filter((n) => n > 0);
+        return bagian.length ? bagian[bagian.length - 1] : 220;
+    };
+    const hzTrafo = (el) => {
+        const mentah = el && el.getAttribute && (el.getAttribute('hz') || el.getAttribute('freq'));
+        const n = parseFloat(mentah);
+        return n > 0 ? n : 50;
+    };
+    (instances || []).forEach((inst) => {
+        const el = elemenByUid && elemenByUid[inst.uid];
+        if (!el || A.typeOf(el) !== 'pln-kwh-meter') return;
+        const diRoot1 = trafoPerRoot.get(ufFind(inst.uid + '|1')) || [];
+        const diRoot3 = trafoPerRoot.get(ufFind(inst.uid + '|3')) || [];
+        const fasaMasuk = diRoot1.find((e) => e.on && e.term !== 'N');
+        const netralMasuk = diRoot3.find((e) => e.on && e.term === 'N');
+        const benar = !!fasaMasuk && !!netralMasuk;
+        hasil.set(inst.uid, benar
+            ? { powered: true, voltage: teganganLN(fasaMasuk.el), hz: hzTrafo(fasaMasuk.el), fasa: fasaMasuk.term }
+            : { powered: false, voltage: 0, hz: 0, fasa: null });
+    });
+    return hasil;
+}
+
 export function buatSolverKanvas(A, NS) {
     if (!A) throw new Error('buatSolverKanvas: SimAdapter wajib diberikan');
     if (!NS) throw new Error('buatSolverKanvas: NetlistSolver wajib diberikan');
@@ -117,26 +191,8 @@ export function buatSolverKanvas(A, NS) {
             pastikanNet(kunci);
             return kunci;
         };
-        // Union-find topologi sambungan (kabel + kontak internal daya)
-        // untuk mendeteksi meter yang disuplai trafo. Status kontak
-        // (buka/tutup) sengaja diabaikan: yang dicari adalah jalur kabelnya.
-        const ufParent = new Map();
-        const ufFind = (k) => {
-            let r = k;
-            while (ufParent.has(r)) r = ufParent.get(r);
-            let cur = k;
-            while (ufParent.has(cur)) { const nx = ufParent.get(cur); ufParent.set(cur, r); cur = nx; }
-            return r;
-        };
-        const ufUnion = (a, b) => {
-            const ra = ufFind(a); const rb = ufFind(b);
-            if (ra !== rb) ufParent.set(ra, rb);
-        };
-
         (wires || []).forEach((w) => {
-            const a = kunciDari(w.from); const b = kunciDari(w.to);
-            links.push(NS.wire(a, b, w.id));
-            ufUnion(a, b);
+            links.push(NS.wire(kunciDari(w.from), kunciDari(w.to), w.id));
         });
 
         (instances || []).forEach((inst) => {
@@ -169,8 +225,6 @@ export function buatSolverKanvas(A, NS) {
                     }
                     return;
                 }
-                // Gerbang terisolasi (PSU) bukan jalur suplai topologis.
-                if (c.kind !== 'isolated-gate') ufUnion(inst.uid + '|' + c.from, inst.uid + '|' + c.to);
                 links.push(NS.contact(
                     inst.uid + '|' + c.from, inst.uid + '|' + c.to,
                     c.closed, inst.uid + ':' + c.id, { isolated: !!c.isolated },
@@ -178,7 +232,6 @@ export function buatSolverKanvas(A, NS) {
             });
             A.motorJumpers(el).forEach((j) => {
                 netDari(j.from); netDari(j.to);
-                ufUnion(inst.uid + '|' + j.from, inst.uid + '|' + j.to);
                 links.push(NS.contact(
                     inst.uid + '|' + j.from, inst.uid + '|' + j.to,
                     j.closed, inst.uid + ':' + j.id,
@@ -198,61 +251,25 @@ export function buatSolverKanvas(A, NS) {
             }
         });
 
-        // 2b) Meter PLN: putuskan mode suplai lalu seed terminalnya.
-        // Indeks terminal trafo per akar union-find.
-        const trafoPerRoot = new Map();
-        (instances || []).forEach((inst) => {
-            const el = elemenByUid && elemenByUid[inst.uid];
-            if (!el || A.typeOf(el) !== 'three-phase-transformer') return;
-            const on = typeof el.isEnergized === 'boolean' ? el.isEnergized : el.state === 'on';
-            ['R', 'S', 'T', 'N'].forEach((term) => {
-                const root = ufFind(inst.uid + '|' + term);
-                if (!trafoPerRoot.has(root)) trafoPerRoot.set(root, []);
-                trafoPerRoot.get(root).push({ term, on, el });
-            });
-        });
-        const meterInfo = new Map();
+        // 2b) Meter PLN: seed terminalnya dari info suplai topologi
+        // kabel (fungsi bersama hitungInfoMeter, juga dipakai kanvas
+        // menyinkronkan tampilan meter di luar mode Simulation).
+        const meterInfo = hitungInfoMeter(A, instances || [], wires || [], elemenByUid, resolveKunci);
         const seedMeter = (uid, term, pot) => {
             const net = pastikanNet(uid + '|' + term);
             net.potential = pot;
             net.source = true;
             sources.push(uid + '|' + term);
         };
-        const teganganLN = (el) => {
-            const mentah = String((el && el.getAttribute && el.getAttribute('voltage')) || (el && el.voltage) || '380/220');
-            const bagian = mentah.split('/').map((s) => parseFloat(s)).filter((n) => n > 0);
-            return bagian.length ? bagian[bagian.length - 1] : 220;
-        };
-        const hzTrafo = (el) => {
-            const mentah = el && el.getAttribute && (el.getAttribute('hz') || el.getAttribute('freq'));
-            const n = parseFloat(mentah);
-            return n > 0 ? n : 50;
-        };
         (instances || []).forEach((inst) => {
             const el = elemenByUid && elemenByUid[inst.uid];
             if (!el || A.typeOf(el) !== 'pln-kwh-meter') return;
-            const diRoot1 = trafoPerRoot.get(ufFind(inst.uid + '|1')) || [];
-            const diRoot3 = trafoPerRoot.get(ufFind(inst.uid + '|3')) || [];
-            const tersambungTrafo = diRoot1.length > 0 || diRoot3.length > 0;
-            if (tersambungTrafo) {
-                // Mode suplai trafo: benar hanya bila fasa masuk 1:L-IN dan netral di 3:N-IN.
-                const fasaMasuk = diRoot1.find((e) => e.on && e.term !== 'N');
-                const netralMasuk = diRoot3.find((e) => e.on && e.term === 'N');
-                const benar = !!fasaMasuk && !!netralMasuk;
-                meterInfo.set(inst.uid, benar
-                    ? { powered: true, voltage: teganganLN(fasaMasuk.el), hz: hzTrafo(fasaMasuk.el) }
-                    : { powered: false, voltage: 0, hz: 0 });
-                if (benar && el.isConducting) {
-                    seedMeter(inst.uid, '1', fasaMasuk.term);
-                    seedMeter(inst.uid, '3', 'N');
-                    seedMeter(inst.uid, '2', fasaMasuk.term);
-                    seedMeter(inst.uid, '4', 'N');
-                }
-            } else {
-                // Tidak disuplai trafo: padam total (LCD & LED mati)
-                // dan keluaran tidak bertegangan — meter menunggu
-                // kabel inputnya tersambung benar ke trafo yang ON.
-                meterInfo.set(inst.uid, { powered: false, voltage: 0, hz: 0 });
+            const info = meterInfo.get(inst.uid);
+            if (info && info.powered && info.fasa && el.isConducting) {
+                seedMeter(inst.uid, '1', info.fasa);
+                seedMeter(inst.uid, '3', 'N');
+                seedMeter(inst.uid, '2', info.fasa);
+                seedMeter(inst.uid, '4', 'N');
             }
         });
 

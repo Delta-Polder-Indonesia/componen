@@ -215,7 +215,9 @@ Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
   diabaikan), jadi MCB di antara trafo dan meter yang OFF tidak
   terdeteksi sebagai pemutus suplai tampilan. Deteksi korslet hanya
   memakai potensial terminal sumber, sehingga tukar fasa sah (balik
-  putaran) tidak disalahartikan sebagai korslet.
+  putaran) tidak disalahartikan sebagai korslet. Sinkronisasi
+  tampilan meter di kanvas berjalan pada setiap perubahan kabel
+  walau simulasi berhenti (lepas kabel = padam seketika).
 - **Arus kabel & trip MCB**: arus per kabel/pengaman dihitung dari
   penelusuran pohon BFS (bukan solusi mesh eksak), jadi jalur paralel
   berbagi arus secara pendekatan jalan terpendek. Panas kabel hanya
