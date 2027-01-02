@@ -251,6 +251,7 @@ export default function CircuitCanvas() {
     const [wires, setWires] = useState(presetAwal.wires);
     const [titikTerminal, setTitikTerminal] = useState({});
     const [pending, setPending] = useState(null);
+    const [draftPoints, setDraftPoints] = useState([]);
     const [mouse, setMouse] = useState({ x: 0, y: 0 });
     const [terpilih, setTerpilih] = useState(null);
     const [pesan, setPesan] = useState('Klik lubang sekrup pertama, lalu klik lubang sekrup tujuan untuk memasang kabel.');
@@ -272,6 +273,8 @@ export default function CircuitCanvas() {
     const pointersRef = useRef(new Map());
     const pinchRef = useRef(null);
     const clickSuppressedRef = useRef(false);
+    const kabelSeretRef = useRef(false);
+    const suppressScrewClickRef = useRef(false);
     const wrapRefs = useRef({});
     const counterRef = useRef({});
     const dragRef = useRef(null);
@@ -369,6 +372,19 @@ export default function CircuitCanvas() {
         setPesan('Komponen dihapus beserta kabel yang terhubung padanya.');
     }
 
+    function selesaikanKabel(uid, terminal) {
+        if (!pending) return;
+        const tujuan = { uid, terminal };
+        setWires((lama) => {
+            const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
+            const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
+            if (sudahAda) return lama;
+            return [...lama, { id: `kabel-${Date.now()}`, from: pending, to: tujuan }];
+        });
+        setPesan(`Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
+        setPending(null);
+    }
+
     function klikTerminal(uid, terminal) {
         const tujuan = { uid, terminal };
         if (!pending) {
@@ -381,15 +397,12 @@ export default function CircuitCanvas() {
             setPesan('Penyambungan kabel dibatalkan.');
             return;
         }
-        setWires((lama) => {
-            const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
-            const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
-            if (sudahAda) return lama;
-            return [...lama, { id: `kabel-${Date.now()}`, from: pending, to: tujuan }];
-        });
-        setPesan(`Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
-        setPending(null);
+        selesaikanKabel(uid, terminal);
     }
+
+    useEffect(() => {
+        setDraftPoints([]);
+    }, [pending]);
 
     function posisiDiPapan(e) {
         const rect = boardRef.current.getBoundingClientRect();
@@ -398,7 +411,6 @@ export default function CircuitCanvas() {
 
     function mulaiGeser(e, inst) {
         e.preventDefault();
-        e.stopPropagation();
         setTerpilih(inst.uid);
         const awal = posisiDiPapan(e);
         dragRef.current = { uid: inst.uid, awalMouse: awal, awalX: inst.x, awalY: inst.y };
@@ -492,6 +504,18 @@ export default function CircuitCanvas() {
         return () => window.removeEventListener('keydown', padaTombol);
     }, []);
 
+    useEffect(() => {
+        const padaTombol = (e) => {
+            if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+            if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+            if (!terpilih) return;
+            e.preventDefault();
+            hapusTerpilih();
+        };
+        window.addEventListener('keydown', padaTombol);
+        return () => window.removeEventListener('keydown', padaTombol);
+    }, [terpilih, instances]);
+
     // Model viewport ala repo referensi: dunia digambar dengan
     // translate(pan) lalu scale(zoom); layar ke dunia: (titik - pan) / zoom.
     const MIN_ZOOM = 0.35;
@@ -583,11 +607,26 @@ export default function CircuitCanvas() {
             : inst)));
     };
 
-    const jalurKabel = (a, b) => {
+    const segmenKabel = (a, b, belok) => {
+        if (a.y === b.y) return `L ${b.x} ${b.y}`;
+        if (belok === 'vh') {
+            const midY = Math.round((a.y + b.y) / 2);
+            return `V ${midY} H ${b.x} V ${b.y}`;
+        }
         const midX = Math.round((a.x + b.x) / 2);
-        return a.y === b.y
-            ? `M ${a.x} ${a.y} L ${b.x} ${b.y}`
-            : `M ${a.x} ${a.y} H ${midX} V ${b.y} H ${b.x}`;
+        return `H ${midX} V ${b.y} H ${b.x}`;
+    };
+
+    const jalurKabel = (a, b, belok) => `M ${a.x} ${a.y} ${segmenKabel(a, b, belok)}`;
+
+    const jalurDraft = (awal, titikTengah, akhir) => {
+        let d = `M ${awal.x} ${awal.y}`;
+        let prev = awal;
+        [...titikTengah, akhir].forEach((titik) => {
+            d += ` ${segmenKabel(prev, titik)}`;
+            prev = titik;
+        });
+        return d;
     };
 
     const kiriTerbuka = panelTerbuka('left');
@@ -785,12 +824,17 @@ export default function CircuitCanvas() {
                             }
                         }}
                         onPointerUp={(e) => {
+                            const panKlik = panRef.current;
                             selesaiGeser();
                             pointersRef.current.delete(e.pointerId);
                             if (pinchRef.current && pointersRef.current.size < 2) {
                                 pinchRef.current = null;
                                 clickSuppressedRef.current = true;
                             }
+                            if (panKlik && !panKlik.bergeser && pending && e.target === boardRef.current) {
+                                setDraftPoints((lama) => [...lama, posisiDiPapan(e)]);
+                            }
+                            if (!panKlik?.bergeser) panRef.current = null;
                         }}
                         onPointerCancel={(e) => {
                             selesaiGeser();
@@ -817,8 +861,7 @@ export default function CircuitCanvas() {
                                 return;
                             }
                             if (e.target === boardRef.current) {
-                                setPending(null);
-                                setTerpilih(null);
+                                if (!pending) setTerpilih(null);
                                 panRef.current = {
                                     mulaiX: e.clientX,
                                     mulaiY: e.clientY,
@@ -838,13 +881,18 @@ export default function CircuitCanvas() {
 
                         <svg className="rakit-svg" aria-hidden="true">
                             {pending && titikDari(pending) ? (
-                                <path d={jalurKabel(titikDari(pending), mouse)} fill="none" stroke="#ffb340" strokeWidth="3" strokeDasharray="8 7" />
+                                <>
+                                    <path d={jalurDraft(titikDari(pending), draftPoints, mouse)} fill="none" stroke="#ffb340" strokeWidth="3" strokeDasharray="8 7" />
+                                    {draftPoints.map((titik, idx) => (
+                                        <circle key={`titik-draft-${idx}`} cx={titik.x} cy={titik.y} r="4.5" fill="#ffb340" stroke="#111827" strokeWidth="1.5" />
+                                    ))}
+                                </>
                             ) : null}
                             {wires.map((wire) => {
                                 const a = titikDari(wire.from);
                                 const b = titikDari(wire.to);
                                 if (!a || !b) return null;
-                                const d = jalurKabel(a, b);
+                                const d = jalurKabel(a, b, wire.belok);
                                 const dipilih = terpilih === wire.id;
                                 return (
                                     <g key={wire.id}>
@@ -858,6 +906,14 @@ export default function CircuitCanvas() {
                                                 e.stopPropagation();
                                                 setTerpilih(wire.id);
                                                 setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Hapus dari panel bawah bila perlu.`);
+                                            }}
+                                            onDoubleClick={(e) => {
+                                                e.stopPropagation();
+                                                setTerpilih(wire.id);
+                                                setWires((lama) => lama.map((w) => (w.id === wire.id
+                                                    ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
+                                                    : w)));
+                                                setPesan('Arah tikungan kabel dibalik.');
                                             }}
                                         />
                                         <path d={d} fill="none" stroke={dipilih ? '#ffb340' : '#f97316'} strokeWidth={dipilih ? 5 : 3.5} strokeLinecap="round" />
@@ -909,9 +965,41 @@ export default function CircuitCanvas() {
                                         style={{ left: titik.x, top: titik.y }}
                                         title={`${inst.label} — sekrup ${terminal}`}
                                         aria-label={`Sekrup ${terminal} pada ${inst.label}`}
-                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onPointerDown={(e) => {
+                                            e.stopPropagation();
+                                            const sama = pending?.uid === inst.uid && pending?.terminal === terminal;
+                                            if (pending && sama) {
+                                                setPending(null);
+                                                setPesan('Penyambungan kabel dibatalkan.');
+                                                suppressScrewClickRef.current = true;
+                                                kabelSeretRef.current = false;
+                                                return;
+                                            }
+                                            if (pending) {
+                                                selesaikanKabel(inst.uid, terminal);
+                                                suppressScrewClickRef.current = true;
+                                                kabelSeretRef.current = false;
+                                                return;
+                                            }
+                                            setPending({ uid: inst.uid, terminal });
+                                            suppressScrewClickRef.current = true;
+                                            kabelSeretRef.current = true;
+                                        }}
+                                        onPointerUp={(e) => {
+                                            e.stopPropagation();
+                                            const sama = pending?.uid === inst.uid && pending?.terminal === terminal;
+                                            if (kabelSeretRef.current && pending && !sama) {
+                                                selesaikanKabel(inst.uid, terminal);
+                                                suppressScrewClickRef.current = true;
+                                            }
+                                            kabelSeretRef.current = false;
+                                        }}
                                         onClick={(e) => {
                                             e.stopPropagation();
+                                            if (suppressScrewClickRef.current) {
+                                                suppressScrewClickRef.current = false;
+                                                return;
+                                            }
                                             klikTerminal(inst.uid, terminal);
                                         }}
                                     >
