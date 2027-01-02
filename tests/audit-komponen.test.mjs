@@ -1073,6 +1073,9 @@ function klikSel(el, sel) {
     sumberKanvas.includes("window.addEventListener('contextmenu', tahanMenu)")
     && sumberKanvas.includes("window.addEventListener('pointerdown', tahanKanan)")
     && sumberKanvas.includes('dibatalkan.'));
+  check('panel pengaturan: collapse manual PERSISTEN (tidak auto-buka tiap komponen dipilih)',
+    !sumberKanvas.includes('setPropCiut(false)')
+    && sumberKanvas.includes("setPropCiut((v) => !v)"));
   check('kanvas menggambar kabel dengan <multi-kabel-wire> mode tampilan',
     sumberKanvas.includes('<MultiKabelWire') && sumberKanvas.includes('interactive="false"')
     && sumberKanvas.includes('titikPointsKabel'));

@@ -1385,8 +1385,11 @@ export default function CircuitCanvas() {
         return () => window.removeEventListener('keydown', padaTombol);
     }, [terpilih, instances]);
 
+    // Collapse panel pengaturan adalah pilihan manual pengguna: bila
+    // sudah ditutup, panel TETAP tertutup saat komponen lain dipilih
+    // (tidak mengganggu saat menyusun) sampai pengguna membukanya
+    // lagi dengan mengklik header panel.
     useEffect(() => {
-        setPropCiut(false);
         setPesanSim(null);
     }, [terpilih]);
 
