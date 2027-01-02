@@ -117,14 +117,15 @@ const KATALOG = [
         ),
     },
     {
-        id: 'motor', nama: 'Motor 3P', komponen: Motor3Phase, lebar: 270,
+        id: 'motor', nama: 'Motor 3P', komponen: Motor3Phase, lebar: 340,
         atribut: { power: '5.5 kW', rpm: '1450', state: 'stop', connection: 'star', color: 'blue' },
         terminal: ['U1', 'V1', 'W1', 'U2', 'V2', 'W2'],
-        // Fraksi katalog = posisi sekrup asli di kotak terminal (lebar
-        // 270, tanpa bar demo di atas motor): kolom di 48%/61%/74% dan
-        // baris atas 45% / bawah 56%. Urutan bawah fisik: W2-U2-V2.
-        // Dipakai hanya sebelum pengukuran DOM selesai; pengukuran
-        // [data-terminal] selalu didahulukan bila tersedia.
+        // Fraksi katalog = posisi sekrup asli di kotak terminal
+        // (diperlebar ke 340 agar sekrup tidak terlalu rapat untuk
+        // skun): kolom di 48%/61%/74% dan baris atas 45% / bawah 56%.
+        // Urutan bawah fisik: W2-U2-V2. Dipakai hanya sebelum
+        // pengukuran DOM selesai; pengukuran [data-terminal] selalu
+        // didahulukan bila tersedia.
         titik: { U1: [0.480, 0.448], V1: [0.608, 0.448], W1: [0.735, 0.448], W2: [0.480, 0.562], U2: [0.608, 0.562], V2: [0.735, 0.562] },
     },
     {
@@ -2257,6 +2258,34 @@ export default function CircuitCanvas() {
                                     </span>
                                 </div>
                             ) : null}
+                            {instTerpilih.typeId === 'motor' ? (
+                                <div className="rakit-prop-row">
+                                    <span className="rakit-prop-nama">Sambungan</span>
+                                    <span className="rakit-waveform-group">
+                                        <button
+                                            type="button"
+                                            className={`rakit-wave-btn${(instTerpilih.atribut.connection || 'none') === 'delta' ? ' aktif' : ''}`}
+                                            title="Delta"
+                                            aria-label="Sambungan delta"
+                                            onClick={() => ubahAtribut(instTerpilih.uid, 'connection', 'delta')}
+                                        >Δ</button>
+                                        <button
+                                            type="button"
+                                            className={`rakit-wave-btn${(instTerpilih.atribut.connection || 'none') === 'star' ? ' aktif' : ''}`}
+                                            title="Star"
+                                            aria-label="Sambungan star"
+                                            onClick={() => ubahAtribut(instTerpilih.uid, 'connection', 'star')}
+                                        >Y</button>
+                                        <button
+                                            type="button"
+                                            className={`rakit-wave-btn${(instTerpilih.atribut.connection || 'none') === 'none' ? ' aktif' : ''}`}
+                                            title="Tanpa jumper (kosong)"
+                                            aria-label="Sambungan tanpa jumper"
+                                            onClick={() => ubahAtribut(instTerpilih.uid, 'connection', 'none')}
+                                        >0</button>
+                                    </span>
+                                </div>
+                            ) : null}
                             {paramTerpilih ? (
                                 <div className="rakit-prop-row rakit-prop-row-aktif">
                                     <span className="rakit-prop-nama">{paramTerpilih.kunci}</span>
@@ -2273,7 +2302,7 @@ export default function CircuitCanvas() {
                                 </div>
                             ) : null}
                             {Object.entries(instTerpilih.atribut)
-                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform' && !(instTerpilih.typeId === 'busbar' && nama === 'color') && !(ATRIBUT_LAMPU_MANUAL[instTerpilih.typeId] || []).includes(nama))
+                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform' && !(instTerpilih.typeId === 'busbar' && nama === 'color') && !(ATRIBUT_LAMPU_MANUAL[instTerpilih.typeId] || []).includes(nama) && !(instTerpilih.typeId === 'motor' && nama === 'connection'))
                                 .map(([nama, nilai]) => (
                                     <div key={nama} className="rakit-prop-row">
                                         <span className="rakit-prop-nama">{nama}</span>

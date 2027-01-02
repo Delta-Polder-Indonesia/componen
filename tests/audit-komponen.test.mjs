@@ -493,6 +493,23 @@ function klikSel(el, sel) {
   check('titikDari: cadangan fraksi katalog bila belum terukur DOM',
     srcMotor.includes('Belum terukur dari DOM'));
 }
+{
+  // Panel pengaturan motor: tombol sambungan bergambar saja (Δ/Y/0),
+  // field teks connection lama disembunyikan; bodi motor diperlebar
+  // agar sekrup terminal tidak terlalu rapat untuk skun.
+  const srcPanelMotor = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('Panel motor: tombol sambungan Δ (delta), Y (star), 0 (kosong)',
+    srcPanelMotor.includes('aria-label="Sambungan delta"')
+    && srcPanelMotor.includes('aria-label="Sambungan star"')
+    && srcPanelMotor.includes('aria-label="Sambungan tanpa jumper"')
+    && srcPanelMotor.includes('>Δ</button>')
+    && srcPanelMotor.includes('>Y</button>')
+    && srcPanelMotor.includes('>0</button>'));
+  check('Panel motor: field teks connection lama disembunyikan',
+    srcPanelMotor.includes("!(instTerpilih.typeId === 'motor' && nama === 'connection')"));
+  check('Katalog motor diperlebar ke 340 agar sekrup renggang untuk skun',
+    srcPanelMotor.includes('komponen: Motor3Phase, lebar: 340'));
+}
 // ---- Pilot lamp, load lamp, LED fitting, stopkontak ----
 {
   const pl = buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' }); await tick();
