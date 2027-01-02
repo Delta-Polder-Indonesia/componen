@@ -113,6 +113,7 @@ class Elcb4P extends HTMLElement {
         const body = this.shadowRoot?.getElementById('elcbBody');
         if (!body) return;
         body.classList.toggle('is-on', this._state === 'on');
+        body.classList.toggle('is-trip', this._state === 'trip');
         // Guncangan singkat saat baru saja trip dari posisi ON (efek demo).
         if (this._state === 'trip' && this._lastState === 'on') {
             body.classList.remove('just-tripped');
@@ -348,6 +349,42 @@ class Elcb4P extends HTMLElement {
                 z-index: 5;
             }
 
+            /* Jendela indikator status seperti MCB: hijau O = OFF, merah I = ON, merah T = TRIP */
+            .status-window {
+                position: absolute;
+                right: 16px;
+                bottom: 88px;
+                width: 92px;
+                height: 15px;
+                border: 1px solid #6b6b65;
+                border-radius: 1.5px;
+                box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.75);
+                overflow: hidden;
+                z-index: 5;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 9px;
+                font-weight: 800;
+                color: rgba(255,255,255,0.85);
+                background: linear-gradient(180deg, #168542 0%, #0e592c 100%); /* OFF: hijau */
+                transition: background 0.18s ease;
+            }
+
+            .status-window::after { content: 'O'; }
+
+            .elcb-body.is-on .status-window {
+                background: linear-gradient(180deg, #b81822 0%, #870e15 100%); /* ON: merah */
+            }
+
+            .elcb-body.is-on .status-window::after { content: 'I'; }
+
+            .elcb-body.is-trip .status-window {
+                background: linear-gradient(180deg, #b81822 0%, #870e15 100%); /* TRIP: merah */
+            }
+
+            .elcb-body.is-trip .status-window::after { content: 'T'; }
+
             /* Celah Tuas Gelap */
             .lever-slot {
                 width: 100%;
@@ -424,11 +461,12 @@ class Elcb4P extends HTMLElement {
             }
         </style>
         <div class="elcb-stage">
-          <div class="elcb-body ${this._state === 'on' ? 'is-on' : ''}" id="elcbBody">
+          <div class="elcb-body ${this._state === 'on' ? 'is-on' : ''}${this._state === 'trip' ? ' is-trip' : ''}" id="elcbBody">
             <div class="terminal-row top">${barisAtas}</div>
             <div class="front-face">
               <div class="module-lines">${garisModul}</div>
               <button type="button" class="test-btn" title="Tombol Test (Trip)"></button>
+              <div class="status-window" title="Indikator status"></div>
               <div class="lever-area" title="Klik untuk ON / OFF">
                 <div class="lever-slot">
                   <div class="lever-drum"></div>
