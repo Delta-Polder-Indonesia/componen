@@ -2,7 +2,8 @@
 // Terminal tercetak di bodi: L (masuk, dari sumber/fasa) dan L1 (keluar,
 // ke beban). Sifatnya hanya memutus/menyambung aliran pada jalur fasa
 // itu (satu kutub) — bukan sumber tegangan dan tidak menyambung netral.
-// Penanda status fisik di bodi: jendela LED + teks ON hijau / OFF merah.
+// Penanda status fisik di bodi: batang bulat WARNA SAJA (merah = OFF,
+// hijau = ON) tanpa teks.
         /**
          * Definisi Custom Web Component: <wall-toggle-switch>
          * Saklar tunggal in-wall: satu pasang kontak daya L -> L1.
@@ -71,13 +72,12 @@
                 const plate = this.shadowRoot.querySelector('.plate');
                 const lab = this.shadowRoot.querySelector('.ws-label');
                 const status = this.shadowRoot.querySelector('.ws-status');
-                const statusText = this.shadowRoot.querySelector('.ws-state');
                 if (rocker) rocker.classList.toggle('on', this._state === 'on');
                 if (plate) plate.classList.toggle('on', this._state === 'on');
                 if (lab) lab.textContent = this._label;
-                // Penanda fisik ON (hijau) / OFF (merah) di bodi mengikuti state.
+                // Penanda fisik di bodi: warna saja mengikuti state
+                // (batang merah = OFF, hijau = ON), tanpa teks.
                 if (status) status.classList.toggle('on', this._state === 'on');
-                if (statusText) statusText.textContent = this._state === 'on' ? 'ON' : 'OFF';
             }
 
             setupEvents() {
@@ -111,14 +111,14 @@
                     .plate.on .rocker { transform: translateY(2px); background: linear-gradient(180deg, #d7dbe1 0%, #eef0f3 48%, #fdfdfd 52%, #dfe2e7 100%); }
                     .ws-label { text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #5b626d; margin-bottom: 6px; }
                     .ws-status {
-                        display: flex; align-items: center; justify-content: center; gap: 5px;
-                        width: max-content; margin: 0 auto 5px; padding: 2.5px 9px; border-radius: 999px;
-                        background: #111827; border: 1px solid #374151;
-                        font-size: 9px; font-weight: 800; letter-spacing: .12em; color: #f87171;
+                        width: 46px; height: 11px; margin: 0 auto 6px; border-radius: 999px;
+                        background: #ef4444; border: 1px solid #991b1b;
+                        box-shadow: 0 0 7px rgba(239, 68, 68, .85), inset 0 1px 2px rgba(255,255,255,.45);
                     }
-                    .ws-status .ws-led { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 5px #ef4444; }
-                    .ws-status.on { color: #4ade80; }
-                    .ws-status.on .ws-led { background: #22c55e; box-shadow: 0 0 5px #22c55e; }
+                    .ws-status.on {
+                        background: #22c55e; border-color: #166534;
+                        box-shadow: 0 0 7px rgba(34, 197, 94, .85), inset 0 1px 2px rgba(255,255,255,.45);
+                    }
                     .terms { display: flex; justify-content: space-between; padding: 0 6px; }
                     .term { display: flex; flex-direction: column; align-items: center; gap: 2px; }
                     .term-screw {
@@ -132,7 +132,7 @@
                 </style>
                 <div class="plate">
                     <div class="screw-dec tl"></div><div class="screw-dec br"></div>
-                    <div class="ws-status" title="Penanda ON/OFF saklar"><span class="ws-led"></span><span class="ws-state">OFF</span></div>
+                    <div class="ws-status" title="Penanda warna saklar: merah = OFF, hijau = ON"></div>
                     <div class="rocker" title="Klik untuk on/off"></div>
                     <div class="ws-label"></div>
                     <div class="terms">

@@ -219,15 +219,19 @@ function klikSel(el, sel) {
     && labelTermSaklar.join() === 'L,L1'
     && A.contactById(s, 'main-1')?.from === 'L' && A.contactById(s, 'main-1')?.to === 'L1',
     `label=${labelTermSaklar.join(',')}`);
-  // Penanda ON/OFF fisik: OFF merah saat off, ON hijau saat on.
+  // Penanda fisik: batang bulat WARNA SAJA mengikuti state, tanpa teks.
   const penandaSaklar = () => {
     const w = s.shadowRoot.querySelector('.ws-status');
-    return { ada: !!w, on: w?.classList.contains('on'), teks: s.shadowRoot.querySelector('.ws-state')?.textContent };
+    return { ada: !!w, on: w?.classList.contains('on'), teks: (w?.textContent || '').trim() };
   };
-  check('Saklar penanda fisik OFF merah saat off', penandaSaklar().ada && !penandaSaklar().on && penandaSaklar().teks === 'OFF');
+  check('Saklar penanda warna saja tanpa teks (off = merah)',
+    penandaSaklar().ada && !penandaSaklar().on && penandaSaklar().teks === ''
+    && !s.shadowRoot.querySelector('.ws-state') && !s.shadowRoot.querySelector('.ws-led'),
+    `teks="${penandaSaklar().teks}"`);
   klikSel(s, '.rocker'); await tick();
   check('Saklar klik .rocker -> on', s.isConducting === true, `state=${s.state}`);
-  check('Saklar penanda fisik ON hijau saat on', penandaSaklar().on && penandaSaklar().teks === 'ON');
+  check('Saklar penanda warna saja tanpa teks (on = hijau)',
+    penandaSaklar().on && penandaSaklar().teks === '');
   klikSel(s, '.rocker'); await tick();
   check('Saklar klik lagi -> off', s.isConducting === false);
 }
