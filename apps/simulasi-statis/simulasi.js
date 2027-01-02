@@ -192,7 +192,7 @@
         'demoStopkontak|L': 'H.L', 'demoStopkontak|N': 'H.N', 'demoStopkontak|PE': 'H.PE',
         'demoElcb|in-L': 'H.EINL', 'demoElcb|in-N': 'H.EINN', 'demoElcb|out-L': 'H.L', 'demoElcb|out-N': 'H.N',
         'demoEstop|11': 'DC.P', 'demoEstop|12': 'DC.CTL', 'demoEstop|13': 'DC.P', 'demoEstop|14': 'DC.CTL2',
-        'demoPsu|L': 'H.L', 'demoPsu|N': 'H.N', 'demoPsu|DC+': 'DC.P', 'demoPsu|DC-': 'DC.N',
+        'demoPsu|L': 'H.L', 'demoPsu|N': 'H.N', 'demoPsu|PE': 'H.PE', 'demoPsu|DC+': 'DC.P', 'demoPsu|DC-': 'DC.N',
         // Phase 6: indikator beban DC (panel 4) — terminalnya ikut registry kabel bebas.
         'demoDcLamp|X1': 'DC.CTL', 'demoDcLamp|X2': 'DC.N'
     };

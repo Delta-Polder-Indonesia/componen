@@ -405,7 +405,7 @@ check('data-terminal stopkontak = L/N/PE', A.listDomTerminals(demoStop).sort().j
 check('data-terminal ELCB = in-L/in-N/out-L/out-N',
   A.listDomTerminals(demoElcb).sort().join() === 'in-L,in-N,out-L,out-N', A.listDomTerminals(demoElcb).join());
 check('data-terminal E-stop = 11/12/13/14', A.listDomTerminals(demoEstop).sort().join() === '11,12,13,14');
-check('data-terminal PSU = L/N/DC+/DC-', A.listDomTerminals(demoPsu).sort().join() === 'DC+,DC-,L,N', A.listDomTerminals(demoPsu).join());
+check('data-terminal PSU = DC+/DC-/L/N/PE', A.listDomTerminals(demoPsu).sort().join() === 'DC+,DC-,L,N,PE', A.listDomTerminals(demoPsu).join());
 
 // Perilaku dasar tiap komponen.
 demoSak.state = 'on';

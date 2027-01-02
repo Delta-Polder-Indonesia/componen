@@ -356,6 +356,13 @@ function klikSel(el, sel) {
   p.state = 'on'; await tick();
   check('PSU on: DC keluar', p.isConducting === true);
   check('PSU gate terisolasi di adapter (anti-korslet palsu)', A.contactById(p, 'gate-dc-plus').isolated === true);
+  check('PSU tampilan Emico: blok biru DC atas + blok merah AC bawah + terminal PE',
+    !!p.shadowRoot.querySelector('.terminal-block.blue')
+    && !!p.shadowRoot.querySelector('.terminal-block.red')
+    && !!p.shadowRoot.querySelector('[data-terminal="PE"]')
+    && (p.shadowRoot.textContent || '').includes('Emico'));
+  klikSel(p, '.psu-switch'); await tick();
+  check('PSU klik pelat logam -> toggle off', p.isConducting === false);
 }
 // ---- Motor ----
 {
