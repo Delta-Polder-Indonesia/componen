@@ -892,7 +892,7 @@
     bottom: 0;
     /* Bar mulai dari tepi kanan panel kiri — panel kiri full sampai
        bawah layar, bar hanya sampai di sebelahnya. */
-    left: 256px;
+    left: 200px;
     right: 0;
     height: 36px;
     background-color: #262b31;
