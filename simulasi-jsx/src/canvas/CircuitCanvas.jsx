@@ -392,6 +392,45 @@ export default function CircuitCanvas() {
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
 
+    function offsetTerminal(uid, typeId, terminal) {
+        const off = titikTerminal[kunciTitik(uid, terminal)];
+        if (off) return off;
+        const el = wrapRefs.current[uid];
+        const f = katalogById[typeId]?.titik?.[terminal];
+        if (el && f) return { x: f[0] * el.offsetWidth, y: f[1] * el.offsetHeight };
+        return { x: 0, y: 0 };
+    }
+
+    function terminalTerdekat(titik, abaikanUid) {
+        let best = null;
+        instances.forEach((inst) => {
+            if (inst.uid === abaikanUid || inst.typeId.startsWith('skun-')) return;
+            katalogById[inst.typeId].terminal.forEach((terminal) => {
+                const p = titikDari({ uid: inst.uid, terminal });
+                if (!p) return;
+                const jarak = Math.hypot(p.x - titik.x, p.y - titik.y);
+                if (!best || jarak < best.jarak) best = { uid: inst.uid, terminal, x: p.x, y: p.y, jarak };
+            });
+        });
+        return best;
+    }
+
+    function skunDiTerminal(uid, terminal) {
+        const sasaran = titikDari({ uid, terminal });
+        if (!sasaran) return null;
+        return instances.find((inst) => {
+            if (!inst.typeId.startsWith('skun-')) return false;
+            const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
+            return Math.abs(inst.x + off.x - sasaran.x) < 3 && Math.abs(inst.y + off.y - sasaran.y) < 3;
+        }) || null;
+    }
+
+    function resolveTujuan(uid, terminal) {
+        if (byUid[uid]?.typeId.startsWith('skun-')) return { uid, terminal };
+        const skun = skunDiTerminal(uid, terminal);
+        return skun ? { uid: skun.uid, terminal: 'fork' } : { uid, terminal };
+    }
+
     const namaSambungan = useCallback((sambungan) => {
         const inst = byUid[sambungan.uid];
         return `${inst ? inst.label : sambungan.uid} • ${sambungan.terminal}`;
@@ -404,12 +443,23 @@ export default function CircuitCanvas() {
         const nomor = counterRef.current[typeId];
         const uid = `${typeId}-${nomor}`;
         const i = instances.length;
+        let posX = posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, snapGrid(posisi.x))) : 28 + (i % 6) * 225;
+        let posY = posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, snapGrid(posisi.y))) : 28 + Math.floor(i / 6) * 205;
+        if (typeId.startsWith('skun-')) {
+            const f = katalog.titik.fork;
+            const off = { x: f[0] * katalog.lebar, y: f[1] * katalog.lebar * (190 / 120) };
+            const dekat = terminalTerdekat({ x: posX + off.x, y: posY + off.y }, null);
+            if (dekat && dekat.jarak <= 64) {
+                posX = dekat.x - off.x;
+                posY = dekat.y - off.y;
+            }
+        }
         const inst = {
             uid,
             typeId,
             label: `${katalog.nama} ${nomor}`,
-            x: posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, snapGrid(posisi.x))) : 28 + (i % 6) * 225,
-            y: posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, snapGrid(posisi.y))) : 28 + Math.floor(i / 6) * 205,
+            x: posX,
+            y: posY,
             atribut: { ...katalog.atribut },
         };
         setInstances((lama) => [...lama, inst]);
@@ -429,7 +479,12 @@ export default function CircuitCanvas() {
 
     function selesaikanKabel(uid, terminal) {
         if (!pending) return;
-        const tujuan = { uid, terminal };
+        const tujuan = resolveTujuan(uid, terminal);
+        if (tujuan.uid === pending.uid && tujuan.terminal === pending.terminal) {
+            setPending(null);
+            setPesan('Penyambungan kabel dibatalkan.');
+            return;
+        }
         setWires((lama) => {
             const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
             const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
@@ -455,7 +510,7 @@ export default function CircuitCanvas() {
             kabelSeretRef.current = false;
             return;
         }
-        setPending({ uid, terminal });
+        setPending(resolveTujuan(uid, terminal));
         suppressScrewClickRef.current = true;
         kabelSeretRef.current = true;
     }
@@ -478,7 +533,7 @@ export default function CircuitCanvas() {
     }
 
     function klikTerminal(uid, terminal) {
-        const tujuan = { uid, terminal };
+        const tujuan = resolveTujuan(uid, terminal);
         if (!pending) {
             setPending(tujuan);
             setPesan(`Kabel dimulai dari ${namaSambungan(tujuan)}. Sekarang klik lubang sekrup tujuan.`);
@@ -520,17 +575,37 @@ export default function CircuitCanvas() {
         const dx = sekarang.x - drag.awalMouse.x;
         const dy = sekarang.y - drag.awalMouse.y;
         if (dx !== 0 || dy !== 0) draggedRef.current = true;
-        setInstances((lama) => lama.map((inst) => (inst.uid === drag.uid
-            ? {
-                ...inst,
-                x: snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx))),
-                y: snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy))),
+        let nx = snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)));
+        let ny = snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)));
+        const instDrag = byUid[drag.uid];
+        if (instDrag?.typeId.startsWith('skun-')) {
+            const off = offsetTerminal(drag.uid, instDrag.typeId, 'fork');
+            const dekat = terminalTerdekat({ x: nx + off.x, y: ny + off.y }, drag.uid);
+            if (dekat && dekat.jarak <= 28) {
+                nx = dekat.x - off.x;
+                ny = dekat.y - off.y;
             }
+        }
+        setInstances((lama) => lama.map((inst) => (inst.uid === drag.uid
+            ? { ...inst, x: nx, y: ny }
             : inst)));
     }
 
     function selesaiGeser() {
+        const drag = dragRef.current;
         dragRef.current = null;
+        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
+            const off = offsetTerminal(drag.uid, byUid[drag.uid].typeId, 'fork');
+            setInstances((lama) => {
+                const kini = lama.find((i) => i.uid === drag.uid);
+                if (!kini) return lama;
+                const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
+                if (!dekat || dekat.jarak > 64) return lama;
+                return lama.map((i) => (i.uid === drag.uid
+                    ? { ...i, x: dekat.x - off.x, y: dekat.y - off.y }
+                    : i));
+            });
+        }
         requestAnimationFrame(ukurTerminal);
     }
 
