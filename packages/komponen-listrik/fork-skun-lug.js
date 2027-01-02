@@ -9,7 +9,7 @@
 // garis perbatasan, kepala baut utuh terlihat di bawahnya).
 class ForkSkunLug extends HTMLElement {
     static get observedAttributes() {
-        return ['color', 'size', 'angle', 'width', 'attached'];
+        return ['color', 'size', 'angle', 'width', 'attached', 'mouth-shift'];
     }
 
     constructor() {
@@ -106,6 +106,7 @@ class ForkSkunLug extends HTMLElement {
         const pal = this.getPalette(this._color);
         const dim = this.getDimensions(this._size);
         const attached = this.hasAttribute('attached');
+        const mouthShift = parseFloat(this.getAttribute('mouth-shift') || '0') || 0;
         const uid = Math.random().toString(36).substring(2, 8);
 
         const cx = 60;
@@ -227,6 +228,7 @@ class ForkSkunLug extends HTMLElement {
                 </g>
 
                 <!-- 3. SELONGSONG INSULASI VINIL (INSULATED VINYL SLEEVE) -->
+                <g class="skun-sleeve-part"${mouthShift ? ` transform="translate(0 ${mouthShift})"` : ''}>
                 <!-- Badan silinder berpinggang (flared entry -> crimp waist -> collar) -->
                 <path d="M ${cx - topHalfW} ${sleeveTopY}
                          Q ${cx} ${sleeveTopY - 6} ${cx + topHalfW} ${sleeveTopY}
@@ -254,6 +256,7 @@ class ForkSkunLug extends HTMLElement {
                 <path d="M ${cx - topHalfW * 0.45} ${sleeveTopY + 8}
                          C ${cx - waistHalfW * 0.42} ${midY} ${cx - botHalfW * 0.44} ${sleeveBotY - 12} ${cx - botHalfW * 0.44} ${sleeveBotY - 7}"
                       fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="3.2" stroke-linecap="round" />
+                </g>
             </svg>
         </div>
         `;
