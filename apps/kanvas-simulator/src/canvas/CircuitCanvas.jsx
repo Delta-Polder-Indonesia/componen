@@ -316,15 +316,30 @@ function buatPreset(jenis) {
         y,
         atribut: { ...katalogById[typeId].atribut },
     }));
+    if (jenis === 'dol') {
+        instances.forEach((inst) => {
+            if (inst.typeId === 'mccb' || inst.typeId === 'mcb3') inst.atribut.state = 'on';
+        });
+    }
     const uidDariKunci = Object.fromEntries(specs.map(([kunci, typeId]) => [kunci, `${typeId}-preset-${kunci}`]));
 
+    // Preset DOL lengkap secara listrik: daya 3 fasa meter->MCCB->MCB3P->KM->TOR->motor,
+    // rantai kontrol sadapan fasa -> STOP(NC) -> START(NO) -> timer NO (5-9) -> TOR NC
+    // 95-96 -> koil A1, koil timer 13-14 ke titik yang sama, seal-in 13-14 mem-bypass
+    // START+timer (bukan TOR), lampu RUN dari A1 dan TRIP dari 97-98 ke common kontrol.
     const kabelSpecs = jenis === 'dol'
         ? [
-            ['meter', '2', 'mccb', 'line-1'], ['mccb', 'load-1', 'mcb3', 'line-1'],
-            ['mcb3', 'load-1', 'kontaktor', '1-L1'], ['kontaktor', '2-T1', 'tor', '1L1'],
-            ['tor', '2T1', 'motor', 'U1'], ['stop', '1', 'start', '3'], ['start', '4', 'timer', '14'],
-            ['timer', '13', 'tor', '96'], ['tor', '95', 'kontaktor', 'A1'], ['kontaktor', 'A2', 'stop', '2'],
+            ['meter', '2', 'mccb', 'line-1'], ['meter', '3', 'mccb', 'line-2'], ['meter', '1', 'mccb', 'line-3'],
+            ['mccb', 'load-1', 'mcb3', 'line-1'], ['mccb', 'load-2', 'mcb3', 'line-2'], ['mccb', 'load-3', 'mcb3', 'line-3'],
+            ['mcb3', 'load-1', 'kontaktor', '1-L1'], ['mcb3', 'load-2', 'kontaktor', '3-L2'], ['mcb3', 'load-3', 'kontaktor', '5-L3'],
+            ['kontaktor', '2-T1', 'tor', '1L1'], ['kontaktor', '4-T2', 'tor', '3L2'], ['kontaktor', '6-T3', 'tor', '5L3'],
+            ['tor', '2T1', 'motor', 'U1'], ['tor', '4T2', 'motor', 'V1'], ['tor', '6T3', 'motor', 'W1'],
+            ['mcb3', 'load-1', 'stop', '1'], ['stop', '2', 'start', '3'],
+            ['start', '4', 'timer', '5'], ['start', '4', 'timer', '14'], ['timer', '13', 'stop', '2'],
+            ['timer', '9', 'tor', '95'], ['tor', '96', 'kontaktor', 'A1'], ['kontaktor', 'A2', 'stop', '2'],
+            ['stop', '2', 'kontaktor', '13-NO'], ['kontaktor', '14-NO', 'tor', '95'],
             ['kontaktor', 'A1', 'run', 'X1'], ['run', 'X2', 'stop', '2'],
+            ['stop', '1', 'tor', '97'], ['tor', '98', 'trip', 'X1'], ['trip', 'X2', 'stop', '2'],
         ]
         : [
             ['meter', '2', 'elcb', 'in-L'], ['meter', '1', 'elcb', 'in-N'],
