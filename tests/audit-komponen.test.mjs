@@ -341,6 +341,21 @@ function klikSel(el, sel) {
   window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true })); await tick();
   document.body.appendChild(d); await tick();
   check('Rotary dial lepas DOM bersih & pasang lagi tetap jalan', d.value === 900 && teksTengah() === '900 A');
+  // Mode arah (dial skun di kanvas): 0° valid lewat setter maupun atribut.
+  d.setAttribute('mode', 'direction'); await tick();
+  d.setAttribute('value', '90'); await tick();
+  check('Rotary dial mode arah: atribut 90 diterima, tengah 90°', d.value === 90 && teksTengah() === '90°', `value=${d.value} teks=${teksTengah()}`);
+  d.value = 0; await tick();
+  check('Rotary dial mode arah: setter 0 diterima (0° ke atas)', d.value === 0 && teksTengah() === '0°', `value=${d.value} teks=${teksTengah()}`);
+  d.setAttribute('value', '45'); await tick();
+  klikG('#btnPlus'); await tick();
+  check('Rotary dial mode arah: tombol + dari 45° menyelaraskan ke 180°', d.value === 180, `value=${d.value}`);
+  klikG('#btnMinus'); await tick();
+  check('Rotary dial mode arah: tombol − dari 180° -> 90°', d.value === 90, `value=${d.value}`);
+  klikG('.direction-hit[data-angle="270"]'); await tick();
+  check('Rotary dial mode arah: klik panah kiri -> 270°', d.value === 270 && teksTengah() === '270°', `value=${d.value} teks=${teksTengah()}`);
+  d.setAttribute('mode', 'value'); d.setAttribute('value', '12'); d.setAttribute('unit', 'V'); await tick();
+  check('Rotary dial balik ke mode nilai tetap jalan', d.value === 12 && teksTengah() === '12 V', `value=${d.value} teks=${teksTengah()}`);
 }
 // ---- Integrasi halaman statis: DOL + TOR overload otomatis ----
 {
