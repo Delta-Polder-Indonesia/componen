@@ -537,6 +537,13 @@ function klikSel(el, sel) {
     resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
   const css = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.css'), 'utf8');
   const dial = readFileSync(resolve(ROOT, 'packages/komponen-listrik/rotary-value-dial.js'), 'utf8');
+  check('klik kanan di kanvas membatalkan draft kabel dan mencegah menu konteks browser',
+    sumberKanvas.includes('onContextMenu={(e) => {')
+    && sumberKanvas.includes('e.preventDefault();')
+    && sumberKanvas.includes("setPesan('Penyambungan kabel dibatalkan.')"));
+  check('klik kanan tidak memulai drag komponen atau memproses terminal',
+    sumberKanvas.includes('if (e.button !== 0) return;')
+    && sumberKanvas.includes('if (e.button === 0) tekanSekrup(inst.uid, terminal)'));
   const sisaTerlarang = ['setPengali', 'DIGIT_DIAL', 'dialPointer', 'digitAktif',
     'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget', 'rakit-kabel-hit',
     'rakit-prop-hapus'];
