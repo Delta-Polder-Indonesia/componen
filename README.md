@@ -65,6 +65,7 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
 | `<skun-wire>` | Kabel skun lentur (drag, glow bertegangan) | `Kabel` | `packages/komponen-listrik/skun-wire.js` |
 | `<pln-kwh-meter>` | Meteran PLN (kWh, `load-watt`) | `Meteran listrik` | `packages/komponen-listrik/pln-kwh-meter.js` |
 | `<three-phase-transformer>` | Trafo distribusi 3-phase + netral R/S/T/N (klik tangki ON/OFF) | `Trafo Distribusi 3-Phase` | `packages/komponen-listrik/three-phase-transformer.js` |
+| `<rotary-value-dial>` | Dial putar penyetel nilai (kanvas kanan bawah) | HTML contoh pengguna | `packages/komponen-listrik/rotary-value-dial.js` |
 | `<mitsubishi-mccb>` | MCCB Mitsubishi NF125-CV 75A | `MCCB Mitsubishi NF125-CV 75A` | `packages/komponen-listrik/mitsubishi-mccb.js` |
 | `<abb-mcb>` | MCB 1-phase ABB S201 | `MCB 1-Phase ABB S201 K16A` | `packages/komponen-listrik/abb-mcb.js` |
 | `<abb-mcb-2p>` | MCB 2-pole ABB S202M | `MCB 2-ABB S202M` | `packages/komponen-listrik/abb-mcb-2p.js` |

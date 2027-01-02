@@ -49,6 +49,7 @@ pastikanDefinisi('abb-mcb-2p', 'abb-mcb-2p.js');
 pastikanDefinisi('led-bulb-fitting', 'led-bulb-fitting.js');
 pastikanDefinisi('fork-skun-lug', 'fork-skun-lug.js');
 pastikanDefinisi('three-phase-transformer', 'three-phase-transformer.js');
+pastikanDefinisi('rotary-value-dial', 'rotary-value-dial.js');
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = '') {
@@ -288,6 +289,45 @@ function klikSel(el, sel) {
   check('Trafo klik tangki -> off', tr.state === 'off' && tr.isEnergized === false, `state=${tr.state}`);
   klikSel(tr, '#trafoTankHitbox'); await tick();
   check('Trafo klik tangki lagi -> on', tr.state === 'on' && tr.isEnergized === true);
+}
+// ---- Rotary value dial (kanvas kanan bawah) ----
+{
+  const d = buat('rotary-value-dial', { value: '12', unit: 'V', size: '180px' }); await tick();
+  const teksTengah = () => d.shadowRoot.getElementById('centerValueText').textContent.trim();
+  check('Rotary dial awal: value 12, tengah "12 V"', d.value === 12 && teksTengah() === '12 V', `value=${d.value} teks=${teksTengah()}`);
+  let ev = null;
+  d.addEventListener('dial-change', (e) => { ev = e.detail; });
+  const klikG = (sel) => {
+    const n = d.shadowRoot.querySelector(sel);
+    if (!n) return false;
+    n.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    return true;
+  };
+  klikG('[data-digit="3"]'); await tick();
+  check('Rotary dial klik angka 3 -> 30 (skala x10) + event dial-change',
+    d.value === 30 && ev && ev.value === 30 && ev.formatted === '30 V' && ev.unit === 'V',
+    `value=${d.value} ev=${JSON.stringify(ev)}`);
+  klikG('#btnPlus'); await tick();
+  check('Rotary dial tombol + -> 31', d.value === 31, `value=${d.value}`);
+  klikG('#btnMinus'); await tick();
+  check('Rotary dial tombol - -> 30', d.value === 30, `value=${d.value}`);
+  d.value = 5; await tick();
+  check('Rotary dial setter value=5', d.value === 5 && teksTengah() === '5 V');
+  d.value = 0; await tick();
+  check('Rotary dial setter 0 ditolak (tetap 5)', d.value === 5);
+  d.setAttribute('value', '0'); await tick();
+  check('Rotary dial atribut value=0 dipertahankan (upgrade)', d.value === 0 && teksTengah() === '0 V',
+    `value=${d.value} teks=${teksTengah()}`);
+  d.setAttribute('unit', 'A'); await tick();
+  check('Rotary dial ganti satuan via atribut', teksTengah() === '0 A', teksTengah());
+  d.setAttribute('value', '250'); await tick();
+  check('Rotary dial skala dekade: 250 -> tengah "250 A"', d.value === 250 && teksTengah() === '250 A');
+  klikG('[data-digit="9"]'); await tick();
+  check('Rotary dial klik 9 pada skala 100 -> 900', d.value === 900, `value=${d.value}`);
+  d.remove(); await tick();
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true })); await tick();
+  document.body.appendChild(d); await tick();
+  check('Rotary dial lepas DOM bersih & pasang lagi tetap jalan', d.value === 900 && teksTengah() === '900 A');
 }
 // ---- Integrasi halaman statis: DOL + TOR overload otomatis ----
 {
