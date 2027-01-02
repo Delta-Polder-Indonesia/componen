@@ -721,13 +721,25 @@ export default function CircuitCanvas() {
             setPesan('Kabel harus lewat skun: pasang skun pada baut tujuan dulu, lalu sambungkan ke skunnya.');
             return;
         }
+        // Bentukan draft (klik-klik belokan saat menarik) disimpan agar
+        // kabel jadi mengikuti garis yang sudah dibuat pengguna.
+        const awalBentuk = titikDari(pending);
+        const akhirBentuk = titikDari(tujuan);
+        const tengahBentuk = awalBentuk && akhirBentuk && draftPoints.length
+            ? titikJalurDraft(awalBentuk, draftPoints, akhirBentuk, bendAwalDari(pending)).slice(1, -1)
+            : [];
         setWires((lama) => {
             const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
             const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
             if (sudahAda) return lama;
-            return [...lama, { id: `kabel-${Date.now()}`, from: pending, to: tujuan, color: 'black', label: 'MULTI KABEL' }];
+            return [...lama, {
+                id: `kabel-${Date.now()}`, from: pending, to: tujuan, color: 'black', label: 'MULTI KABEL',
+                ...(tengahBentuk.length ? { titik: tengahBentuk } : {}),
+            }];
         });
-        setPesan(`Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
+        setPesan(tengahBentuk.length
+            ? `Kabel tersambung mengikuti bentukan Anda: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`
+            : `Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
         setPending(null);
     }
 
@@ -1112,6 +1124,10 @@ export default function CircuitCanvas() {
         const a = titikDari(wire.from);
         const b = titikDari(wire.to);
         if (!a || !b) return null;
+        if (wire.titik?.length) {
+            const tengah = wire.titik.filter((p) => !(p.x === a.x && p.y === a.y) && !(p.x === b.x && p.y === b.y));
+            return [a, ...tengah, b];
+        }
         const ujungSkun = byUid[wire.from.uid]?.typeId.startsWith('skun-')
             || byUid[wire.to.uid]?.typeId.startsWith('skun-');
         if (!wire.belok && ujungSkun) {
@@ -1132,6 +1148,34 @@ export default function CircuitCanvas() {
             pertama = false;
         });
         return d;
+    };
+
+    // Arah ruas pertama kabel yang keluar dari `dari`: skun selalu vertikal
+    // keluar dari bibir barrel; baut lain mengikuti sisi dominan.
+    const bendAwalDari = (dari) => {
+        const awal = titikDari(dari);
+        const instAsal = byUid[dari.uid];
+        if (!awal || !instAsal) return 'vh';
+        if (instAsal.typeId.startsWith('skun-')) return 'vh';
+        return Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
+    };
+
+    // Ekspansi draft menjadi daftar titik eksplisit (sudut L tiap ruas
+    // disisipkan sebagai titik), persis seperti jalurDraft menggambarnya —
+    // disimpan pada kabel agar bentukan pengguna tidak melompat hilang.
+    const titikJalurDraft = (awal, tengah, akhir, bend) => {
+        const pts = [{ ...awal }];
+        let prev = awal;
+        let pertama = true;
+        [...tengah, akhir].forEach((titik) => {
+            if (prev.x !== titik.x && prev.y !== titik.y) {
+                pts.push(pertama && bend === 'vh' ? { x: prev.x, y: titik.y } : { x: titik.x, y: prev.y });
+            }
+            pts.push({ ...titik });
+            prev = titik;
+            pertama = false;
+        });
+        return pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
     };
 
     const kiriTerbuka = panelTerbuka('left');
@@ -1442,10 +1486,15 @@ export default function CircuitCanvas() {
                                     onDoubleClick={(e) => {
                                         e.stopPropagation();
                                         setTerpilih(wire.id);
-                                        setWires((lama) => lama.map((w) => (w.id === wire.id
-                                            ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
-                                            : w)));
-                                        setPesan('Arah tikungan kabel dibalik.');
+                                        if (wire.titik?.length) {
+                                            setWires((lama) => lama.map((w) => (w.id === wire.id ? { ...w, titik: undefined } : w)));
+                                            setPesan('Bentuk kabel diatur ulang mengikuti rute otomatis. Klik dua kali lagi untuk membalik tikungan.');
+                                        } else {
+                                            setWires((lama) => lama.map((w) => (w.id === wire.id
+                                                ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
+                                                : w)));
+                                            setPesan('Arah tikungan kabel dibalik.');
+                                        }
                                     }}
                                 >
                                     <MultiKabelWire
@@ -1462,10 +1511,7 @@ export default function CircuitCanvas() {
                         <svg className="rakit-svg" aria-hidden="true">
                             {pending && titikDari(pending) ? (() => {
                                 const awal = titikDari(pending);
-                                const instAsal = byUid[pending.uid];
-                                const bendAwal = instAsal?.typeId.startsWith('skun-')
-                                    ? 'vh'
-                                    : instAsal && Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
+                                const bendAwal = bendAwalDari(pending);
                                 const akhir = { x: snapGrid(mouse.x), y: snapGrid(mouse.y) };
                                 return (
                                     <>

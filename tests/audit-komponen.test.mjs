@@ -523,6 +523,9 @@ function klikSel(el, sel) {
   check('panel kabel punya label & pilihan warna (WARNA_KABEL)',
     sumberKanvas.includes('WARNA_KABEL') && sumberKanvas.includes('rakit-kabel-warna')
     && sumberKanvas.includes('ubahKabelTerpilih'));
+  check('bentukan kabel (titik draft) disimpan & didahulukan saat menggambar',
+    sumberKanvas.includes('titikJalurDraft') && sumberKanvas.includes('wire.titik')
+    && sumberKanvas.includes('tengahBentuk'));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
