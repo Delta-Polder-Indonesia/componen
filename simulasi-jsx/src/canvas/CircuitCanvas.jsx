@@ -425,6 +425,20 @@ export default function CircuitCanvas() {
         }) || null;
     }
 
+    function skunMenempelDi(inst) {
+        if (!inst.typeId.startsWith('skun-')) return null;
+        const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
+        const p = { x: inst.x + off.x, y: inst.y + off.y };
+        for (const lain of instances) {
+            if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
+            for (const terminal of katalogById[lain.typeId].terminal) {
+                const t = titikDari({ uid: lain.uid, terminal });
+                if (t && Math.abs(t.x - p.x) < 3 && Math.abs(t.y - p.y) < 3) return lain.uid;
+            }
+        }
+        return null;
+    }
+
     function resolveTujuan(uid, terminal) {
         if (byUid[uid]?.typeId.startsWith('skun-')) return { uid, terminal };
         const skun = skunDiTerminal(uid, terminal);
@@ -1138,7 +1152,7 @@ export default function CircuitCanvas() {
                                         else delete wrapRefs.current[inst.uid];
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}`}
-                                    style={{ left: inst.x, top: inst.y }}
+                                    style={{ left: inst.x, top: inst.y, zIndex: skunMenempelDi(inst) ? 1 : undefined }}
                                     onPointerDown={(e) => {
                                         setTerpilih(inst.uid);
                                         const term = terminalDariEvent(e, inst);
