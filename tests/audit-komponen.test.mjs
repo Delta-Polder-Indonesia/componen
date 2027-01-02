@@ -570,6 +570,10 @@ function klikSel(el, sel) {
     && sumberKanvas.includes("&& benarDigeser")
     && sumberKanvas.includes('setSkunDiangkat(null)')
     && !sumberKanvas.includes('const dekat = terminalTerdekat({ x: nx + off.x, y: ny + off.y }, drag.uid)'));
+  check('skun tetap lepas setelah diangkat sampai berhasil di-snap kembali',
+    sumberKanvas.includes('skunLepasManualRef.current[inst.uid] = true')
+    && sumberKanvas.includes('delete skunLepasManualRef.current[drag.uid]')
+    && sumberKanvas.includes('skunLepasManualRef.current[inst.uid]'));
   check('pilot lamp mengarahkan skun kiri/kanan berdasarkan posisi terminal, bukan atas/bawah',
     sumberKanvas.includes('katalogById[pemilik.typeId]?.komponen === PilotLamp')
     && sumberKanvas.includes('return dx <= 0 ? 270 : 90'));
