@@ -217,7 +217,9 @@ Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
   memakai potensial terminal sumber, sehingga tukar fasa sah (balik
   putaran) tidak disalahartikan sebagai korslet. Sinkronisasi
   tampilan meter di kanvas berjalan pada setiap perubahan kabel
-  walau simulasi berhenti (lepas kabel = padam seketika).
+  walau simulasi berhenti (lepas kabel = padam seketika). Saat
+  play, solver menampilkan pesan penyebab meter padam (belum
+  terhubung / trafo OFF / salah pasang).
 - **Arus kabel & trip MCB**: arus per kabel/pengaman dihitung dari
   penelusuran pohon BFS (bukan solusi mesh eksak), jadi jalur paralel
   berbagi arus secara pendekatan jalan terpendek. Panas kabel hanya

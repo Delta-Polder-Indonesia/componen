@@ -779,6 +779,33 @@ function klikSel(el, sel) {
   check('infoMeter kabel dilepas (sisa fasa): tidak powered (padam)', infoI.powered === false);
 }
 {
+  // Pesan diagnostik suplai meter saat Simulation jalan.
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const trP = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
+  const metP = buat('pln-kwh-meter', { kwh: '10', state: 'on', 'load-watt': '0', 'solver-driven': 'true' });
+  await tick();
+  const instP = [
+    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
+    { uid: 'meter', terminals: ['1', '2', '3', '4'] },
+  ];
+  const elsP = { trafo: trP, meter: metP };
+  const rkP = (s) => `${s.uid}|${s.terminal}`;
+  const WP = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
+  const benarP = [WP('p1', 'trafo', 'R', 'meter', '1'), WP('p2', 'trafo', 'N', 'meter', '3')];
+  const solveP = (wires) => solver.solve({ instances: instP, wires, elemenByUid: elsP, resolveKunci: rkP, now: 5000000 });
+  let oP = solveP(benarP);
+  check('pesan meter: pemasangan benar -> tanpa pesan masalah suplai', !/Meter/.test(oP.pesan || ''), oP.pesan);
+  oP = solveP([]);
+  check('pesan meter: tanpa kabel -> belum terhubung', /belum terhubung/.test(oP.pesan || ''), oP.pesan);
+  trP.state = 'off'; await tick();
+  oP = solveP(benarP);
+  check('pesan meter: terhubung tetapi trafo OFF -> pesan trafo OFF', /trafo OFF/.test(oP.pesan || ''), oP.pesan);
+  trP.state = 'on'; await tick();
+  oP = solveP([WP('p1', 'trafo', 'N', 'meter', '1'), WP('p2', 'trafo', 'R', 'meter', '3')]);
+  check('pesan meter: salah pasang -> pesan pemasangan salah', /salah/.test(oP.pesan || ''), oP.pesan);
+}
+{
   // Arus kabel vs kapasitas ukuran + trip beban lebih MCB (trafo->meter->MCB->soket).
   const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
   const solver = buatSolverKanvas(A, window.NetlistSolver);

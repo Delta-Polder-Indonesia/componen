@@ -139,9 +139,13 @@ export function hitungInfoMeter(A, instances, wires, elemenByUid, resolveKunci) 
         const fasaMasuk = diRoot1.find((e) => e.on && e.term !== 'N');
         const netralMasuk = diRoot3.find((e) => e.on && e.term === 'N');
         const benar = !!fasaMasuk && !!netralMasuk;
+        const sebab = benar ? null
+            : (diRoot1.length || diRoot3.length)
+                ? (diRoot1.concat(diRoot3).some((e) => e.on) ? 'salah-pasangan' : 'trafo-off')
+                : 'tanpa-trafo';
         hasil.set(inst.uid, benar
-            ? { powered: true, voltage: teganganLN(fasaMasuk.el), hz: hzTrafo(fasaMasuk.el), fasa: fasaMasuk.term }
-            : { powered: false, voltage: 0, hz: 0, fasa: null });
+            ? { powered: true, voltage: teganganLN(fasaMasuk.el), hz: hzTrafo(fasaMasuk.el), fasa: fasaMasuk.term, sebab: null }
+            : { powered: false, voltage: 0, hz: 0, fasa: null, sebab });
     });
     return hasil;
 }
@@ -273,9 +277,23 @@ export function buatSolverKanvas(A, NS) {
             }
         });
 
+        // Pesan diagnostik suplai meter (nanti ditimpa pesan korslet/
+        // trip bila ada): jelaskan ke pengguna kenapa meter padam.
+        let pesanMeter = null;
+        meterInfo.forEach((info, uid) => {
+            if (pesanMeter || info.powered || !info.sebab) return;
+            const inst = (instances || []).find((x) => x.uid === uid);
+            const nama = (inst && inst.label) || uid;
+            pesanMeter = info.sebab === 'trafo-off'
+                ? `Meter ${nama} terhubung ke trafo, tetapi trafo OFF — klik tangki trafo sampai indikatornya ON.`
+                : info.sebab === 'salah-pasangan'
+                    ? `Pemasangan meter ${nama} salah: fasa (R/S/T) harus ke 1:L-IN dan netral (N) ke 3:N-IN.`
+                    : `Meter ${nama} belum terhubung ke trafo: tempelkan garpu skun pada baut bushing trafo dan terminal meter 1:L-IN (fasa) & 3:N-IN (netral) sampai menempel (snap).`;
+        });
+
         const nl = NS.createNetlist({ nets, sources, links, coils, loads });
         let hasil = NS.solve(nl);
-        let pesan = null;
+        let pesan = pesanMeter;
 
         // 3) Kebijakan hubung singkat: trip pengaman yang terlibat, solve ulang sekali.
         if (hasil.shorts && hasil.shorts.length) {
