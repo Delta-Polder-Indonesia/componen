@@ -44,3 +44,4 @@ export const WallSocket = buatElemen('wall-socket');
 export const ELCB = buatElemen('elcb-rcb');
 export const EmergencyStop = buatElemen('emergency-stop');
 export const ControlPSU = buatElemen('control-psu');
+export const ForkSkunLug = buatElemen('fork-skun-lug');
