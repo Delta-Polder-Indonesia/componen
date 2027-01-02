@@ -535,6 +535,8 @@ function klikSel(el, sel) {
 {
   const sumberKanvas = readFileSync(
     resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  const css = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.css'), 'utf8');
+  const dial = readFileSync(resolve(ROOT, 'packages/komponen-listrik/rotary-value-dial.js'), 'utf8');
   const sisaTerlarang = ['setPengali', 'DIGIT_DIAL', 'dialPointer', 'digitAktif',
     'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget', 'rakit-kabel-hit',
     'rakit-prop-hapus'];
