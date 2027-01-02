@@ -1,7 +1,7 @@
 /**
  * KomponenListrik.jsx — wrapper JSX untuk material simulasi.
  *
- * Material listriknya tetap Web Components lama di folder `components/`
+ * Material listriknya tetap Web Components lama di `packages/komponen-listrik/`
  * (kontrak terminal/event/solver tidak berubah), sedangkan pemakaiannya
  * di halaman sekarang ditulis sebagai komponen JSX/React.
  *
@@ -45,3 +45,4 @@ export const ELCB = buatElemen('elcb-rcb');
 export const EmergencyStop = buatElemen('emergency-stop');
 export const ControlPSU = buatElemen('control-psu');
 export const ForkSkunLug = buatElemen('fork-skun-lug');
+export const ThreePhaseTransformer = buatElemen('three-phase-transformer');
