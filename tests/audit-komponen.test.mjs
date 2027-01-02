@@ -299,9 +299,11 @@ function klikSel(el, sel) {
       kontak.every((id) => !!A.contactById(v, id)));
     check(`ELCB ${tag} on menghantar, poles=${kontak.length}`,
       v.isConducting === true && v.poles === kontak.length);
+    check(`ELCB ${tag} indikator merah I saat ON`, !!v.shadowRoot.querySelector('.elcb-body.is-on .status-window'));
     klikSel(v, '.test-btn'); await tick();
     check(`ELCB ${tag} tombol test -> trip (semua kutub putus)`,
       v.isTripped === true && v.isConducting === false);
+    check(`ELCB ${tag} indikator merah T saat trip`, !!v.shadowRoot.querySelector('.elcb-body.is-trip .status-window'));
     klikSel(v, '.lever-area'); await tick();
     check(`ELCB ${tag} tuas dari trip -> on lagi (reset)`, v.isConducting === true);
     v.remove(); await tick();
