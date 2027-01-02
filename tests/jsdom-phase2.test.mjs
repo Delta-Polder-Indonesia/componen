@@ -396,7 +396,7 @@ const demoElcb = window.document.getElementById('demoElcb');
 const demoEstop = window.document.getElementById('demoEstop');
 const demoPsu = window.document.getElementById('demoPsu');
 check('keenam komponen baru terdaftar & terpasang',
-  ['wall-toggle-switch', 'load-lamp', 'wall-socket', 'elcb-rcb', 'emergency-stop', 'control-psu']
+  ['wall-toggle-switch', 'load-lamp', 'wall-socket', 'elcb-2p', 'emergency-stop', 'control-psu']
     .every((t) => !!window.customElements.get(t)) &&
   [demoSak, demoLampu, demoStop, demoElcb, demoEstop, demoPsu].every((elx) => !!elx && !!elx.shadowRoot));
 check('data-terminal saklar = in/out', A.listDomTerminals(demoSak).join() === 'out,in' || A.listDomTerminals(demoSak).sort().join() === 'in,out', A.listDomTerminals(demoSak).join());

@@ -52,6 +52,10 @@ pastikanDefinisi('three-phase-transformer', 'three-phase-transformer.js');
 pastikanDefinisi('rotary-value-dial', 'rotary-value-dial.js');
 pastikanDefinisi('multi-kabel-wire', 'multi-kabel-wire.js');
 pastikanDefinisi('huyu-rcbo', 'huyu-rcbo.js');
+pastikanDefinisi('elcb-1p', 'elcb-1p.js');
+pastikanDefinisi('elcb-2p', 'elcb-2p.js');
+pastikanDefinisi('elcb-3p', 'elcb-3p.js');
+pastikanDefinisi('elcb-4p', 'elcb-4p.js');
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = '') {
@@ -238,7 +242,7 @@ function klikSel(el, sel) {
 }
 // ---- ELCB ----
 {
-  const e = buat('elcb-rcb', { state: 'on', 'sensitivity-ma': '30' }); await tick();
+  const e = buat('elcb-2p', { state: 'on', 'sensitivity-ma': '30' }); await tick();
   check('ELCB on menghantar, belum trip', e.isConducting === true && e.isTripped === false);
   check('ELCB adapter dua kutub L/N', !!A.contactById(e, 'main-L') && !!A.contactById(e, 'main-N'));
   e.trip(); await tick();
@@ -247,6 +251,32 @@ function klikSel(el, sel) {
   check('ELCB reset() menghantar lagi', e.isConducting === true, `state=${e.state}`);
   klikSel(e, '.test-btn'); await tick();
   check('ELCB tombol test -> trip', e.isTripped === true, `state=${e.state}`);
+}
+// ---- ELCB 1P/3P/4P (varian terpisah) ----
+{
+  const varian = [
+    ['elcb-1p', ['in-L', 'out-L'], ['main-L']],
+    ['elcb-3p', ['in-R', 'in-S', 'in-T', 'out-R', 'out-S', 'out-T'], ['main-R', 'main-S', 'main-T']],
+    ['elcb-4p', ['in-R', 'in-S', 'in-T', 'in-N', 'out-R', 'out-S', 'out-T', 'out-N'], ['main-R', 'main-S', 'main-T', 'main-N']],
+  ];
+  for (const [tag, terms, kontak] of varian) {
+    const v = buat(tag, { state: 'on' }); await tick();
+    check(`ELCB ${tag} semua terminal ada di DOM`,
+      terms.every((t) => !!v.shadowRoot.querySelector(`[data-terminal="${t}"]`)));
+    check(`ELCB ${tag} adapter kontak ${kontak.join('/')}`,
+      kontak.every((id) => !!A.contactById(v, id)));
+    check(`ELCB ${tag} on menghantar, poles=${kontak.length}`,
+      v.isConducting === true && v.poles === kontak.length);
+    klikSel(v, '.test-btn'); await tick();
+    check(`ELCB ${tag} tombol test -> trip (semua kutub putus)`,
+      v.isTripped === true && v.isConducting === false);
+    klikSel(v, '.lever-area'); await tick();
+    check(`ELCB ${tag} tuas dari trip -> on lagi (reset)`, v.isConducting === true);
+    v.remove(); await tick();
+  }
+  const kanvasSrcElcb = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('katalog kanvas memuat ELCB 1P/2P/3P/4P sebagai entri terpisah',
+    ["id: 'elcb-1p'", "id: 'elcb-2p'", "id: 'elcb-3p'", "id: 'elcb-4p'"].every((x) => kanvasSrcElcb.includes(x)));
 }
 // ---- E-Stop ----
 {

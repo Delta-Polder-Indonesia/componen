@@ -64,7 +64,10 @@
         'three-phase-transformer': { terminal: ['R', 'S', 'T', 'N'] },
         'led-bulb-fitting':       { terminal: ['center', 'thread'] },
         'fork-skun-lug':          { terminal: ['fork'] },
-        'elcb-rcb':               { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
+        'elcb-1p':                { daya: [['in-L', 'out-L']] },
+        'elcb-2p':                { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
+        'elcb-3p':                { daya: [['in-R', 'out-R'], ['in-S', 'out-S'], ['in-T', 'out-T']] },
+        'elcb-4p':                { daya: [['in-R', 'out-R'], ['in-S', 'out-S'], ['in-T', 'out-T'], ['in-N', 'out-N']] },
         'huyu-rcbo':              { daya: [['1', '2'], ['N1', 'N2']] },
         'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
         'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
@@ -191,8 +194,11 @@
 
             case 'wall-toggle-switch': return breakerPairContacts(el, 'main');
 
-            case 'elcb-rcb': return TERMINALS['elcb-rcb'].daya.map((p, i) => ({
-                id: 'main-' + (i === 0 ? 'L' : 'N'), kind: 'daya', from: p[0], to: p[1],
+            case 'elcb-1p':
+            case 'elcb-2p':
+            case 'elcb-3p':
+            case 'elcb-4p': return TERMINALS[typeOf(el)].daya.map((p) => ({
+                id: 'main-' + p[0].split('-')[1], kind: 'daya', from: p[0], to: p[1],
                 closed: () => !!el.isConducting
             }));
 

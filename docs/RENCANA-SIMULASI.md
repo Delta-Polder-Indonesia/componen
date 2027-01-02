@@ -166,7 +166,7 @@ Urutan kebutuhan untuk skenario 4C/4D, mengikuti pola komponen yang ada
 (shadow DOM, atribut `state`, event `*-change` dengan `detail.id`, `data-terminal`):
 
 - [x] **Selesai:** `wall-toggle-switch` (saklar tunggal, in→out), `load-lamp` (lampu beban, X1/X2, atribut `watt`),
-      `wall-socket` (stopkontak L/PE/N, atribut `load-watt`), `elcb-rcb` (in-L/in-N→out-L/out-N, tombol TEST,
+      `wall-socket` (stopkontak L/PE/N, atribut `load-watt`), `elcb-2p` (in-L/in-N→out-L/out-N, tombol TEST,
       `trip()/reset()`), `emergency-stop` (NC 11–12 + NO 13–14, latching), `control-psu`
       (L/N → DC+/DC−, gerbang **terisolasi** `kind:'isolated-gate'` di netlist — menghantar di BFS
       tanpa ditandai korslet antar-domain). Semua dengan `data-terminal` di **semua** terminal
