@@ -47,13 +47,13 @@ Dua tingkat solver dipakai bertahap:
 
 Tujuan: komponen bisa dimuat sebagai library, bukan halaman demo.
 
-- [ ] Ekstrak `<script>` tiap file demo menjadi `components/<tag>.js` — **sudah dibuat**:
+- [ ] Ekstrak `<script>` tiap file demo menjadi `packages/komponen-listrik/<tag>.js` — **sudah dibuat**:
       `tools/extract-components.py` + 12 file hasil extract (syntax check `node --check` lulus).
 - [ ] Tambah `README.md` (daftar tag + cara menjalankan demo & simulasi) — **sudah dibuat**.
 - [ ] (Opsional, jangan buru-buru) Rename file demo jadi `nama-komponen.html` agar bisa dibuka langsung;
       pertahankan isi, jangan ubah kode komponennya.
 - [ ] Buang listener demo `console.log` dari hasil extract untuk halaman produksi, atau pisahkan
-      sebagai `components/<tag>.demo.js`.
+      sebagai `packages/komponen-listrik/<tag>.demo.js`.
 
 **Kriteria selesai:** halaman kosong mana pun bisa memuat `<abb-mcb>` hanya dengan satu `<script src>`.
 
@@ -63,7 +63,7 @@ Tujuan: satu cara resmi menggerakkan semua komponen, tanpa klik manual yang bent
 
 - [ ] Tetapkan untuk tiap komponen: cara **membaca** (`isConducting`, `isNoClosed`, `isNcClosed`, …)
       dan cara **mengatur** (`state=`, `energize(bool)`, `tor.trip()`, `lamp.lit=`, `meter.loadWatt=`).
-      Tabelnya sudah terverifikasi di `AUDIT.md` §2 — jadikan `simulasi/adapter.js` satu fungsi per jenis.
+      Tabelnya sudah terverifikasi di `AUDIT.md` §2 — jadikan `apps/simulasi-statis/adapter.js` satu fungsi per jenis.
 - [ ] Tambahkan **mode driven** pada komponen output bila perlu diubah: atribut baru `interactive="false"`
       mematikan handler klik internal (motor, pilot lamp, kontaktor, meter, MCB).
       Tanpa mengubah komponen: solver cukup tidak mendengarkan event output tsb. (cara PoC sekarang).
@@ -95,9 +95,9 @@ antara cara event-chain dan netlist (tes regresi manual/otomatis).
 
 Tujuan: dari “panel tetap” menjadi “meja praktikum”.
 
-- [x] Tata letak panel tetap dipertahankan (`simulasi/index.html` panel 1 & 2), kabel bebas ditambahkan
+- [x] Tata letak panel tetap dipertahankan (`apps/simulasi-statis/index.html` panel 1 & 2), kabel bebas ditambahkan
       sebagai lapisan di atasnya (panel 3) tanpa mengubah komponen.
-- [x] Mode bebas (`simulasi/kabel-bebas.js`): 4 `<skun-wire>` (R/S/T/N) bisa ditarik ujungnya;
+- [x] Mode bebas (`apps/simulasi-statis/kabel-bebas.js`): 4 `<skun-wire>` (R/S/T/N) bisa ditarik ujungnya;
       snap ke titik terminal (`data-terminal` + `getBoundingClientRect` dari shadow DOM terbuka,
       koordinat viewport yang sama dengan sistem koordinat skun-wire), dicatat sebagai pasangan
       terminal → link `kabel-bebas:<id>` di netlist solver. Event `wire-drag`/`wire-drop` + `endpoints`
@@ -110,7 +110,7 @@ Tujuan: dari “panel tetap” menjadi “meja praktikum”.
       dan kedua net-nya hidup (alur cahaya komponen), daftar kabel aktif tampil di panel 3.
 - [x] Terminal atas TOR **tidak** diubah di komponen: dipakai offset logis dari rect host
       (baris pin tembaga 84% terpusat, pin 14px) via `SimAdapter.terminalSnapPoint()` —
-      `components/*.js` tetap tidak berubah.
+      `packages/komponen-listrik/*.js` tetap tidak berubah.
 
 **Kriteria selesai:** ✅ pengguna bisa melepas & memasang kabel bebas antar-terminal lalu keadaan motor
 mengikuti sambungan terakhir (bahkan bypass STOP); teruji `npm test` — **91 PASS, 0 FAIL**
@@ -122,7 +122,7 @@ mengikuti sambungan terakhir (bahkan bypass STOP); teruji `npm test` — **91 PA
 Meter → MCCB 75A → MCB 3P 50A → KM1 → TOR → Motor 5,5 kW (star);
 kontrol: STOP (NC) seri, START (NO) ∥ seal-in KM 13–14, TOR 95–96 seri ke koil A1–A2;
 lampu RUN/STOP dari koil, TRIP dari TOR 97–98; beban meter ±5.800 W saat jalan.
-File: `simulasi/index.html` + `simulasi/simulasi.js` (`evaluasi()`).
+File: `apps/simulasi-statis/index.html` + `apps/simulasi-statis/simulasi.js` (`evaluasi()`).
 
 ### 4B. + Timer ON-delay — **sudah jadi di PoC yang sama**
 Centang “Pakai timer”: menahan START menyuplai koil timer (sesudah STOP); kontak NO timer
@@ -173,7 +173,7 @@ Urutan kebutuhan untuk skenario 4C/4D, mengikuti pola komponen yang ada
       (termasuk atas), terdaftar di `adapter.js` (`TERMINALS`, `contactsFor`, `NET_BARU`/
       `NET_POTENTIALS_BARU` untuk net H.* rumah & DC.* kontrol) dan bisa dicolok kabel bebas
       (`kabel-bebas.js` memakai potensial net baru sebagai fallback + mendaftarkannya ke netlist).
-      Terpajang di panel 4 `simulasi/index.html`; **chip demo lama di `components/*.js` tidak diubah**
+      Terpajang di panel 4 `apps/simulasi-statis/index.html`; **chip demo lama di `packages/komponen-listrik/*.js` tidak diubah**
       (file baru digenerate via `tools/extract-components.py` dari file demo baru di root).
 - [ ] **Belum:** `pln-3phase-source` / busbar R-S-T-N-PE, saklar tukar (two-way), beban generik
       berkatalog watt (kipas/setrika/AC), `main-switch`, `fuse`, `selector-switch`,
@@ -218,9 +218,9 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 |---|---|---|---|
 | 0 | Fondasi repo + extract | 0,5–1 hari | ✅ sebagian besar (tool + README) |
 | 1 | Kontrak & adapter | 1–2 hari | ✅ terbukti di PoC, tinggal formalisasi |
-| 2 | Mesin netlist | 2–4 hari | ✅ selesai (`simulasi/netlist.js` + `adapter.js`) |
-| 3 | Kanvas + kabel bebas | 3–5 hari | ✅ selesai (`simulasi/kabel-bebas.js`) |
-| 4A/4B | DOL + timer | — | ✅ `simulasi/` |
+| 2 | Mesin netlist | 2–4 hari | ✅ selesai (`apps/simulasi-statis/netlist.js` + `adapter.js`) |
+| 3 | Kanvas + kabel bebas | 3–5 hari | ✅ selesai (`apps/simulasi-statis/kabel-bebas.js`) |
+| 4A/4B | DOL + timer | — | ✅ `apps/simulasi-statis/` |
 | 4C | Rumah 1-phase | 2–3 hari + komponen Phase 5 | ✅ selesai (cabang rumah terhubung solver; grup MCB 1P/2P belum) |
 | 4D | Star-delta | 2–3 hari | ❌ |
 | 4E | Skenario gangguan | 1 hari | ⚠️ TOR trip sudah bisa |
@@ -240,10 +240,10 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 | Phase | Isi | Status akhir |
 |---|---|---|
 | 0 | Fondasi repo + extract komponen | ✅ `tools/extract-components.py`, README, `docs/AUDIT.md` |
-| 1 | Kontrak & adapter terminal | ✅ `simulasi/adapter.js` (terminal, kontak, driver, scheduler) |
-| 2 | Mesin netlist | ✅ `simulasi/netlist.js` — BFS iteratif, koil, load, deteksi korslet |
-| 3 | Kanvas kabel bebas | ✅ `simulasi/kabel-bebas.js` — snap terminal, validasi potensial, link ke solver |
-| 4A | DOL starter motor 3-phase | ✅ skenario utama di `simulasi/index.html` |
+| 1 | Kontrak & adapter terminal | ✅ `apps/simulasi-statis/adapter.js` (terminal, kontak, driver, scheduler) |
+| 2 | Mesin netlist | ✅ `apps/simulasi-statis/netlist.js` — BFS iteratif, koil, load, deteksi korslet |
+| 3 | Kanvas kabel bebas | ✅ `apps/simulasi-statis/kabel-bebas.js` — snap terminal, validasi potensial, link ke solver |
+| 4A | DOL starter motor 3-phase | ✅ skenario utama di `apps/simulasi-statis/index.html` |
 | 4B | Timer ON-delay | ✅ mode timer H3Y-2 di skenario yang sama |
 | 4C | Rumah 1-phase terhubung solver | ✅ ELCB → saklar/lampu/stopkontak + PSU/E-stop/DC.CTL (grup MCB 1P/2P belum dipakai) |
 | 4D | Star-delta starter | ❌ belum dikerjakan |
@@ -255,10 +255,10 @@ Semua komponen baru wajib lolos “kontrak Phase 1” (adapter + event + termina
 `arena/044c56aa-componen` di atas `main`. Saat penutupan ini diperiksa,
 `gh pr list --head arena/044c56aa-componen --state all` menghasilkan daftar kosong —
 **belum ada pull request untuk branch ini, dan belum ada merge ke `main`**. Perubahan
-penutupan Phase 6 hanya menyentuh `simulasi/` dan dokumentasi; tidak ada file
-`components/*.js` yang diubah.
+penutupan Phase 6 hanya menyentuh `apps/simulasi-statis/` dan dokumentasi; tidak ada file
+`packages/komponen-listrik/*.js` yang diubah.
 
-**Verifikasi penutupan:** `node --check` bersih untuk file JS di `simulasi/` dan `tests/`;
+**Verifikasi penutupan:** `node --check` bersih untuk file JS di `apps/simulasi-statis/` dan `tests/`;
 `npm test` → **170 PASS, 0 FAIL** (seluruh regresi Phase 2–6).
 
 ## Cara menjalankan PoC sekarang
@@ -268,6 +268,6 @@ python3 -m http.server 8000
 # buka http://localhost:8000/simulasi/
 ```
 
-Jalankan juga bila komponen berubah: `python3 tools/extract-components.py` untuk memperbarui `components/`.
+Jalankan juga bila komponen berubah: `python3 tools/extract-components.py` untuk memperbarui `packages/komponen-listrik/`.
 62
 **62**

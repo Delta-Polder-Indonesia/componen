@@ -12,8 +12,8 @@ export default defineConfig({
         port: 5173,
         allowedHosts: true,
         fs: {
-            // App JSX memakai CSS, adapter, solver, dan material dari folder induk repo.
-            allow: [path.resolve(rootDir, '..')],
+            // App JSX memakai CSS simulasi statis dan material dari packages/ di root repo.
+            allow: [path.resolve(rootDir, '../..')],
         },
     },
     preview: {
