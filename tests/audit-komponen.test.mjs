@@ -483,6 +483,9 @@ function klikSel(el, sel) {
   check('Multi kabel ujung terhubung skun: tembaga awal dan akhir disembunyikan',
     m1.shadowRoot.getElementById('endHandle1').style.display === 'none'
     && m1.shadowRoot.getElementById('endHandle2').style.display === 'none');
+  check('Multi kabel ujung terhubung skun: isolasi warna mencapai kedua titik sambungan',
+    (dKabel(m1) || '').startsWith('M 0.00 0.00')
+    && (dKabel(m1) || '').endsWith('L 200.00 150.00'));
   m1.removeAttribute('hide-copper-start');
   m1.removeAttribute('hide-copper-end'); await tick();
   check('Multi kabel ujung bebas: kupasan tembaga tampil kembali',
