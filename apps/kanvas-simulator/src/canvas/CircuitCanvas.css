@@ -464,42 +464,6 @@
     pointer-events: none;
 }
 
-.rakit-zoom-control {
-    position: absolute;
-    right: 10px;
-    bottom: 8px;
-    z-index: 8;
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    background: rgba(20, 24, 31, .92);
-    border: 1px solid var(--panel-line);
-    border-radius: 10px;
-    padding: 4px;
-}
-
-.rakit-zoom-control button {
-    font: inherit;
-    font-size: 13px;
-    min-width: 30px;
-    padding: 5px 8px;
-    background: transparent;
-    border: none;
-    border-radius: 7px;
-    color: var(--text);
-    cursor: pointer;
-}
-
-.rakit-zoom-control button:hover {
-    background: rgba(255, 255, 255, .09);
-}
-
-.rakit-zoom-control .rakit-zoom-persen {
-    min-width: 54px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-}
-
 .rakit-svg {
     position: absolute;
     left: 0;
@@ -875,128 +839,17 @@
 }
 
 /* =========================================================
-   Dial putar penyetel angka (kanan layar, saat komponen
-   terpilih punya parameter numerik utama)
+   Dial putar penyetel angka <rotary-value-dial> (kanan bawah,
+   saat komponen terpilih punya parameter numerik utama)
    ========================================================= */
-.rakit-dial-widget {
+.rakit-dial-baru {
     position: fixed;
-    right: 26px;
-    top: 42%;
-    transform: translateY(-50%);
-    width: 116px;
-    height: 116px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    user-select: none;
+    right: 22px;
+    bottom: 80px;
     z-index: 9998;
-}
-
-.rakit-dial-ring {
-    width: 112px;
-    height: 112px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #1c2026 36%, #2a3038 38%, #252a32 100%);
-    border: 1.5px solid #3b424c;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, .65);
-    position: relative;
-    flex: 0 0 auto;
-}
-
-.rakit-dial-tengah {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background-color: #171a1f;
-    border: 1px solid #353b42;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #9ca3af;
-    font-size: 11px;
-    font-weight: 600;
-    text-align: center;
-    pointer-events: none;
-}
-
-.rakit-dial-digit {
-    position: absolute;
-    width: 22px;
-    height: 22px;
-    margin-left: -11px;
-    margin-top: -11px;
-    border-radius: 50%;
-    background: transparent;
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    font-weight: 600;
-    color: #9ca3af;
-    cursor: pointer;
-    padding: 0;
-    transition: color .12s ease, transform .12s ease;
-}
-
-.rakit-dial-digit:hover {
-    color: #ffffff;
-    transform: scale(1.15);
-}
-
-.rakit-dial-digit.aktif {
-    color: #facc15;
-    font-weight: 800;
-}
-
-.rakit-dial-pointer {
-    position: absolute;
-    width: 18px;
-    height: 18px;
-    margin-left: -9px;
-    margin-top: -9px;
-    pointer-events: none;
-    transition: left .15s ease, top .15s ease, transform .15s ease;
-}
-
-.rakit-dial-scale {
-    position: absolute;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background-color: #252a32;
-    border: 1px solid #3f4752;
-    color: #9ca3af;
-    font-size: 16px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    line-height: 1;
-    padding: 0;
-    z-index: 2;
-}
-
-.rakit-dial-scale:hover {
-    background-color: #343b46;
-    color: #ffffff;
-}
-
-.rakit-dial-minus {
-    top: -12px;
-    left: 50%;
-    transform: translateX(-50%);
-}
-
-.rakit-dial-plus {
-    right: -12px;
-    top: 50%;
-    transform: translateY(-50%);
+    line-height: 0;
+    user-select: none;
+    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .55));
 }
 
 /* =========================================================
@@ -1185,9 +1038,11 @@
         margin-bottom: 0;
     }
 
-    .rakit-dial-widget {
-        right: 8px;
-        transform: translateY(-50%) scale(.8);
+    .rakit-dial-baru {
+        right: 10px;
+        bottom: 72px;
+        transform: scale(.8);
+        transform-origin: bottom right;
     }
 
     .rakit-bar-tengah {

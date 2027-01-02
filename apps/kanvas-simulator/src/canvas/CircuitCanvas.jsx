@@ -19,6 +19,7 @@ import {
     ControlPSU,
     ForkSkunLug,
     ThreePhaseTransformer,
+    RotaryValueDial,
 } from '../components/KomponenListrik.jsx';
 import '../../../simulasi-statis/adapter.js';
 import '../../../simulasi-statis/netlist.js';
@@ -258,18 +259,6 @@ function simpanNilaiParam(angka, asal, akhiran) {
     return `${formatAngkaParam(angka, asal)}${akhiran}`;
 }
 
-// Angka 1–9 melingkar pada dial: 9 di puncak (jam 12), lalu 1–8 searah jarum jam.
-const DIGIT_DIAL = [9, 1, 2, 3, 4, 5, 6, 7, 8].map((digit, idx) => {
-    const sudut = -90 + idx * 40;
-    const rad = (sudut * Math.PI) / 180;
-    return {
-        digit,
-        sudut,
-        x: 56 + 38 * Math.cos(rad),
-        y: 56 + 38 * Math.sin(rad),
-    };
-});
-
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
     { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
@@ -383,7 +372,6 @@ export default function CircuitCanvas() {
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [jalan, setJalan] = useState(false);
     const [propCiut, setPropCiut] = useState(false);
-    const [pengali, setPengali] = useState(1);
     const [pesanSim, setPesanSim] = useState(null);
     const [kabelLive, setKabelLive] = useState(() => new Set());
 
@@ -403,6 +391,7 @@ export default function CircuitCanvas() {
     const draggedRef = useRef(false);
     const solverKanvasRef = useRef(null);
     const schedulerKanvasRef = useRef(null);
+    const dialBaruRef = useRef(null);
 
     const byUid = useMemo(() => Object.fromEntries(instances.map((i) => [i.uid, i])), [instances]);
     const terminalTerpakai = useMemo(() => {
@@ -1151,10 +1140,6 @@ export default function CircuitCanvas() {
     const jumlahSekrup = instances.reduce((total, inst) => total + (katalogById[inst.typeId]?.terminal.length || 0), 0);
     const paramTerpilih = instTerpilih ? fungsiParam(instTerpilih) : null;
     const angkaTerpilih = paramTerpilih ? angkaParam(instTerpilih.atribut[paramTerpilih.kunci]) : null;
-    const digitAktif = angkaTerpilih === null
-        ? null
-        : parseInt(String(Math.abs(Math.round(angkaTerpilih)) || 1).replace(/[^1-9]/g, '')[0] || '1', 10);
-    const dialPointer = DIGIT_DIAL.find((d) => d.digit === digitAktif) || DIGIT_DIAL[1];
     const teksBar = pesanSim
         || (placingType ? `Menempatkan: ${katalogById[placingType].nama} — klik kanvas untuk menaruh · Esc batal`
             : instTerpilih ? `Mengatur properti: ${instTerpilih.label}`
@@ -1165,6 +1150,21 @@ export default function CircuitCanvas() {
         ubahAtribut(instTerpilih.uid, paramTerpilih.kunci,
             simpanNilaiParam(angka, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.akhiran));
     };
+
+    // Dial putar baru (<rotary-value-dial>, kanan bawah): event dial-change
+    // dari komponen asli diteruskan ke penyesuaian atribut yang sama dengan
+    // panel pengaturan. Listener dipasang ulang tiap pilihan berubah agar
+    // closure selalu membaca instTerpilih/paramTerpilih terbaru.
+    useEffect(() => {
+        const host = dialBaruRef.current;
+        if (!host) return undefined;
+        const handler = (e) => {
+            const nilai = e.detail && typeof e.detail.value === 'number' ? e.detail.value : NaN;
+            if (!Number.isNaN(nilai)) ubahNilaiParamTerpilih(nilai);
+        };
+        host.addEventListener('dial-change', handler);
+        return () => host.removeEventListener('dial-change', handler);
+    }, [instTerpilih, paramTerpilih]);
 
     return (
         <div className={`rakit-app${kiriTerbuka ? '' : ' rakit-kiri-ciut'}`}>
@@ -1590,13 +1590,6 @@ export default function CircuitCanvas() {
                 <div className="rakit-kanvas-hint" aria-hidden="true">
                     {pending ? 'Klik sekrup tujuan…' : placingType ? 'Klik kanvas untuk menaruh…' : 'Seret latar: geser · scroll mouse: zoom'}
                 </div>
-                <div className="rakit-zoom-control" aria-label="Kontrol zoom kanvas">
-                    <button type="button" onClick={() => ubahZoom(zoom * 0.8)} aria-label="Zoom out" title="Zoom out">−</button>
-                    <button type="button" className="rakit-zoom-persen" onClick={() => ubahZoom(1)} title="Zoom 100%">{Math.round(zoom * 100)}%</button>
-                    <button type="button" onClick={() => ubahZoom(zoom * 1.25)} aria-label="Zoom in" title="Zoom in">+</button>
-                    <button type="button" onClick={pasangkan} title="Paskan seluruh papan ke layar">Paskan</button>
-                </div>
-
                 {instTerpilih ? (
                     <aside className={`rakit-prop-bawah${propCiut ? ' ciut' : ''}`} aria-label="Pengaturan komponen terpilih">
                         <div className="rakit-prop-head" onClick={() => setPropCiut((v) => !v)}>
@@ -1691,54 +1684,12 @@ export default function CircuitCanvas() {
                 ) : null}
 
                 {instTerpilih && paramTerpilih ? (
-                    <div className="rakit-dial-widget" aria-label="Penyesuaian nilai komponen">
-                        <button
-                            type="button"
-                            className="rakit-dial-scale rakit-dial-minus"
-                            title="Turunkan Nilai / Skala"
-                            onClick={() => {
-                                let langkah = pengali;
-                                if (angkaTerpilih <= pengali && pengali > 1) {
-                                    langkah = Math.max(1, pengali / 10);
-                                    setPengali(langkah);
-                                }
-                                ubahNilaiParamTerpilih(Math.max(1, Math.round((angkaTerpilih - langkah) * 100) / 100));
-                            }}
-                        >−</button>
-                        <div className="rakit-dial-ring">
-                            <div className="rakit-dial-tengah">{teksNilaiParam(angkaTerpilih, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.satuan)}</div>
-                            {DIGIT_DIAL.map(({ digit, x, y }) => (
-                                <button
-                                    key={digit}
-                                    type="button"
-                                    className={`rakit-dial-digit${digitAktif === digit ? ' aktif' : ''}`}
-                                    style={{ left: x, top: y }}
-                                    onClick={() => ubahNilaiParamTerpilih(digit * pengali)}
-                                >{digit}</button>
-                            ))}
-                            <svg
-                                className="rakit-dial-pointer"
-                                viewBox="0 0 20 20"
-                                aria-hidden="true"
-                                style={{
-                                    left: 56 + 58 * Math.cos((dialPointer.sudut * Math.PI) / 180),
-                                    top: 56 + 58 * Math.sin((dialPointer.sudut * Math.PI) / 180),
-                                    transform: `rotate(${dialPointer.sudut - 90}deg)`,
-                                }}
-                            >
-                                <polygon points="10,18 2,3 18,3" fill="#facc15" />
-                            </svg>
-                        </div>
-                        <button
-                            type="button"
-                            className="rakit-dial-scale rakit-dial-plus"
-                            title="Naikkan Nilai / Skala"
-                            onClick={() => {
-                                const next = angkaTerpilih + pengali;
-                                if (next >= pengali * 10) setPengali(pengali * 10);
-                                ubahNilaiParamTerpilih(Math.round(next * 100) / 100);
-                            }}
-                        >+</button>
+                    <div className="rakit-dial-baru" aria-label="Penyesuaian nilai komponen" ref={dialBaruRef}>
+                        <RotaryValueDial
+                            value={String(Math.max(0, angkaTerpilih || 0))}
+                            unit={paramTerpilih.satuan || ''}
+                            size="180px"
+                        />
                     </div>
                 ) : null}
             </main>
