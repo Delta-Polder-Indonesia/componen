@@ -17,6 +17,7 @@ import {
     ELCB,
     EmergencyStop,
     ControlPSU,
+    ForkSkunLug,
 } from '../components/KomponenListrik.jsx';
 import './CircuitCanvas.css';
 
@@ -169,6 +170,30 @@ const KATALOG = [
         terminal: ['X1', 'X2'],
         titik: baris(['X1', 'X2'], 0.94),
     },
+    {
+        id: 'skun-kuning', nama: 'Skun Kuning', komponen: ForkSkunLug, lebar: 74,
+        atribut: { color: 'yellow', size: 'medium', angle: '0' },
+        terminal: ['fork'],
+        titik: { fork: [0.5, 0.82] },
+    },
+    {
+        id: 'skun-hitam', nama: 'Skun Hitam', komponen: ForkSkunLug, lebar: 74,
+        atribut: { color: 'black', size: 'medium', angle: '0' },
+        terminal: ['fork'],
+        titik: { fork: [0.5, 0.82] },
+    },
+    {
+        id: 'skun-biru', nama: 'Skun Biru', komponen: ForkSkunLug, lebar: 74,
+        atribut: { color: 'blue', size: 'medium', angle: '0' },
+        terminal: ['fork'],
+        titik: { fork: [0.5, 0.82] },
+    },
+    {
+        id: 'skun-merah', nama: 'Skun Merah', komponen: ForkSkunLug, lebar: 74,
+        atribut: { color: 'red', size: 'medium', angle: '0' },
+        terminal: ['fork'],
+        titik: { fork: [0.5, 0.82] },
+    },
 ];
 
 const katalogById = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
@@ -180,6 +205,7 @@ const KATEGORI = [
     { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
     { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
     { nama: 'DC Kontrol', ids: ['psu', 'estop', 'lampu-dc'] },
+    { nama: 'Aksesoris & Skun', ids: ['skun-kuning', 'skun-hitam', 'skun-biru', 'skun-merah'] },
 ];
 
 function useIsMobile() {

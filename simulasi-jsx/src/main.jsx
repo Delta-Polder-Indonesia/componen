@@ -20,6 +20,7 @@ import '../../components/wall-socket.js';
 import '../../components/elcb-rcb.js';
 import '../../components/emergency-stop.js';
 import '../../components/control-psu.js';
+import '../../components/fork-skun-lug.js';
 
 // Gaya halaman yang sama dengan versi HTML statis.
 import '../../simulasi/simulasi.css';
