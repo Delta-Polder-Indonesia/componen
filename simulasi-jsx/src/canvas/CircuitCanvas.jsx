@@ -281,6 +281,7 @@ export default function CircuitCanvas() {
     const wrapRefs = useRef({});
     const counterRef = useRef({});
     const dragRef = useRef(null);
+    const draggedRef = useRef(false);
 
     const byUid = useMemo(() => Object.fromEntries(instances.map((i) => [i.uid, i])), [instances]);
     const terminalTerpakai = useMemo(() => {
@@ -414,17 +415,23 @@ export default function CircuitCanvas() {
 
     function mulaiGeser(e, inst) {
         e.preventDefault();
+        panRef.current = null;
         setTerpilih(inst.uid);
         const awal = posisiDiPapan(e);
         dragRef.current = { uid: inst.uid, awalMouse: awal, awalX: inst.x, awalY: inst.y };
     }
 
     function geserKomponen(e) {
+        if ((e.buttons & 1) === 0) {
+            dragRef.current = null;
+            return;
+        }
         const drag = dragRef.current;
         if (!drag) return;
         const sekarang = posisiDiPapan(e);
         const dx = sekarang.x - drag.awalMouse.x;
         const dy = sekarang.y - drag.awalMouse.y;
+        if (dx !== 0 || dy !== 0) draggedRef.current = true;
         setInstances((lama) => lama.map((inst) => (inst.uid === drag.uid
             ? {
                 ...inst,
@@ -438,6 +445,20 @@ export default function CircuitCanvas() {
         dragRef.current = null;
         requestAnimationFrame(ukurTerminal);
     }
+
+    useEffect(() => {
+        const lepas = (e) => {
+            dragRef.current = null;
+            pointersRef.current.delete(e.pointerId);
+            if (pinchRef.current && pointersRef.current.size < 2) pinchRef.current = null;
+        };
+        window.addEventListener('pointerup', lepas);
+        window.addEventListener('pointercancel', lepas);
+        return () => {
+            window.removeEventListener('pointerup', lepas);
+            window.removeEventListener('pointercancel', lepas);
+        };
+    }, []);
 
     function muatPreset(jenis) {
         const preset = buatPreset(jenis);
@@ -773,6 +794,10 @@ export default function CircuitCanvas() {
                             clickSuppressedRef.current = false;
                             return;
                         }
+                        if (draggedRef.current) {
+                            draggedRef.current = false;
+                            return;
+                        }
                         if (placingType && !isMobile && e.target === boardRef.current) {
                             tambahKomponen(placingType, posisiDiPapan(e));
                         }
@@ -812,9 +837,11 @@ export default function CircuitCanvas() {
                                 }
                                 return;
                             }
-                            geserKomponen(e);
+                            if (!panRef.current) geserKomponen(e);
                             const panGerak = panRef.current;
-                            if (panGerak) {
+                            if (panGerak && (e.buttons & 1) === 0) {
+                                panRef.current = null;
+                            } else if (panGerak) {
                                 const dx = e.clientX - panGerak.mulaiX;
                                 const dy = e.clientY - panGerak.mulaiY;
                                 if (Math.abs(dx) + Math.abs(dy) > 4) panGerak.bergeser = true;
@@ -849,6 +876,7 @@ export default function CircuitCanvas() {
                             }
                         }}
                         onPointerDown={(e) => {
+                            draggedRef.current = false;
                             pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
                             if (pointersRef.current.size === 2) {
                                 const [a, b] = [...pointersRef.current.values()];
@@ -866,6 +894,7 @@ export default function CircuitCanvas() {
                             }
                             if (e.target === boardRef.current) {
                                 if (!pending) setTerpilih(null);
+                                dragRef.current = null;
                                 panRef.current = {
                                     mulaiX: e.clientX,
                                     mulaiY: e.clientY,
@@ -979,7 +1008,6 @@ export default function CircuitCanvas() {
                                         title={`${inst.label} — sekrup ${terminal}`}
                                         aria-label={`Sekrup ${terminal} pada ${inst.label}`}
                                         onPointerDown={(e) => {
-                                            e.stopPropagation();
                                             const sama = pending?.uid === inst.uid && pending?.terminal === terminal;
                                             if (pending && sama) {
                                                 setPending(null);
