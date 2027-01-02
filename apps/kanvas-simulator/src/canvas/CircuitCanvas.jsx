@@ -440,6 +440,11 @@ export default function CircuitCanvas() {
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [placingType, setPlacingType] = useState(null);
+    // Drag dari palet: komponen asli mengikuti kursor (bukan kartu panel).
+    const [seretPalet, setSeretPalet] = useState(null);
+    const paletGhostRef = useRef(null);
+    const placingGhostRef = useRef(null);
+    const paletDragAckRef = useRef(null);
     const [mouseDiPapan, setMouseDiPapan] = useState(false);
     const [zoom, setZoom] = useState(1);
     const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -1265,8 +1270,62 @@ export default function CircuitCanvas() {
             tambahKomponen(typeId);
             return;
         }
+        // Klik yang merupakan akhir drag palet sudah ditangani lepasnya:
+        // jangan ikut mengaktifkan mode menempatkan.
+        const ack = paletDragAckRef.current;
+        paletDragAckRef.current = null;
+        if (ack && ack.typeId === typeId && Date.now() - ack.waktu < 800) return;
         setPlacingType((lama) => (lama === typeId ? null : typeId));
         setTabKiri('komponen');
+    }
+
+    // Drag dari palet ke kanvas: begitu genggaman bergeser > 5px, yang
+    // mengikuti kursor adalah KOMPONEN ASLI (bukan kartu panel). Lepas
+    // di area kanvas = komponen ditaruh terpusat di titik lepas.
+    function mulaiSeretPalet(e, item) {
+        if (isMobile || e.button !== 0) return;
+        if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+        const typeId = item.id;
+        const katalog = katalogById[typeId];
+        if (!katalog) return;
+        let aktif = false;
+        let skalaTerakhir = 1;
+        const skalaDi = (ev) => {
+            const r = boardWrapRef.current && boardWrapRef.current.getBoundingClientRect();
+            const diKanvas = r && ev.clientX >= r.left && ev.clientX <= r.right
+                && ev.clientY >= r.top && ev.clientY <= r.bottom;
+            return diKanvas ? zoomRef.current : 1;
+        };
+        const pindah = (ev) => {
+            if (!aktif) {
+                if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= 5) return;
+                aktif = true;
+            }
+            if (window.getSelection) window.getSelection().removeAllRanges();
+            skalaTerakhir = skalaDi(ev);
+            setSeretPalet({ typeId, x: ev.clientX, y: ev.clientY, skala: skalaTerakhir });
+        };
+        const lepas = (ev) => {
+            window.removeEventListener('pointermove', pindah);
+            window.removeEventListener('pointerup', lepas);
+            window.removeEventListener('pointercancel', lepas);
+            if (!aktif) return; // klik biasa: diteruskan ke klikPalet
+            paletDragAckRef.current = { typeId, waktu: Date.now() };
+            setSeretPalet(null);
+            const target = document.elementFromPoint(ev.clientX, ev.clientY);
+            if (target && boardWrapRef.current && boardWrapRef.current.contains(target)) {
+                const pos = posisiDiPapan(ev);
+                const tinggiPapan = paletGhostRef.current
+                    ? paletGhostRef.current.offsetHeight / (skalaTerakhir || 1)
+                    : katalog.lebar;
+                tambahKomponen(typeId, { x: pos.x - katalog.lebar / 2, y: pos.y - tinggiPapan / 2 });
+            } else {
+                setPesan(`Letakkan ${item.nama} di area kanvas untuk menaruhnya.`);
+            }
+        };
+        window.addEventListener('pointermove', pindah);
+        window.addEventListener('pointerup', lepas);
+        window.addEventListener('pointercancel', lepas);
     }
 
     useEffect(() => {
@@ -1627,13 +1686,15 @@ export default function CircuitCanvas() {
                                                     type="button"
                                                     className={`rakit-palet-item${placingType === item.id ? ' menempatkan' : ''}`}
                                                     onClick={() => klikPalet(item.id)}
-                                                    onDoubleClick={(e) => { e.preventDefault(); tambahKomponen(item.id); }}
-                                                    title={isMobile ? `Tambah ${item.nama}` : `${item.nama}: klik lalu klik kanvas, seret ke kanvas, atau klik dua kali untuk langsung menaruh`}
-                                                    draggable={!isMobile}
-                                                    onDragStart={(e) => {
-                                                        e.dataTransfer.setData('text/plain', item.id);
-                                                        e.dataTransfer.effectAllowed = 'copy';
+                                                    onDoubleClick={(e) => {
+                                                        e.preventDefault();
+                                                        const ack = paletDragAckRef.current;
+                                                        paletDragAckRef.current = null;
+                                                        if (ack && ack.typeId === item.id && Date.now() - ack.waktu < 800) return;
+                                                        tambahKomponen(item.id);
                                                     }}
+                                                    onPointerDown={(e) => mulaiSeretPalet(e, item)}
+                                                    title={isMobile ? `Tambah ${item.nama}` : `${item.nama}: seret ke kanvas (komponen asli mengikuti kursor), klik lalu klik kanvas, atau klik dua kali untuk langsung menaruh`}
                                                 >
                                                     <span className="rakit-palet-ikon" aria-hidden="true">{item.nama.slice(0, 2).toUpperCase()}</span>
                                                     <span className="rakit-palet-nama">{item.nama}</span>
@@ -1702,7 +1763,11 @@ export default function CircuitCanvas() {
                             return;
                         }
                         if (placingType && !isMobile && e.target === boardRef.current) {
-                            tambahKomponen(placingType, posisiDiPapan(e));
+                            // Preview komponen terpusat di kursor: taruh terpusat juga.
+                            const kat = katalogById[placingType];
+                            const pos = posisiDiPapan(e);
+                            const tinggi = placingGhostRef.current?.offsetHeight || kat.lebar;
+                            tambahKomponen(placingType, { x: pos.x - kat.lebar / 2, y: pos.y - tinggi / 2 });
                         }
                     }}
                     onPointerLeave={() => { panRef.current = null; }}
@@ -1810,11 +1875,15 @@ export default function CircuitCanvas() {
                     >
                         <h2 className="sr-only">Papan perakit listrik</h2>
 
-                        {placingType && mouseDiPapan && !isMobile ? (
-                            <div className="rakit-ghost" style={{ left: mouse.x, top: mouse.y }} aria-hidden="true">
-                                <span>{katalogById[placingType].nama}</span>
-                            </div>
-                        ) : null}
+                        {placingType && mouseDiPapan && !isMobile ? (() => {
+                            const kat = katalogById[placingType];
+                            const Tag = kat.komponen;
+                            return (
+                                <div ref={placingGhostRef} className="rakit-ghost" style={{ left: mouse.x, top: mouse.y }} aria-hidden="true">
+                                    <Tag {...kat.atribut} width={`${kat.lebar}px`} />
+                                </div>
+                            );
+                        })() : null}
 
                         {wires.map((wire) => {
                             const ptsAbs = titikPointsKabel(wire);
@@ -2293,6 +2362,23 @@ export default function CircuitCanvas() {
                     </button>
                 </div>
             </footer>
+
+            {/* Drag dari palet: komponen asli terpusat mengikuti kursor */}
+            {seretPalet ? (() => {
+                const kat = katalogById[seretPalet.typeId];
+                if (!kat) return null;
+                const Tag = kat.komponen;
+                return (
+                    <div
+                        ref={paletGhostRef}
+                        className="rakit-pal-ghost"
+                        aria-hidden="true"
+                        style={{ left: seretPalet.x, top: seretPalet.y, transform: `translate(-50%, -50%) scale(${seretPalet.skala || 1})` }}
+                    >
+                        <Tag {...kat.atribut} width={`${kat.lebar}px`} />
+                    </div>
+                );
+            })() : null}
         </div>
     );
 }

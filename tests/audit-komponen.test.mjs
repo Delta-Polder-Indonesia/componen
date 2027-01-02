@@ -1044,6 +1044,13 @@ function klikSel(el, sel) {
     'ditemukan: ' + ditemukan.join(', '));
   check('kanvas memakai <rotary-value-dial> di kanan bawah',
     sumberKanvas.includes('RotaryValueDial') && sumberKanvas.includes('rakit-dial-baru'));
+  check('drag palet: komponen ASLI mengikuti kursor (bukan kartu panel/HTML5 drag)',
+    sumberKanvas.includes('mulaiSeretPalet') && sumberKanvas.includes('rakit-pal-ghost')
+    && sumberKanvas.includes('seretPalet') && !sumberKanvas.includes('draggable={!isMobile}'),
+    'ghost harus me-render katalog.komponen mengikuti pointer');
+  check('mode menempatkan: preview komponen asli terpusat di kursor (bukan label teks)',
+    sumberKanvas.includes('placingGhostRef') && sumberKanvas.includes('rakit-ghost')
+    && css.includes('.rakit-pal-ghost'));
   check('kanvas menggambar kabel dengan <multi-kabel-wire> mode tampilan',
     sumberKanvas.includes('<MultiKabelWire') && sumberKanvas.includes('interactive="false"')
     && sumberKanvas.includes('titikPointsKabel'));

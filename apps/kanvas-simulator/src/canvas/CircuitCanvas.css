@@ -448,16 +448,22 @@
 .rakit-ghost {
     position: absolute;
     z-index: 5;
-    padding: 6px 10px;
-    border: 1px dashed var(--warn);
-    border-radius: 10px;
-    background: rgba(255, 179, 64, .15);
-    color: #ffe1ad;
-    font-size: 12px;
-    font-weight: 700;
-    white-space: nowrap;
-    transform: translate(-50%, -140%);
+    transform: translate(-50%, -50%);
     pointer-events: none;
+    opacity: 0.75;
+    filter: saturate(0.85);
+}
+
+/* Komponen asli yang digendong dari palet: mengikuti kursor (fixed),
+   terpusat di titik genggam, seukuran komponen di kanvas (skala zoom
+   saat di atas area kanvas diterapkan inline). */
+.rakit-pal-ghost {
+    position: fixed;
+    z-index: 10002;
+    pointer-events: none;
+    opacity: 0.9;
+    transform-origin: center center;
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
 }
 
 .rakit-kanvas-hint {
