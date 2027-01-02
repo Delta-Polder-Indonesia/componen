@@ -472,53 +472,57 @@ class MultiKabelWire extends HTMLElement {
      * Memotong ujung awal dan ujung akhir polyline sepanjang `trimLen` (22px)
      * agar bagian ujung menjadi kupasan inti tembaga pendek yang identik di kedua sisi.
      */
-    _trimEndsOfPoints(pts, trimLen) {
+    _trimEndsOfPoints(pts, trimLen, trimStart = true, trimEnd = true) {
         const cloned = pts.map(p => ({ x: p.x, y: p.y }));
         if (cloned.length < 2) return cloned;
 
-        // Potong dari awal (p1)
-        let remStart = trimLen;
-        while (cloned.length > 2 && remStart > 0) {
-            const segLen = Math.hypot(cloned[1].x - cloned[0].x, cloned[1].y - cloned[0].y);
-            if (segLen <= remStart) {
-                remStart -= segLen;
-                cloned.shift();
-            } else {
-                break;
+        // Potong awal hanya jika ujung masih berupa kupasan tembaga.
+        if (trimStart) {
+            let remStart = trimLen;
+            while (cloned.length > 2 && remStart > 0) {
+                const segLen = Math.hypot(cloned[1].x - cloned[0].x, cloned[1].y - cloned[0].y);
+                if (segLen <= remStart) {
+                    remStart -= segLen;
+                    cloned.shift();
+                } else {
+                    break;
+                }
             }
-        }
-        if (cloned.length >= 2) {
-            const dx = cloned[1].x - cloned[0].x;
-            const dy = cloned[1].y - cloned[0].y;
-            const segLen = Math.hypot(dx, dy);
-            if (segLen > 0.1) {
-                const actualTrim = Math.min(remStart, segLen * 0.42);
-                cloned[0].x += (dx / segLen) * actualTrim;
-                cloned[0].y += (dy / segLen) * actualTrim;
+            if (cloned.length >= 2) {
+                const dx = cloned[1].x - cloned[0].x;
+                const dy = cloned[1].y - cloned[0].y;
+                const segLen = Math.hypot(dx, dy);
+                if (segLen > 0.1) {
+                    const actualTrim = Math.min(remStart, segLen * 0.42);
+                    cloned[0].x += (dx / segLen) * actualTrim;
+                    cloned[0].y += (dy / segLen) * actualTrim;
+                }
             }
         }
 
-        // Potong dari akhir (p2)
-        let remEnd = trimLen;
-        while (cloned.length > 2 && remEnd > 0) {
-            const n = cloned.length;
-            const segLen = Math.hypot(cloned[n - 1].x - cloned[n - 2].x, cloned[n - 1].y - cloned[n - 2].y);
-            if (segLen <= remEnd) {
-                remEnd -= segLen;
-                cloned.pop();
-            } else {
-                break;
+        // Potong akhir hanya jika ujung masih berupa kupasan tembaga.
+        if (trimEnd) {
+            let remEnd = trimLen;
+            while (cloned.length > 2 && remEnd > 0) {
+                const n = cloned.length;
+                const segLen = Math.hypot(cloned[n - 1].x - cloned[n - 2].x, cloned[n - 1].y - cloned[n - 2].y);
+                if (segLen <= remEnd) {
+                    remEnd -= segLen;
+                    cloned.pop();
+                } else {
+                    break;
+                }
             }
-        }
-        if (cloned.length >= 2) {
-            const n = cloned.length;
-            const dx = cloned[n - 2].x - cloned[n - 1].x;
-            const dy = cloned[n - 2].y - cloned[n - 1].y;
-            const segLen = Math.hypot(dx, dy);
-            if (segLen > 0.1) {
-                const actualTrim = Math.min(remEnd, segLen * 0.42);
-                cloned[n - 1].x += (dx / segLen) * actualTrim;
-                cloned[n - 1].y += (dy / segLen) * actualTrim;
+            if (cloned.length >= 2) {
+                const n = cloned.length;
+                const dx = cloned[n - 2].x - cloned[n - 1].x;
+                const dy = cloned[n - 2].y - cloned[n - 1].y;
+                const segLen = Math.hypot(dx, dy);
+                if (segLen > 0.1) {
+                    const actualTrim = Math.min(remEnd, segLen * 0.42);
+                    cloned[n - 1].x += (dx / segLen) * actualTrim;
+                    cloned[n - 1].y += (dy / segLen) * actualTrim;
+                }
             }
         }
 
@@ -530,7 +534,12 @@ class MultiKabelWire extends HTMLElement {
         const pts = this.getPoints();
         const copperLen = 22; // Kupasan ujung tembaga pendek yang sama di kedua ujung
 
-        const jacketPts = this._trimEndsOfPoints(pts, copperLen);
+        const jacketPts = this._trimEndsOfPoints(
+            pts,
+            copperLen,
+            !this.hasAttribute('hide-copper-start'),
+            !this.hasAttribute('hide-copper-end'),
+        );
         const jacketD = this._buildRoundedPolylinePath(jacketPts, 16);
 
         // Update seluruh layer path selongsong isolasi
