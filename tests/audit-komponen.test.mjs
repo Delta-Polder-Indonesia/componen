@@ -703,6 +703,22 @@ function klikSel(el, sel) {
   check('polaritas tertukar (N di L-IN): meter padam, beban mati',
     met.isPowered === false && led.isLit === false, `powered=${met.isPowered} lit=${led.isLit}`);
 
+  const kabelFasaSaja = [
+    W('m1', 'trafo', 'R', 'meter', '1'),
+    W('m3', 'meter', '2', 'led', 'center'), W('m4', 'meter', '4', 'led', 'thread'),
+  ];
+  jalankan(kabelFasaSaja); await tick();
+  check('hanya fasa masuk tanpa netral: meter padam, beban mati',
+    met.isPowered === false && led.isLit === false && lcdMain() === '', `powered=${met.isPowered}`);
+
+  const kabelFasaFasa = [
+    W('m1', 'trafo', 'R', 'meter', '1'), W('m2', 'trafo', 'S', 'meter', '3'),
+    W('m3', 'meter', '2', 'led', 'center'), W('m4', 'meter', '4', 'led', 'thread'),
+  ];
+  jalankan(kabelFasaFasa); await tick();
+  check('fasa-fasa (R+S) ke meter 1-fasa: meter padam, beban mati',
+    met.isPowered === false && led.isLit === false, `powered=${met.isPowered}`);
+
   jalankan(kabelBenar); await tick();
   met.state = 'off'; await tick();
   jalankan(kabelBenar); await tick();
