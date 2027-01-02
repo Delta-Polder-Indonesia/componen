@@ -3,9 +3,9 @@
 // porselen coklat berulir di tutup tangki — R, S, T (fasa) dan N (netral).
 // Cincin terminal tiap bushing punya data-terminal="R|S|T|N" sebagai titik
 // sambung kanvas (skun menempel pada baut terminal kuningan di atasnya).
-// Pamflet pelat nama (STARLITE + kode model + spek) tercetak di tengah
-// tangki seperti trafo asli; di bawahnya panel saklar fisik di bodi trafo:
-// tombol HIJAU "I ON" dan tombol MERAH "O OFF" dengan LED status.
+// Pelat besar menempel di tengah tangki yang isinya langsung saklar
+// fisik ON/OFF berukuran besar: tombol HIJAU "I ON" dan tombol MERAH
+// "O OFF" + LED status di atasnya (tanpa tulisan pamflet contoh).
 // Klik tombol hijau/merah (atau klik tangki) untuk ON/OFF suplai;
 // memancarkan event 'transformer-change'
 // (bubbles + composed, detail { id, state, isEnergized, kva, voltage }).
@@ -148,10 +148,6 @@ class ThreePhaseTransformer extends HTMLElement {
         if (led) {
             led.setAttribute('fill', on ? '#22c55e' : '#ef4444');
         }
-        if (statusText) {
-            statusText.textContent = on ? 'ON' : 'OFF';
-            statusText.setAttribute('fill', on ? '#4ade80' : '#f87171');
-        }
         pinDots.forEach(dot => {
             dot.setAttribute('opacity', on ? '1' : '0.25');
         });
@@ -257,9 +253,6 @@ class ThreePhaseTransformer extends HTMLElement {
         }
 
         const on = this.isEnergized;
-        const kvaEsc = this.esc(this._kva);
-        const voltEsc = this.esc(this._voltage);
-        const kodeModel = `2021-${kvaEsc}-H`;
 
         this.shadowRoot.innerHTML = `
         <style>
@@ -351,12 +344,6 @@ class ThreePhaseTransformer extends HTMLElement {
                         <stop offset="100%" stop-color="#854d0e" />
                     </linearGradient>
 
-                    <!-- Gradasi Pelat Pamflet Nama (plat logam terang) -->
-                    <linearGradient id="plateGrad_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#f9fafb" />
-                        <stop offset="55%" stop-color="#e5e7eb" />
-                        <stop offset="100%" stop-color="#c9ced6" />
-                    </linearGradient>
                 </defs>
 
                 <!-- 1. KAKI DUDUKAN BAWAH TRAFO SEJAJAR LURUS (CHANNEL BASE) -->
@@ -404,49 +391,41 @@ class ThreePhaseTransformer extends HTMLElement {
                 <rect x="33" y="81" width="12" height="18" rx="1.5" fill="#6b7280" stroke="#1f2937" stroke-width="1" />
                 <rect x="31" y="79" width="16" height="3" rx="1" fill="#9ca3af" stroke="#1f2937" stroke-width="0.9" />
 
-                <!-- 6. PAMFLET PELAT NAMA DI TENGAH TANGKI (seperti trafo asli:
-                     pita hitam merek di atas, kode model + tulisan spek di bawah),
-                     terpasang di atas sirip radiator dengan 4 sekrup sudut -->
-                <g id="pamfletTrafo" class="pamflet-trafo">
-                    <rect x="80" y="119" width="100" height="52" rx="2" fill="#1f2937" opacity="0.35" />
-                    <rect x="78" y="117" width="104" height="54" rx="2" fill="url(#plateGrad_${uid})" stroke="#111827" stroke-width="1.2" />
-                    <!-- Pita hitam merek -->
-                    <path d="M78 119 Q78 117 80 117 L180 117 Q182 117 182 119 L182 134 L78 134 Z" fill="#111827" />
-                    <text x="130" y="129.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="800" font-style="italic" letter-spacing="1.5" fill="#f9fafb">STARLITE</text>
-                    <line x1="78" y1="134" x2="182" y2="134" stroke="#b45309" stroke-width="1.1" />
-                    <!-- Kode model persis format pelat asli: 2021-<kVA>-H -->
-                    <text x="130" y="147" text-anchor="middle" font-family="Arial, sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.8" fill="#111827">${kodeModel}</text>
-                    <!-- Tulisan spek di pamflet -->
-                    <text x="130" y="155.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" font-weight="700" letter-spacing="0.6" fill="#374151">TRAFO DISTRIBUSI 3 FASA</text>
-                    <text x="130" y="163.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="6.8" font-weight="800" fill="#111827">${kvaEsc} kVA &#8226; ${voltEsc} V &#8226; 50 Hz</text>
-                    <text x="130" y="169.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="5" font-weight="600" fill="#6b7280">Dyn11 &#8226; ONAN &#8226; No. 001</text>
-                    <!-- Sekrup sudut pamflet -->
+                <!-- 6. PELAT SAKLAR BESAR MENEMPEL DI TENGAH TANGKI: isinya
+                     langsung tombol ON/OFF besar (hijau I ON, merah O OFF)
+                     + LED status di atasnya. Tanpa tulisan pamflet contoh.
+                     Tombol aktif terang penuh, satunya redup. Klik tombol =
+                     state pasti (bukan toggle). -->
+                <g id="pamfletTrafo" class="pelat-saklar-trafo">
+                    <rect x="67" y="113" width="132" height="90" rx="4" fill="#0b0f16" opacity="0.35" />
+                    <rect x="64" y="110" width="132" height="90" rx="4" fill="#171c24" stroke="#374151" stroke-width="1.4" />
+                    <line x1="68" y1="113.5" x2="192" y2="113.5" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
+                    <!-- Sekrup sudut pelat -->
                     <g fill="#9ca3af" stroke="#374151" stroke-width="0.6">
-                        <circle cx="83" cy="122" r="1.8" /><circle cx="177" cy="122" r="1.8" />
-                        <circle cx="83" cy="166" r="1.8" /><circle cx="177" cy="166" r="1.8" />
+                        <circle cx="71" cy="117" r="2.2" /><circle cx="189" cy="117" r="2.2" />
+                        <circle cx="71" cy="193" r="2.2" /><circle cx="189" cy="193" r="2.2" />
                     </g>
-                    <g stroke="#4b5563" stroke-width="0.7">
-                        <line x1="81.8" y1="122" x2="84.2" y2="122" /><line x1="175.8" y1="122" x2="178.2" y2="122" />
-                        <line x1="81.8" y1="166" x2="84.2" y2="166" /><line x1="175.8" y1="166" x2="178.2" y2="166" />
+                    <g stroke="#4b5563" stroke-width="0.8">
+                        <line x1="69.4" y1="117" x2="72.6" y2="117" /><line x1="187.4" y1="117" x2="190.6" y2="117" />
+                        <line x1="69.4" y1="193" x2="72.6" y2="193" /><line x1="187.4" y1="193" x2="190.6" y2="193" />
                     </g>
-                </g>
 
-                <!-- 7. PANEL SAKLAR ON/OFF FISIK DI BODI TRAFO: tombol HIJAU "I ON"
-                     dan tombol MERAH "O OFF" + LED status. Tombol aktif terang,
-                     non-aktif redup. Klik tombol = state pasti (bukan toggle). -->
-                <g id="panelSaklarTrafo">
-                    <rect x="90" y="174" width="84" height="34" rx="3" fill="#1f2937" stroke="#111827" stroke-width="1.2" />
-                    <circle id="statusLed" cx="97" cy="181.5" r="3" fill="${on ? '#22c55e' : '#ef4444'}" stroke="#0b0f16" stroke-width="0.7" />
-                    <text id="statusLabel" x="103" y="184.2" font-family="Arial, sans-serif" font-size="7.5" font-weight="800" fill="${on ? '#4ade80' : '#f87171'}">${on ? 'ON' : 'OFF'}</text>
-                    <text x="168" y="184.2" text-anchor="end" font-family="Arial, sans-serif" font-size="6" font-weight="700" fill="#d1d5db">${kvaEsc}kVA</text>
+                    <!-- LED status besar di tengah atas pelat -->
+                    <circle cx="130" cy="121" r="7" fill="none" stroke="#374151" stroke-width="1" />
+                    <circle id="statusLed" cx="130" cy="121" r="4.5" fill="${on ? '#22c55e' : '#ef4444'}" stroke="#0b0f16" stroke-width="0.7" />
 
+                    <!-- Tombol saklar besar HIJAU: I / ON -->
                     <g id="saklarOn" class="saklar-btn saklar-on${on ? ' aktif' : ''}" tabindex="0" role="button" aria-label="Saklar ON trafo">
-                        <rect x="95" y="188" width="34" height="15" rx="2.5" fill="${on ? '#22c55e' : '#14532d'}" stroke="${on ? '#dcfce7' : '#166534'}" stroke-width="${on ? '1.6' : '1'}" opacity="${on ? '1' : '0.55'}" />
-                        <text x="112" y="198.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="800" fill="#ffffff" pointer-events="none">I ON</text>
+                        <rect x="72" y="132" width="56" height="58" rx="5" fill="${on ? '#22c55e' : '#14532d'}" stroke="${on ? '#dcfce7' : '#166534'}" stroke-width="${on ? '2' : '1.2'}" opacity="${on ? '1' : '0.45'}" />
+                        <text x="100" y="153" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="800" fill="#ffffff" pointer-events="none">I</text>
+                        <text x="100" y="177" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="800" fill="#ffffff" pointer-events="none">ON</text>
                     </g>
+
+                    <!-- Tombol saklar besar MERAH: O / OFF -->
                     <g id="saklarOff" class="saklar-btn saklar-off${on ? '' : ' aktif'}" tabindex="0" role="button" aria-label="Saklar OFF trafo">
-                        <rect x="131" y="188" width="34" height="15" rx="2.5" fill="${on ? '#7f1d1d' : '#ef4444'}" stroke="${on ? '#991b1b' : '#fee2e2'}" stroke-width="${on ? '1' : '1.6'}" opacity="${on ? '0.55' : '1'}" />
-                        <text x="148" y="198.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="800" fill="#ffffff" pointer-events="none">O OFF</text>
+                        <rect x="132" y="132" width="56" height="58" rx="5" fill="${on ? '#7f1d1d' : '#ef4444'}" stroke="${on ? '#991b1b' : '#fee2e2'}" stroke-width="${on ? '1.2' : '2'}" opacity="${on ? '0.45' : '1'}" />
+                        <text x="160" y="153" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="800" fill="#ffffff" pointer-events="none">O</text>
+                        <text x="160" y="177" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="800" fill="#ffffff" pointer-events="none">OFF</text>
                     </g>
                 </g>
 

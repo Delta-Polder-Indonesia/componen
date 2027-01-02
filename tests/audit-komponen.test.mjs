@@ -499,12 +499,20 @@ function klikSel(el, sel) {
   check('Trafo klik tangki -> off', tr.state === 'off' && tr.isEnergized === false, `state=${tr.state}`);
   klikSel(tr, '#trafoTankHitbox'); await tick();
   check('Trafo klik tangki lagi -> on', tr.state === 'on' && tr.isEnergized === true);
-  // Pamflet pelat nama di bodi trafo: merek + kode model + spek tertulis.
-  const pamflet = tr.shadowRoot.getElementById('pamfletTrafo')?.textContent || '';
-  check('Trafo pamflet tercetak di bodi (STARLITE, kode, spek kVA/V)',
-    pamflet.includes('STARLITE') && pamflet.includes('2021-160-H')
-    && pamflet.includes('TRAFO DISTRIBUSI 3 FASA') && pamflet.includes('160 kVA')
-    && pamflet.includes('380/220'), pamflet.replace(/\s+/g, ' ').trim());
+  // Pelat saklar menempel di bodi trafo; tulisan contoh pamflet dihapus.
+  const teksTrafo = tr.shadowRoot.textContent || '';
+  const rectOn = tr.shadowRoot.querySelector('#saklarOn rect');
+  const rectOff = tr.shadowRoot.querySelector('#saklarOff rect');
+  check('Trafo tulisan contoh pamflet dihapus (tanpa STARLITE/kode/spek)',
+    !teksTrafo.includes('STARLITE') && !teksTrafo.includes('2021-')
+    && !teksTrafo.includes('TRAFO DISTRIBUSI') && !teksTrafo.includes('Dyn11'),
+    teksTrafo.replace(/\s+/g, ' ').trim());
+  check('Trafo saklar BESAR menempel di pelat bodi (56x58, label ON/OFF)',
+    !!tr.shadowRoot.getElementById('pamfletTrafo')
+    && rectOn?.getAttribute('width') === '56' && rectOn?.getAttribute('height') === '58'
+    && rectOff?.getAttribute('width') === '56' && rectOff?.getAttribute('height') === '58'
+    && tr.shadowRoot.getElementById('saklarOn')?.textContent.includes('ON')
+    && tr.shadowRoot.getElementById('saklarOff')?.textContent.includes('OFF'));
   // Saklar fisik hijau ON / merah OFF di bodi trafo.
   const isiSaklar = (id, aktif) => {
     const g = tr.shadowRoot.getElementById(id);

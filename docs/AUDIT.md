@@ -186,12 +186,12 @@ bersama `tests/jsdom-phase2.test.mjs` (170 asersi).
   timer ON-delay berpindah NC→NO sesudah tunda dan reset saat koil lepas;
   ELCB trip/reset/tombol test; E-stop latch (NC buka, NO tutup);
   PSU gate AC→DC terisolasi (tidak memicu deteksi korslet); motor jumper
-  star/delta mengikuti `connection`; trafo punya pamflet pelat nama
-  tercetak di tangki (merek, kode model `2021-<kVA>-H`, spek kVA/V/Hz)
-  dan panel saklar fisik di bodi: tombol hijau `I ON` / merah `O OFF`
-  (tombol aktif terang, satunya redup; klik tombol = ON/OFF pasti,
-  klik tangki tetap toggle) dengan terminal R/S/T/N; meter membaca
-  total watt beban hidup.
+  star/delta mengikuti `connection`; trafo punya pelat saklar besar
+  yang menempel di tengah tangki, isinya langsung tombol hijau besar
+  `I ON` / merah besar `O OFF` + LED status (tombol aktif terang,
+  satunya redup; klik tombol = ON/OFF pasti, klik tangki tetap
+  toggle) dengan terminal R/S/T/N; meter membaca total watt beban
+  hidup.
 
 ### Solver kanvas bebas (`solverKanvas.js`)
 
