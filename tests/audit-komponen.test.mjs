@@ -9,7 +9,8 @@
  *  - TOR: trip/reset, aux 95-96 & 97-98, settingAmpere, overload otomatis
  *  - Push button NO/NC: setPressed + mousedown asli #btnCap
  *  - Timer H3Y-2: ON-delay (NO sesudah tunda, NC sebelum), lepas koil reset
- *  - Meter PLN: conducting dari saklar saja (kWh 0 tetap menghantar), gate adapter
+ *  - Meter PLN: conducting dari saklar saja (kWh 0 tetap menghantar), gate adapter,
+ *    solver-driven padam menunggu suplai, legacy tetap powered
  *  - Saklar, ELCB (trip/reset/test), E-stop (latch), PSU (gate terisolasi)
  *  - Motor: jumper star/delta, validasi state
  *  - Pilot/load lamp, LED fitting (loadWattOf adapter), stopkontak
@@ -193,6 +194,19 @@ function klikSel(el, sel) {
   // Regresi: kWh 0 (meter baru) tidak boleh menghalangi aliran bila saklar ON.
   const baru = buat('pln-kwh-meter', { kwh: '0', state: 'on', 'load-watt': '0' }); await tick();
   check('Meter kWh=0 tetap menghantar bila ON', baru.isConducting === true);
+  // Tanpa solver-driven (halaman statis): perilaku legacy, always powered.
+  check('Meter legacy tanpa solver-driven tetap powered', baru.isPowered === true);
+  // Dengan solver-driven (kanvas): padam sejak awal sampai solver memastikan suplai.
+  const md = buat('pln-kwh-meter', { kwh: '10', state: 'on', 'load-watt': '0', 'solver-driven': 'true' }); await tick();
+  const lcdMd = () => md.shadowRoot.getElementById('lcdMain')?.textContent;
+  check('Meter solver-driven awal padam (LCD kosong) walau saklar ON',
+    md.isPowered === false && lcdMd() === '', `powered=${md.isPowered} lcd=${JSON.stringify(lcdMd())}`);
+  md.driveSupply({ powered: true, voltage: 220, hz: 50 }); await tick();
+  check('Meter solver-driven hidup sesudah suplai benar dipastikan',
+    md.isPowered === true && lcdMd() === '10.00', `powered=${md.isPowered} lcd=${JSON.stringify(lcdMd())}`);
+  md.driveSupply({ powered: false, voltage: 0, hz: 0 }); await tick();
+  check('Meter solver-driven padam lagi bila suplai hilang/salah',
+    md.isPowered === false && lcdMd() === '', `powered=${md.isPowered}`);
 }
 // ---- Saklar dinding ----
 {

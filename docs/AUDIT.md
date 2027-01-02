@@ -209,7 +209,8 @@ Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
   input (1:L-IN / 3:N-IN) yang benar ke trafo yang ON, meter padam
   total (LCD & LED mati) dan keluarannya mati; bila benar, meter
   membaca tegangan fasa-netral + Hz trafo dan keluaran 2:L-OUT /
-  4:N-OUT bertegangan. Deteksi suplai memakai
+  4:N-OUT bertegangan — termasuk padam sejak awal di kanvas
+  (atribut `solver-driven`) sebelum solver berjalan. Deteksi suplai memakai
   union-find jalur kabel + kontak internal (status kontak
   diabaikan), jadi MCB di antara trafo dan meter yang OFF tidak
   terdeteksi sebagai pemutus suplai tampilan. Deteksi korslet hanya

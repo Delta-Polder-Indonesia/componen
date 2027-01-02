@@ -15,7 +15,7 @@
          */
         class PlnKwhMeter extends HTMLElement {
             static get observedAttributes() {
-                return ['kwh', 'state', 'load-watt', 'width'];
+                return ['kwh', 'state', 'load-watt', 'width', 'solver-driven'];
             }
 
             constructor() {
@@ -31,8 +31,9 @@
                 this._messageTimeout = null;
                 this._pulseTimer = null;
                 this._audioCtx = null;
-                // Info suplai dari solver kanvas: null = legacy (selalu powered).
-                this._supplyPowered = null;
+                // Info suplai dari solver kanvas: null = legacy (selalu powered);
+                // false = mode solver-driven, padam sampai solver memastikan suplai benar.
+                this._supplyPowered = this.hasAttribute('solver-driven') ? false : null;
                 this._supplyVoltage = 0;
                 this._supplyHz = 0;
                 this._dispPage = 0;
@@ -63,6 +64,15 @@
                     this.updateUI();
                     return;
                 }
+                if (name === 'solver-driven') {
+                    // Mode kanvas: gelap sejak awal sampai solver memastikan
+                    // suplai masuk dengan benar (jangan menyala sendiri).
+                    if (this._supplyPowered === null) {
+                        this._supplyPowered = false;
+                        this.updateUI();
+                    }
+                    return;
+                }
                 if (name === 'width') this._width = newValue;
                 this.render();
                 this.setupEvents();
@@ -79,7 +89,8 @@
             // --- Info suplai dari solver (trafo -> meter -> beban) ---
             // powered=false: LCD & LED padam total (tidak ada sumber / kabel salah).
             // powered=true: LCD hidup; tegangan/Hz ditampilkan bergiliran dengan kWh/A.
-            // Belum pernah dipanggil solver (halaman statis): perilaku legacy (selalu powered).
+            // Belum pernah dipanggil solver: legacy selalu powered; mode
+            // solver-driven (kanvas) mulai false/padam sampai dipastikan solver.
             get isPowered() { return this._supplyPowered === null ? true : this._supplyPowered; }
             get supplyVoltage() { return this._supplyVoltage; }
             get supplyHz() { return this._supplyHz; }

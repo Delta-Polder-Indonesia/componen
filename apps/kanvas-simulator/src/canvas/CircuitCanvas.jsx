@@ -57,7 +57,7 @@ const KATALOG = [
     },
     {
         id: 'meter', nama: 'Meter PLN', komponen: PlnMeter, lebar: 196,
-        atribut: { kwh: '45.80', state: 'on', 'load-watt': '0' },
+        atribut: { kwh: '45.80', state: 'on', 'load-watt': '0', 'solver-driven': 'true' },
         terminal: ['1', '2', '3', '4'],
         titik: baris(['1', '2', '3', '4'], 0.92),
     },
