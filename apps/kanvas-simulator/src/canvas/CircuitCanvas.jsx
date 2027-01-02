@@ -366,6 +366,22 @@ export default function CircuitCanvas() {
     const [titikTerminal, setTitikTerminal] = useState({});
     const [kotakPemilik, setKotakPemilik] = useState({});
     const [batasKontaktor, setBatasKontaktor] = useState({});
+    // Catatan tempelan skun: dipasang saat peristiwa snap (magnet/lepas/
+    // spawn), dicabut saat skun ditarik menjauh — sama seperti kelas
+    // .connected pada contoh. Deteksi geometri murni bisa meleset karena
+    // drift pengukuran rect (terutama sesudah rotasi), sedangkan snap
+    // adalah fakta kejadian.
+    const [tempelan, setTempelan] = useState({});
+    const catatTempelan = (uidSkun, baut) => setTempelan((lama) => (
+        lama[uidSkun]?.uid === baut.uid && lama[uidSkun]?.terminal === baut.terminal
+            ? lama
+            : { ...lama, [uidSkun]: { uid: baut.uid, terminal: baut.terminal } }));
+    const cabutTempelan = (uidSkun) => setTempelan((lama) => {
+        if (!lama[uidSkun]) return lama;
+        const baru = { ...lama };
+        delete baru[uidSkun];
+        return baru;
+    });
     const [terminalAsli, setTerminalAsli] = useState(() => new Set());
     const [pending, setPending] = useState(null);
     const [draftPoints, setDraftPoints] = useState([]);
@@ -626,7 +642,7 @@ export default function CircuitCanvas() {
         const baru = {};
         instances.forEach((inst) => {
             if (!inst.typeId.startsWith('skun-')) return;
-            const baut = bautDiFork(inst);
+            const baut = bautDiFork(inst) || tempelan[inst.uid] || null;
             const kunci = baut ? `${baut.uid}|${baut.terminal}` : null;
             baru[inst.uid] = kunci;
             if (!baut || kunci === bautTetapRef.current[inst.uid]) return;
@@ -662,7 +678,7 @@ export default function CircuitCanvas() {
             }
         });
         bautTetapRef.current = baru;
-    }, [instances, titikDari, byUid]);
+    }, [instances, titikDari, byUid, tempelan]);
 
     function offsetTerminal(uid, typeId, terminal) {
         const off = titikTerminal[kunciTitik(uid, terminal)];
@@ -692,8 +708,10 @@ export default function CircuitCanvas() {
         if (!sasaran) return null;
         return instances.find((inst) => {
             if (!inst.typeId.startsWith('skun-')) return false;
+            const t = tempelan[inst.uid];
+            if (t && t.uid === uid && t.terminal === terminal) return true;
             const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
-            return Math.abs(inst.x + off.x - sasaran.x) < 8 && Math.abs(inst.y + off.y - sasaran.y) < 8;
+            return Math.abs(inst.x + off.x - sasaran.x) < 16 && Math.abs(inst.y + off.y - sasaran.y) < 16;
         }) || null;
     }
 
@@ -705,7 +723,7 @@ export default function CircuitCanvas() {
             if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
             for (const terminal of katalogById[lain.typeId].terminal) {
                 const t = titikDari({ uid: lain.uid, terminal });
-                if (t && Math.abs(t.x - p.x) < 8 && Math.abs(t.y - p.y) < 8) return lain.uid;
+                if (t && Math.abs(t.x - p.x) < 16 && Math.abs(t.y - p.y) < 16) return lain.uid;
             }
         }
         return null;
@@ -727,7 +745,7 @@ export default function CircuitCanvas() {
             if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
             for (const terminal of katalogById[lain.typeId].terminal) {
                 const t = titikDari({ uid: lain.uid, terminal });
-                if (t && Math.abs(t.x - p.x) < 8 && Math.abs(t.y - p.y) < 8) return { uid: lain.uid, terminal };
+                if (t && Math.abs(t.x - p.x) < 16 && Math.abs(t.y - p.y) < 16) return { uid: lain.uid, terminal };
             }
         }
         return null;
@@ -739,7 +757,7 @@ export default function CircuitCanvas() {
     function kunciListrik(sambungan) {
         const inst = byUid[sambungan.uid];
         if (inst && inst.typeId.startsWith('skun-') && sambungan.terminal === 'fork') {
-            const baut = bautDiFork(inst);
+            const baut = bautDiFork(inst) || tempelan[sambungan.uid] || null;
             return baut ? `${baut.uid}|${baut.terminal}` : `${sambungan.uid}|fork`;
         }
         return `${sambungan.uid}|${sambungan.terminal}`;
@@ -766,6 +784,7 @@ export default function CircuitCanvas() {
             if (dekat && dekat.jarak <= 64) {
                 posX = dekat.x - off.x;
                 posY = dekat.y - off.y;
+                catatTempelan(uid, dekat);
             }
         }
         const inst = {
@@ -918,6 +937,12 @@ export default function CircuitCanvas() {
             if (dekat && dekat.jarak <= 28) {
                 nx = dekat.x - off.x;
                 ny = dekat.y - off.y;
+                catatTempelan(drag.uid, dekat);
+            } else if (tempelan[drag.uid]) {
+                const tBaut = titikDari(tempelan[drag.uid]);
+                if (!tBaut || Math.hypot(nx + off.x - tBaut.x, ny + off.y - tBaut.y) > 28) {
+                    cabutTempelan(drag.uid);
+                }
             }
         }
         setInstances((lama) => {
@@ -929,11 +954,15 @@ export default function CircuitCanvas() {
             if ((dxGeser !== 0 || dyGeser !== 0) && !asal.typeId.startsWith('skun-')) {
                 lama.forEach((inst) => {
                     if (!inst.typeId.startsWith('skun-')) return;
+                    if (tempelan[inst.uid]?.uid === asal.uid) {
+                        nempel.add(inst.uid);
+                        return;
+                    }
                     const offFork = offsetTerminal(inst.uid, inst.typeId, 'fork');
                     const forkPt = { x: inst.x + offFork.x, y: inst.y + offFork.y };
                     katalogById[asal.typeId].terminal.forEach((terminal) => {
                         const offTerm = offsetTerminal(asal.uid, asal.typeId, terminal);
-                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 8 && Math.abs(asal.y + offTerm.y - forkPt.y) < 8) {
+                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 16 && Math.abs(asal.y + offTerm.y - forkPt.y) < 16) {
                             nempel.add(inst.uid);
                         }
                     });
@@ -956,7 +985,11 @@ export default function CircuitCanvas() {
                 const kini = lama.find((i) => i.uid === drag.uid);
                 if (!kini) return lama;
                 const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
-                if (!dekat || dekat.jarak > 64) return lama;
+                if (!dekat || dekat.jarak > 64) {
+                    cabutTempelan(drag.uid);
+                    return lama;
+                }
+                catatTempelan(drag.uid, dekat);
                 return lama.map((i) => (i.uid === drag.uid
                     ? { ...i, x: dekat.x - off.x, y: dekat.y - off.y }
                     : i));
@@ -1615,7 +1648,15 @@ export default function CircuitCanvas() {
                             // tenggelam di belakang blok putihnya; mulut
                             // selongsongnya berhenti di garis perbatasan.
                             const pemilikSkun = skunMenempelDi(inst);
-                            const bautSkun = pemilikSkun ? bautDiFork(inst) : null;
+                            let bautSkun = pemilikSkun ? bautDiFork(inst) : null;
+                            if (!bautSkun && inst.typeId.startsWith('skun-') && tempelan[inst.uid]) {
+                                const offForkKasat = offsetTerminal(inst.uid, inst.typeId, 'fork');
+                                const pForkKasat = { x: inst.x + offForkKasat.x, y: inst.y + offForkKasat.y };
+                                const tBautKasat = titikDari(tempelan[inst.uid]);
+                                if (tBautKasat && Math.abs(tBautKasat.x - pForkKasat.x) <= 40 && Math.abs(tBautKasat.y - pForkKasat.y) <= 40) {
+                                    bautSkun = tempelan[inst.uid];
+                                }
+                            }
                             const diKontaktorAux = bautSkun
                                 && byUid[bautSkun.uid]?.typeId === 'kontaktor'
                                 && ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(bautSkun.terminal);
@@ -1672,7 +1713,7 @@ export default function CircuitCanvas() {
                                         else delete wrapRefs.current[inst.uid];
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
-                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : pemilikSkun ? 1 : undefined }}
+                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : bautSkun ? 1 : undefined }}
                                     onPointerDown={(e) => {
                                         setTerpilih(inst.uid);
                                         const term = terminalDariEvent(e, inst);
