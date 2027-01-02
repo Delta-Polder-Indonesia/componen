@@ -20,8 +20,11 @@ import {
 } from '../components/KomponenListrik.jsx';
 import './CircuitCanvas.css';
 
-const LEBAR_PAPAN = 1500;
-const TINGGI_PAPAN = 950;
+const LEBAR_PAPAN = 12000;
+const TINGGI_PAPAN = 12000;
+const GRID_SIZE = 20;
+
+const snapGrid = (nilai) => Math.round(nilai / GRID_SIZE) * GRID_SIZE;
 
 function baris(terminal, posisiY, potongan = 0.16) {
     const hasil = {};
@@ -353,8 +356,8 @@ export default function CircuitCanvas() {
             uid,
             typeId,
             label: `${katalog.nama} ${nomor}`,
-            x: posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, posisi.x)) : 28 + (i % 6) * 225,
-            y: posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, posisi.y)) : 28 + Math.floor(i / 6) * 205,
+            x: posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, snapGrid(posisi.x))) : 28 + (i % 6) * 225,
+            y: posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, snapGrid(posisi.y))) : 28 + Math.floor(i / 6) * 205,
             atribut: { ...katalog.atribut },
         };
         setInstances((lama) => [...lama, inst]);
@@ -425,8 +428,8 @@ export default function CircuitCanvas() {
         setInstances((lama) => lama.map((inst) => (inst.uid === drag.uid
             ? {
                 ...inst,
-                x: Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)),
-                y: Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)),
+                x: snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx))),
+                y: snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy))),
             }
             : inst)));
     }
@@ -607,24 +610,24 @@ export default function CircuitCanvas() {
             : inst)));
     };
 
+    // Rute kabel persis referensi (getWirePath/getRoutePath): satu sudut L;
+    // 'hv' ke x tujuan dulu lalu vertikal, 'vh' kebalikannya. Ruas pertama
+    // draft memakai bend asal sekrup, ruas berikutnya selalu 'hv'.
     const segmenKabel = (a, b, belok) => {
-        if (a.y === b.y) return `L ${b.x} ${b.y}`;
-        if (belok === 'vh') {
-            const midY = Math.round((a.y + b.y) / 2);
-            return `V ${midY} H ${b.x} V ${b.y}`;
-        }
-        const midX = Math.round((a.x + b.x) / 2);
-        return `H ${midX} V ${b.y} H ${b.x}`;
+        if (a.x === b.x || a.y === b.y) return `L ${b.x} ${b.y}`;
+        return belok === 'vh' ? `V ${b.y} H ${b.x}` : `H ${b.x} V ${b.y}`;
     };
 
     const jalurKabel = (a, b, belok) => `M ${a.x} ${a.y} ${segmenKabel(a, b, belok)}`;
 
-    const jalurDraft = (awal, titikTengah, akhir) => {
+    const jalurDraft = (awal, titikTengah, akhir, bend) => {
         let d = `M ${awal.x} ${awal.y}`;
         let prev = awal;
+        let pertama = true;
         [...titikTengah, akhir].forEach((titik) => {
-            d += ` ${segmenKabel(prev, titik)}`;
+            d += ` ${segmenKabel(prev, titik, pertama ? bend : undefined)}`;
             prev = titik;
+            pertama = false;
         });
         return d;
     };
@@ -832,7 +835,8 @@ export default function CircuitCanvas() {
                                 clickSuppressedRef.current = true;
                             }
                             if (panKlik && !panKlik.bergeser && pending && e.target === boardRef.current) {
-                                setDraftPoints((lama) => [...lama, posisiDiPapan(e)]);
+                                const titikKlik = posisiDiPapan(e);
+                                setDraftPoints((lama) => [...lama, { x: snapGrid(titikKlik.x), y: snapGrid(titikKlik.y) }]);
                             }
                             if (!panKlik?.bergeser) panRef.current = null;
                         }}
@@ -880,14 +884,20 @@ export default function CircuitCanvas() {
                         ) : null}
 
                         <svg className="rakit-svg" aria-hidden="true">
-                            {pending && titikDari(pending) ? (
-                                <>
-                                    <path d={jalurDraft(titikDari(pending), draftPoints, mouse)} fill="none" stroke="#ffb340" strokeWidth="3" strokeDasharray="8 7" />
-                                    {draftPoints.map((titik, idx) => (
-                                        <circle key={`titik-draft-${idx}`} cx={titik.x} cy={titik.y} r="4.5" fill="#ffb340" stroke="#111827" strokeWidth="1.5" />
-                                    ))}
-                                </>
-                            ) : null}
+                            {pending && titikDari(pending) ? (() => {
+                                const awal = titikDari(pending);
+                                const instAsal = byUid[pending.uid];
+                                const bendAwal = instAsal && Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
+                                const akhir = { x: snapGrid(mouse.x), y: snapGrid(mouse.y) };
+                                return (
+                                    <>
+                                        <path d={jalurDraft(awal, draftPoints, akhir, bendAwal)} fill="none" stroke="#c2410c" strokeWidth="2.5" strokeDasharray="6 4" strokeLinecap="round" strokeLinejoin="round" />
+                                        {draftPoints.map((titik, idx) => (
+                                            <circle key={`titik-draft-${idx}`} cx={titik.x} cy={titik.y} r="3" fill="#c2410c" />
+                                        ))}
+                                    </>
+                                );
+                            })() : null}
                             {wires.map((wire) => {
                                 const a = titikDari(wire.from);
                                 const b = titikDari(wire.to);
@@ -916,7 +926,10 @@ export default function CircuitCanvas() {
                                                 setPesan('Arah tikungan kabel dibalik.');
                                             }}
                                         />
-                                        <path d={d} fill="none" stroke={dipilih ? '#ffb340' : '#f97316'} strokeWidth={dipilih ? 5 : 3.5} strokeLinecap="round" />
+                                        {dipilih ? (
+                                            <path d={d} fill="none" stroke="rgba(194, 65, 12, 0.3)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+                                        ) : null}
+                                        <path d={d} fill="none" stroke="#8b929c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                                     </g>
                                 );
                             })}
