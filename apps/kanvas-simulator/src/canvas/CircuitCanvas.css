@@ -791,6 +791,42 @@
     border-color: #166534;
 }
 
+.rakit-kabel-multi {
+    position: absolute;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.rakit-kabel-multi multi-kabel-wire {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.rakit-kabel-multi.dipilih multi-kabel-wire {
+    filter: drop-shadow(0 0 7px rgba(194, 65, 12, 0.95));
+}
+
+.rakit-kabel-warna {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rakit-kabel-warna-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+}
+
+.rakit-kabel-warna-btn.aktif {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #3b82f6;
+}
+
 .rakit-prop-hapus {
     font: inherit;
     font-size: 11.5px;

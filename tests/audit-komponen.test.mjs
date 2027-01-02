@@ -50,6 +50,7 @@ pastikanDefinisi('led-bulb-fitting', 'led-bulb-fitting.js');
 pastikanDefinisi('fork-skun-lug', 'fork-skun-lug.js');
 pastikanDefinisi('three-phase-transformer', 'three-phase-transformer.js');
 pastikanDefinisi('rotary-value-dial', 'rotary-value-dial.js');
+pastikanDefinisi('multi-kabel-wire', 'multi-kabel-wire.js');
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = '') {
@@ -445,17 +446,82 @@ function klikSel(el, sel) {
   check('solverKanvas trafo OFF: pilot padam', pl.lit === false);
 }
 
+// ---- Multi kabel wire (kabel berisolasi antar terminal/skun) ----
+{
+  const dKabel = (el) => el.shadowRoot.getElementById('jacketBasePath')?.getAttribute('d');
+
+  const m1 = buat('multi-kabel-wire', { color: 'blue', x1: '140', y1: '90', x2: '140', y2: '360' }); await tick();
+  check('Multi kabel atribut x1/y1/x2/y2 -> path vertikal (kupasan 22px) biru',
+    (dKabel(m1) || '').startsWith('M 140.00 112.00')
+    && m1.shadowRoot.getElementById('jacketBasePath').getAttribute('stroke') === '#145da8',
+    dKabel(m1));
+
+  m1.setAttribute('points', JSON.stringify([{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 150 }])); await tick();
+  const pts1 = m1.getPoints();
+  check('Multi kabel atribut points JSON -> getPoints() sama + sudut membulat (Q)',
+    pts1.length === 3 && pts1[1].x === 200 && pts1[1].y === 0 && (dKabel(m1) || '').includes('Q 200.00 0.00'),
+    `pts=${JSON.stringify(pts1)} d=${dKabel(m1)}`);
+
+  m1.setAttribute('color', 'red'); await tick();
+  check('Multi kabel ganti warna via atribut -> stroke merah',
+    m1.shadowRoot.getElementById('jacketBasePath').getAttribute('stroke') === '#b51d22');
+
+  m1.setAttribute('label', 'KABEL SUMBER'); await tick();
+  check('Multi kabel label via atribut -> teks selongsong berubah',
+    m1.shadowRoot.querySelector('textPath').textContent === 'KABEL SUMBER');
+
+  m1.setAttribute('live', '1'); await tick();
+  check('Multi kabel live -> svg kelas live', m1.shadowRoot.querySelector('svg').classList.contains('live'));
+  m1.removeAttribute('live'); await tick();
+  check('Multi kabel live dilepas -> kelas live hilang', !m1.shadowRoot.querySelector('svg').classList.contains('live'));
+
+  // Mode tampilan kanvas: ujung tak bisa ditarik, dblclick tak meluruskan.
+  const m2 = buat('multi-kabel-wire', { interactive: 'false', color: 'earth', points: JSON.stringify([{ x: 10, y: 10 }, { x: 110, y: 10 }, { x: 110, y: 120 }]) }); await tick();
+  const sebelum2 = JSON.stringify(m2.getPoints());
+  m2.shadowRoot.getElementById('endHandle2').dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 400, clientY: 400 }));
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
+  m2.shadowRoot.getElementById('jacketHitPath').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  await tick();
+  check('Multi kabel mode tampilan: drag ujung & dblclick tidak mengubah titik',
+    JSON.stringify(m2.getPoints()) === sebelum2, JSON.stringify(m2.getPoints()));
+
+  // Mode interaktif mandiri: ujung bisa ditarik mengikuti mouse.
+  const m3 = buat('multi-kabel-wire', { color: 'black', x1: '0', y1: '0', x2: '100', y2: '0' }); await tick();
+  m3.shadowRoot.getElementById('endHandle2').dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 260, clientY: 80 }));
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
+  await tick();
+  const akhir3 = m3.getPoints().at(-1);
+  check('Multi kabel mode interaktif: ujung 2 mengikuti tarikan mouse',
+    akhir3.x === 260 && akhir3.y === 80, JSON.stringify(akhir3));
+
+  m3.setPoints([{ x: 5, y: 5 }, { x: 5, y: 205 }]); await tick();
+  check('Multi kabel setPoints() programatik',
+    m3.getPoints()[0].x === 5 && m3.getPoints().at(-1).y === 205);
+
+  m3.remove(); await tick();
+  document.body.appendChild(m3); await tick();
+  check('Multi kabel lepas DOM & pasang lagi: geometri utuh', (dKabel(m3) || '').startsWith('M 5.00'));
+}
+
 // ---- Penjaga regresi sumber kanvas (bug blank saat komponen diklik) ----
 {
   const sumberKanvas = readFileSync(
     resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
   const sisaTerlarang = ['setPengali', 'DIGIT_DIAL', 'dialPointer', 'digitAktif',
-    'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget'];
+    'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget', 'rakit-kabel-hit'];
   const ditemukan = sisaTerlarang.filter((nama) => sumberKanvas.includes(nama));
   check('kanvas bebas sisa dial lama/zoom control (penyebab blank klik)', ditemukan.length === 0,
     'ditemukan: ' + ditemukan.join(', '));
   check('kanvas memakai <rotary-value-dial> di kanan bawah',
     sumberKanvas.includes('RotaryValueDial') && sumberKanvas.includes('rakit-dial-baru'));
+  check('kanvas menggambar kabel dengan <multi-kabel-wire> mode tampilan',
+    sumberKanvas.includes('<MultiKabelWire') && sumberKanvas.includes('interactive="false"')
+    && sumberKanvas.includes('titikPointsKabel'));
+  check('panel kabel punya label & pilihan warna (WARNA_KABEL)',
+    sumberKanvas.includes('WARNA_KABEL') && sumberKanvas.includes('rakit-kabel-warna')
+    && sumberKanvas.includes('ubahKabelTerpilih'));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);

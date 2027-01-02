@@ -23,6 +23,7 @@ import '../../../packages/komponen-listrik/control-psu.js';
 import '../../../packages/komponen-listrik/fork-skun-lug.js';
 import '../../../packages/komponen-listrik/three-phase-transformer.js';
 import '../../../packages/komponen-listrik/rotary-value-dial.js';
+import '../../../packages/komponen-listrik/multi-kabel-wire.js';
 
 // Gaya halaman yang sama dengan versi HTML statis.
 import '../../simulasi-statis/simulasi.css';
