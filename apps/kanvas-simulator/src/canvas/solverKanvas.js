@@ -162,7 +162,7 @@ export function buatSolverKanvas(A, NS) {
                 const el = elemenByUid && elemenByUid[inst.uid];
                 if (!el) return;
                 const tag = A.typeOf(el);
-                if (tag.startsWith('abb-mcb') || tag === 'mitsubishi-mccb') {
+                if (tag.startsWith('abb-mcb') || tag === 'mitsubishi-mccb' || tag === 'huyu-rcbo') {
                     if (A.tripBreaker) A.tripBreaker(el);
                     else el.setAttribute('state', 'trip');
                     if (el.isConducting) el.setAttribute('state', 'trip'); // verifikasi terakhir

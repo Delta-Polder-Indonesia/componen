@@ -65,6 +65,7 @@
         'led-bulb-fitting':       { terminal: ['center', 'thread'] },
         'fork-skun-lug':          { terminal: ['fork'] },
         'elcb-rcb':               { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
+        'huyu-rcbo':              { daya: [['1', '2'], ['N1', 'N2']] },
         'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
         'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
     };
@@ -191,6 +192,11 @@
             case 'wall-toggle-switch': return breakerPairContacts(el, 'main');
 
             case 'elcb-rcb': return TERMINALS['elcb-rcb'].daya.map((p, i) => ({
+                id: 'main-' + (i === 0 ? 'L' : 'N'), kind: 'daya', from: p[0], to: p[1],
+                closed: () => !!el.isConducting
+            }));
+
+            case 'huyu-rcbo': return TERMINALS['huyu-rcbo'].daya.map((p, i) => ({
                 id: 'main-' + (i === 0 ? 'L' : 'N'), kind: 'daya', from: p[0], to: p[1],
                 closed: () => !!el.isConducting
             }));

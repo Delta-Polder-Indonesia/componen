@@ -81,6 +81,7 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
 | `<load-lamp>` | Lampu beban (Phase 5) | `Lampu Beban` | `packages/komponen-listrik/load-lamp.js` |
 | `<wall-socket>` | Stopkontak (Phase 5) | `Stopkontak` | `packages/komponen-listrik/wall-socket.js` |
 | `<elcb-rcb>` | ELCB/RCD 30 mA (Phase 5) | `ELCB` | `packages/komponen-listrik/elcb-rcb.js` |
+| `<huyu-rcbo>` | RCBO HUYU EXB3LE-63 C16 (MCB + RCD 30 mA) | `RCBO` | `packages/komponen-listrik/huyu-rcbo.js` |
 | `<emergency-stop>` | E-Stop jamur latching (Phase 5) | `E-Stop` | `packages/komponen-listrik/emergency-stop.js` |
 | `<control-psu>` | PSU kontrol AC→DC (Phase 5) | `PSU Kontrol DC` | `packages/komponen-listrik/control-psu.js` |
 | `<led-bulb-fitting>` | Lampu LED fiting ulir (L/N timbul di bodi) | `Lampu LED` | `packages/komponen-listrik/led-bulb-fitting.js` |

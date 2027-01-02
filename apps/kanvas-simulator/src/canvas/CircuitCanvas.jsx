@@ -165,6 +165,12 @@ const KATALOG = [
         titik: gabungTitik(baris(['in-L', 'in-N'], 0.08), baris(['out-L', 'out-N'], 0.94)),
     },
     {
+        id: 'rcbo', nama: 'RCBO HUYU C16', komponen: RCBO, lebar: 156,
+        atribut: { state: 'off' },
+        terminal: ['1', 'N1', '2', 'N2'],
+        titik: { 1: [0.147, 0.091], N1: [0.442, 0.091], 2: [0.147, 0.791], N2: [0.442, 0.791] },
+    },
+    {
         id: 'estop', nama: 'E-Stop', komponen: EmergencyStop, lebar: 150,
         atribut: { label: 'E-STOP', pressed: 'false' },
         terminal: ['11', '12', '13', '14'],
@@ -262,7 +268,7 @@ function simpanNilaiParam(angka, asal, akhiran) {
 
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
-    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
+    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb', 'rcbo'] },
     { nama: 'Daya & Motor', ids: ['kontaktor', 'tor', 'motor'] },
     { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
     { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
