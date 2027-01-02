@@ -526,6 +526,8 @@ function klikSel(el, sel) {
   check('bentukan kabel (titik draft) disimpan & didahulukan saat menggambar',
     sumberKanvas.includes('titikJalurDraft') && sumberKanvas.includes('wire.titik')
     && sumberKanvas.includes('tengahBentuk'));
+  check('skun di terminal atas kontaktor (13-NO/21-NC/A1) tidak tenggelam (z-index 4 di atas kontaktor)',
+    sumberKanvas.includes('diKontaktorAtas') && sumberKanvas.includes("'13-NO', '21-NC', 'A1'"));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
