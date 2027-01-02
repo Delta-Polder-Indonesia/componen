@@ -425,10 +425,6 @@ export default function CircuitCanvas() {
     const solverKanvasRef = useRef(null);
     const schedulerKanvasRef = useRef(null);
     const dialBaruRef = useRef(null);
-    const skunDialRef = useRef(null);
-    const skunDialDragRef = useRef(null);
-    const [skunDialPos, setSkunDialPos] = useState(null);
-    const [skunDialAngle, setSkunDialAngle] = useState(0);
 
     const byUid = useMemo(() => Object.fromEntries(instances.map((i) => [i.uid, i])), [instances]);
     const terminalTerpakai = useMemo(() => {
@@ -1409,69 +1405,8 @@ export default function CircuitCanvas() {
         setInstances((lama) => lama.map((i) => i.uid === skunTerpilih.uid
             ? { ...i, x: posisi.x, y: posisi.y, rotasi: sudut }
             : i));
-        setSkunDialAngle(sudut);
     };
 
-    useEffect(() => {
-        if (!skunDialAktif || !skunTerpilih) {
-            setSkunDialPos(null);
-            return undefined;
-        }
-        const perbaruiPosisi = () => {
-            const el = wrapRefs.current[skunTerpilih.uid];
-            if (!el) return;
-            const rect = el.getBoundingClientRect();
-            setSkunDialAngle((((skunTerpilih.rotasi || 0) % 360) + 360) % 360);
-            const size = 156;
-            setSkunDialPos({
-                left: Math.max(10, Math.min(window.innerWidth - size - 10, rect.right + 12)),
-                top: Math.max(10, Math.min(window.innerHeight - size - 46, rect.top + rect.height / 2 - size / 2)),
-            });
-        };
-        const raf = requestAnimationFrame(perbaruiPosisi);
-        window.addEventListener('resize', perbaruiPosisi);
-        return () => {
-            cancelAnimationFrame(raf);
-            window.removeEventListener('resize', perbaruiPosisi);
-        };
-    }, [skunDialAktif, skunTerpilih?.uid, instances, zoom, pan]);
-
-    useEffect(() => {
-        const gerak = (e) => {
-            const drag = skunDialDragRef.current;
-            if (!drag || (drag.pointerId !== undefined && e.pointerId !== drag.pointerId)) return;
-            const dx = e.clientX - drag.cx;
-            const dy = e.clientY - drag.cy;
-            const sudut = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-            const indeks = Math.round(sudut / 90) % 4;
-            ubahArahSkun(indeks * 90);
-        };
-        const lepas = (e) => {
-            if (!skunDialDragRef.current) return;
-            if (e.pointerId !== undefined && skunDialDragRef.current.pointerId !== e.pointerId) return;
-            skunDialDragRef.current = null;
-        };
-        window.addEventListener('pointermove', gerak);
-        window.addEventListener('pointerup', lepas);
-        window.addEventListener('pointercancel', lepas);
-        return () => {
-            window.removeEventListener('pointermove', gerak);
-            window.removeEventListener('pointerup', lepas);
-            window.removeEventListener('pointercancel', lepas);
-        };
-    }, [skunTerpilih?.uid, bautSkunTerpilih]);
-
-    const mulaiPutarDialSkun = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const rect = skunDialRef.current?.getBoundingClientRect();
-        if (!rect) return;
-        skunDialDragRef.current = {
-            cx: rect.left + rect.width / 2,
-            cy: rect.top + rect.height / 2,
-            pointerId: e.pointerId,
-        };
-    };
     const teksBar = pesanSim
         || (placingType ? `Menempatkan: ${katalogById[placingType].nama} — klik kanvas untuk menaruh · Esc batal`
             : instTerpilih ? `Mengatur properti: ${instTerpilih.label}`
@@ -1492,11 +1427,13 @@ export default function CircuitCanvas() {
         if (!host) return undefined;
         const handler = (e) => {
             const nilai = e.detail && typeof e.detail.value === 'number' ? e.detail.value : NaN;
-            if (!Number.isNaN(nilai)) ubahNilaiParamTerpilih(nilai);
+            if (Number.isNaN(nilai)) return;
+            if (skunDialAktif) ubahArahSkun(nilai);
+            else ubahNilaiParamTerpilih(nilai);
         };
         host.addEventListener('dial-change', handler);
         return () => host.removeEventListener('dial-change', handler);
-    }, [instTerpilih, paramTerpilih]);
+    }, [instTerpilih, paramTerpilih, skunDialAktif, skunTerpilih, bautSkunTerpilih]);
 
     return (
         <div className={`rakit-app${kiriTerbuka ? '' : ' rakit-kiri-ciut'}`}>
@@ -2075,40 +2012,16 @@ export default function CircuitCanvas() {
                     </div>
                 ) : null}
 
-                {skunDialAktif && skunDialPos ? (
-                    <div
-                        className="rakit-skun-dial"
-                        ref={skunDialRef}
-                        style={{ left: skunDialPos.left, top: skunDialPos.top }}
-                        aria-label="Pengaturan arah skun"
-                        onPointerDown={(e) => e.stopPropagation()}
-                    >
-                        <div className="rakit-skun-dial-ring">
-                            <div className="rakit-skun-dial-orbit" style={{ transform: `rotate(${skunDialAngle}deg)` }}>
-                                <button
-                                    type="button"
-                                    className="rakit-skun-dial-pointer"
-                                    aria-label="Tarik untuk memutar arah skun"
-                                    title="Tarik untuk memutar arah skun"
-                                    onPointerDown={mulaiPutarDialSkun}
-                                ><span /></button>
-                            </div>
-                            <button type="button" className={`rakit-skun-dial-arrow atas${skunDialAngle === 0 ? ' aktif' : ''}`} aria-label="Arah skun ke atas" title="Atas" onClick={() => ubahArahSkun(0)}>↑</button>
-                            <button type="button" className={`rakit-skun-dial-arrow kanan${skunDialAngle === 90 ? ' aktif' : ''}`} aria-label="Arah skun ke kanan" title="Kanan" onClick={() => ubahArahSkun(90)}>→</button>
-                            <button type="button" className={`rakit-skun-dial-arrow bawah${skunDialAngle === 180 ? ' aktif' : ''}`} aria-label="Arah skun ke bawah" title="Bawah" onClick={() => ubahArahSkun(180)}>↓</button>
-                            <button type="button" className={`rakit-skun-dial-arrow kiri${skunDialAngle === 270 ? ' aktif' : ''}`} aria-label="Arah skun ke kiri" title="Kiri" onClick={() => ubahArahSkun(270)}>←</button>
-                            <div className="rakit-skun-dial-center"><span>SKUN</span></div>
-                        </div>
-                        <button type="button" className="rakit-skun-dial-step minus" title="Putar berlawanan arah jarum jam" aria-label="Putar arah skun mundur" onClick={() => ubahArahSkun(skunDialAngle - 90)}>−</button>
-                        <button type="button" className="rakit-skun-dial-step plus" title="Putar searah jarum jam" aria-label="Putar arah skun maju" onClick={() => ubahArahSkun(skunDialAngle + 90)}>+</button>
-                    </div>
-                ) : null}
-
-                {instTerpilih && paramTerpilih ? (
-                    <div className="rakit-dial-baru" aria-label="Penyesuaian nilai komponen" ref={dialBaruRef}>
+                {skunDialAktif || (instTerpilih && paramTerpilih) ? (
+                    <div className="rakit-dial-baru"
+                        aria-label={skunDialAktif ? "Pengaturan arah skun" : "Penyesuaian nilai komponen"}
+                        ref={dialBaruRef}>
                         <RotaryValueDial
-                            value={String(Math.max(0, angkaTerpilih || 0))}
-                            unit={paramTerpilih.satuan || ''}
+                            mode={skunDialAktif ? "direction" : "value"}
+                            value={skunDialAktif
+                                ? String((((skunTerpilih.rotasi || 0) % 360) + 360) % 360)
+                                : String(Math.max(0, angkaTerpilih || 0))}
+                            unit={skunDialAktif ? "°" : (paramTerpilih?.satuan || '')}
                             size="180px"
                         />
                     </div>
