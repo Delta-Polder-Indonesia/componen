@@ -85,6 +85,7 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
 | `<elcb-3p>` | ELCB/RCD 3P 30 mA | `ELCB3P` | `packages/komponen-listrik/elcb-3p.js` |
 | `<elcb-4p>` | ELCB/RCD 4P 30 mA | `ELCB4P` | `packages/komponen-listrik/elcb-4p.js` |
 | `<huyu-rcbo>` | RCBO HUYU EXB3LE-63 C16 (MCB + RCD 30 mA) | `RCBO` | `packages/komponen-listrik/huyu-rcbo.js` |
+| `<busbar-terminal>` | Busbar terminal tembaga 1 batang, 11 baut (warna selongsong bisa diganti seperti kabel) | `BusbarTerminal` | `packages/komponen-listrik/busbar-terminal.js` |
 | `<emergency-stop>` | E-Stop jamur latching (Phase 5) | `E-Stop` | `packages/komponen-listrik/emergency-stop.js` |
 | `<control-psu>` | PSU kontrol AC→DC (Phase 5) | `PSU Kontrol DC` | `packages/komponen-listrik/control-psu.js` |
 | `<led-bulb-fitting>` | Lampu LED fiting ulir (L/N timbul di bodi) | `Lampu LED` | `packages/komponen-listrik/led-bulb-fitting.js` |

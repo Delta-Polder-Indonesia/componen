@@ -16,6 +16,7 @@ import {
     WallSocket,
     ELCB1P, ELCB2P, ELCB3P, ELCB4P,
     RCBO,
+    BusbarTerminal,
     EmergencyStop,
     ControlPSU,
     ForkSkunLug,
@@ -190,6 +191,12 @@ const KATALOG = [
         titik: { 1: [0.147, 0.091], N1: [0.442, 0.091], 2: [0.147, 0.791], N2: [0.442, 0.791] },
     },
     {
+        id: 'busbar', nama: 'Busbar Terminal', komponen: BusbarTerminal, lebar: 54,
+        atribut: { color: 'red' },
+        terminal: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'],
+        titik: { b1: [0.5, 0.06], b2: [0.5, 0.163], b3: [0.5, 0.247], b4: [0.5, 0.332], b5: [0.5, 0.416], b6: [0.5, 0.5], b7: [0.5, 0.584], b8: [0.5, 0.668], b9: [0.5, 0.753], b10: [0.5, 0.837], b11: [0.5, 0.941] },
+    },
+    {
         id: 'estop', nama: 'E-Stop', komponen: EmergencyStop, lebar: 150,
         atribut: { label: 'E-STOP', pressed: 'false' },
         terminal: ['11', '12', '13', '14'],
@@ -290,7 +297,7 @@ function simpanNilaiParam(angka, asal, akhiran) {
 
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
-    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb-1p', 'elcb-2p', 'elcb-3p', 'elcb-4p', 'rcbo'] },
+    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb-1p', 'elcb-2p', 'elcb-3p', 'elcb-4p', 'rcbo', 'busbar'] },
     { nama: 'Daya & Motor', ids: ['kontaktor', 'tor', 'motor'] },
     { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
     { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
@@ -1987,6 +1994,24 @@ export default function CircuitCanvas() {
                                     </div>
                                 </div>
                             ) : null}
+                            {instTerpilih.typeId === 'busbar' ? (
+                                <div className="rakit-prop-row">
+                                    <span className="rakit-prop-nama">Warna busbar</span>
+                                    <span className="rakit-kabel-warna">
+                                        {WARNA_KABEL.map((warna) => (
+                                            <button
+                                                key={warna.id}
+                                                type="button"
+                                                className={`rakit-kabel-warna-btn${(instTerpilih.atribut.color || 'red') === warna.id ? ' aktif' : ''}`}
+                                                title={warna.nama}
+                                                aria-label={`Warna busbar ${warna.nama}`}
+                                                style={{ background: warna.swatch }}
+                                                onClick={() => ubahAtribut(instTerpilih.uid, 'color', warna.id)}
+                                            />
+                                        ))}
+                                    </span>
+                                </div>
+                            ) : null}
                             {paramTerpilih ? (
                                 <div className="rakit-prop-row rakit-prop-row-aktif">
                                     <span className="rakit-prop-nama">{paramTerpilih.kunci}</span>
@@ -2003,7 +2028,7 @@ export default function CircuitCanvas() {
                                 </div>
                             ) : null}
                             {Object.entries(instTerpilih.atribut)
-                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform')
+                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform' && !(instTerpilih.typeId === 'busbar' && nama === 'color'))
                                 .map(([nama, nilai]) => (
                                     <div key={nama} className="rakit-prop-row">
                                         <span className="rakit-prop-nama">{nama}</span>
