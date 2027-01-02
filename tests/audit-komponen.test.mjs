@@ -511,104 +511,22 @@ function klikSel(el, sel) {
     && srcKanvasLampu.includes("'lampu-run': ['lit']"));
 }
 {
-  // Mode pratinjau solver (di luar Simulation): lampu LIVE mengikuti arus
-  // dari topologi kabel — seperti meter asli — tetapi perangkat berat
-  // (motor, koil kontaktor) tidak bergerak dan pengaman tidak pernah trip.
-  const { buatSolverKanvas: buatSolverPratinjau } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
-  const solverPr = buatSolverPratinjau(A, window.NetlistSolver);
-  const rkPr = (s) => `${s.uid}|${s.terminal}`;
-  const WPr = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
-
-  // Rantai trafo -> meter -> LED/pilot langsung ke output meter (image-18).
-  const prTr = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
-  const prMet = buat('pln-kwh-meter', { kwh: '45.80', state: 'on', 'load-watt': '0', 'solver-driven': 'true' });
-  const prLed = buat('led-bulb-fitting', { watt: '9W', state: 'off' });
-  const prPilot = buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' });
-  await tick();
-  const instPr = [
-    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
-    { uid: 'meter', terminals: ['1', '2', '3', '4'] },
-    { uid: 'led', terminals: ['center', 'thread'] },
-    { uid: 'pilot', terminals: ['X1', 'X2'] },
-  ];
-  const elsPr = { trafo: prTr, meter: prMet, led: prLed, pilot: prPilot };
-  const wiresPr = [
-    WPr('p1', 'trafo', 'R', 'meter', '1'), WPr('p2', 'trafo', 'N', 'meter', '3'),
-    WPr('p3', 'meter', '2', 'led', 'center'), WPr('p4', 'meter', '4', 'led', 'thread'),
-    WPr('p5', 'meter', '2', 'pilot', 'X1'), WPr('p6', 'meter', '4', 'pilot', 'X2'),
-  ];
-  const pratinjau = (wires, now) => solverPr.solve({
-    instances: instPr, wires, elemenByUid: elsPr, resolveKunci: rkPr, now, pratinjau: true,
-  });
-  pratinjau(wiresPr, 7000000);
-  check('pratinjau: LED langsung ke output meter menyala (meter 220V)',
-    prLed.isLit === true && prMet.isPowered === true && prMet.supplyVoltage === 220,
-    `lit=${prLed.isLit} powered=${prMet.isPowered} V=${prMet.supplyVoltage}`);
-  check('pratinjau: pilot lamp ikut menyala live', prPilot.lit === true);
-  pratinjau(wiresPr.slice(0, 2), 7000100);
-  check('pratinjau: kabel output dilepas -> LED & pilot padam lagi',
-    prLed.isLit === false && prPilot.lit === false);
-  pratinjau(wiresPr, 7000200);
-
-  // Korslet: pratinjau TIDAK men-trip pengaman; solve biasa tetap trip.
-  const prMcb = buat('abb-mcb', { rating: 'C 16A', state: 'on' }); await tick();
-  const instKors = [
-    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
-    { uid: 'mcb', terminals: ['line', 'load'] },
-  ];
-  const wiresKors = [WPr('k1', 'trafo', 'R', 'mcb', 'line'), WPr('k2', 'mcb', 'load', 'trafo', 'N')];
-  solverPr.solve({
-    instances: instKors, wires: wiresKors, elemenByUid: { trafo: prTr, mcb: prMcb },
-    resolveKunci: rkPr, now: 7000300, pratinjau: true,
-  });
-  check('pratinjau: korslet tidak men-trip MCB', prMcb.isConducting === true,
-    `state=${prMcb.getAttribute('state')}`);
-  solverPr.solve({
-    instances: instKors, wires: wiresKors, elemenByUid: { trafo: prTr, mcb: prMcb },
-    resolveKunci: rkPr, now: 7000350,
-  }); await tick();
-  check('solve biasa: korslet yang sama men-trip MCB (sensitivitas)', prMcb.isConducting === false,
-    `state=${prMcb.getAttribute('state')}`);
-
-  // Motor & koil kontaktor: diam di pratinjau, bergerak di solve biasa.
-  const prMotor = buat('three-phase-motor', { power: '5.5 kW', rpm: '1450', state: 'stop', connection: 'star', color: 'blue' });
-  const prKm = buat('schneider-contactor', { model: 'LC1D32', state: 'off' });
-  await tick();
-  const instBerat = [
-    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
-    { uid: 'motor', terminals: ['U1', 'V1', 'W1', 'U2', 'V2', 'W2'] },
-    { uid: 'km', terminals: ['1-L1', '3-L2', '5-L3', '13-NO', '14-NO', '21-NC', '22-NC', '2-T1', '4-T2', '6-T3', 'A1', 'A2'] },
-  ];
-  const elsBerat = { trafo: prTr, motor: prMotor, km: prKm };
-  const wiresBerat = [
-    WPr('b1', 'trafo', 'R', 'motor', 'U1'), WPr('b2', 'trafo', 'S', 'motor', 'V1'), WPr('b3', 'trafo', 'T', 'motor', 'W1'),
-    WPr('b4', 'trafo', 'R', 'km', 'A1'), WPr('b5', 'trafo', 'N', 'km', 'A2'),
-  ];
-  solverPr.solve({
-    instances: instBerat, wires: wiresBerat, elemenByUid: elsBerat,
-    resolveKunci: rkPr, now: 7000400, pratinjau: true,
-  });
-  check('pratinjau: motor tidak berputar & kontaktor tidak ON',
-    prMotor.state === 'stop' && prKm.state === 'off',
-    `motor=${prMotor.state} km=${prKm.state}`);
-  solverPr.solve({
-    instances: instBerat, wires: wiresBerat, elemenByUid: elsBerat,
-    resolveKunci: rkPr, now: 7000450,
-  }); await tick();
-  check('solve biasa: motor forward & kontaktor ON (sensitivitas)',
-    prMotor.state === 'forward' && prKm.state === 'on',
-    `motor=${prMotor.state} km=${prKm.state}`);
-
-  // Penjaga sumber kanvas: pratinjau live terpasang di sinkron meter,
-  // lampu tidak lagi dipaksa padam saat Simulation berhenti, dan snap
-  // skun punya cadangan terminalDiBodi.
-  const srcPratinjau = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
-  check('kanvas: lampu live via pratinjau di sinkronMeterCanvas',
-    srcPratinjau.includes('pratinjau: true') && srcPratinjau.includes('sinkronMeterCanvas'));
-  check('kanvas: matikanOutputSim tidak lagi memaksa lampu padam',
-    !srcPratinjau.includes("tag === 'led-bulb-fitting' && host.isLit"));
-  check('kanvas: snap skun punya cadangan terminalDiBodi',
-    srcPratinjau.includes('function terminalDiBodi'));
+  // Perilaku lampu dikembalikan seperti semula (keputusan pengguna):
+  // lampu hanya hidup saat Simulation berjalan — digerakkan solver dari
+  // tombol play. Di luar Simulation hanya tampilan meter yang live
+  // mengikuti kabel; matikanOutputSim memadamkan lampu/results.
+  // Cadangan snap terminalDiBodi dari perubahan sebelumnya dipertahankan.
+  const srcKembali = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('kanvas: tidak ada mode pratinjau lampu (lampu hanya saat Simulation)',
+    !srcKembali.includes('pratinjau: true'));
+  check('kanvas: matikanOutputSim kembali memadamkan lampu saat berhenti',
+    srcKembali.includes("tag === 'led-bulb-fitting' && host.isLit")
+    && srcKembali.includes("tag === 'industrial-pilot-lamp' || tag === 'load-lamp'"));
+  check('kanvas: cadangan snap terminalDiBodi dipertahankan',
+    srcKembali.includes('function terminalDiBodi'));
+  const srcSolverKembali = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js'), 'utf8');
+  check('solverKanvas: tidak ada lagi flag pratinjau',
+    !srcSolverKembali.includes('pratinjau'));
 }
 {
   const sk = buat('wall-socket', { label: 'STOPKONTAK', 'load-watt': '1500' }); await tick();

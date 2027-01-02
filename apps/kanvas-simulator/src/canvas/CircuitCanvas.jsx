@@ -671,34 +671,12 @@ export default function CircuitCanvas() {
             const el = elemenByUid[uid];
             if (el && A.driveMeterSupply) A.driveMeterSupply(el, info);
         });
-        // Lampu ikut LIVE seperti meter asli: di luar mode Simulation
-        // energisasi dihitung dari topologi kabel apa adanya (mode
-        // pratinjau solver — hanya lampu + angka watt meter yang
-        // digerakkan; kontaktor/motor/pengaman tidak berubah). Lampu
-        // menyala begitu rangkaiannya tersambung benar dan padam bila
-        // kabel dilepas, tanpa perlu menekan Simulation.
-        if (!jalanRef.current) {
-            const NS = window.NetlistSolver;
-            if (NS) {
-                try {
-                    ambilSolver(A, NS).solve({
-                        instances: instSiap,
-                        wires: wiresRef.current,
-                        elemenByUid,
-                        resolveKunci: kunciListrikRef.current,
-                        now: Date.now(),
-                        pratinjau: true,
-                    });
-                } catch (e) { /* pratinjau kosmetik; solve Simulation tetap otoritatif */ }
-            }
-        }
     }, []);
 
-    // Output berat yang digerakkan solver dibersihkan saat simulasi
-    // dimatikan (motor/kontaktor/timer berhenti). Lampu SENGAJA tidak
-    // dipadamkan paksa: sinkronMeterCanvas menghitungnya live dari
-    // topologi kabel lewat mode pratinjau — menyala hanya bila dialiri
-    // arus, padam bila kabelnya dilepas, seperti perangkat asli.
+    // Output yang digerakkan solver dibersihkan saat simulasi dimatikan,
+    // supaya motor/lampu tidak tetap "hidup" di mode penyuntingan.
+    // Lampu hanya menyala saat Simulation berjalan (digerakkan solver);
+    // hanya tampilan meter yang live mengikuti kabel kapan pun.
     function matikanOutputSim() {
         const A = window.SimAdapter;
         if (!A) return;
@@ -709,6 +687,8 @@ export default function CircuitCanvas() {
             if (tag === 'schneider-contactor') A.syncContactorEnergize(host, false);
             else if (tag === 'omron-timer-h3y2') A.syncTimerEnergize(host, false);
             else if (tag === 'three-phase-motor') A.driveMotor(host, 'stop');
+            else if (tag === 'industrial-pilot-lamp' || tag === 'load-lamp') A.driveLamp(host, false);
+            else if (tag === 'led-bulb-fitting' && host.isLit) host.state = 'off';
         });
     }
 
@@ -736,8 +716,9 @@ export default function CircuitCanvas() {
     }, [jalan, instances, wires, solveKanvas, sinkronMeterCanvas]);
 
     // Komponen di-toggle saat mode edit (trafo, meter, saklar, pengaman,
-    // e-stop, tombol, PSU): meter & lampu ikut padam/hidup live karena
+    // e-stop, tombol, PSU): tampilan meter ikut padam/hidup live karena
     // sinkronMeterCanvas selalu menghitung ulang dari topologi kabel.
+    // (Lampu tetap hanya hidup saat Simulation berjalan.)
     useEffect(() => {
         const board = boardRef.current;
         const pemicu = () => sinkronMeterCanvas();

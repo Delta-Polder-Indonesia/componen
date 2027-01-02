@@ -165,14 +165,8 @@ export function buatSolverKanvas(A, NS) {
     // uid pengaman -> timestamp overload arus mulai terdeteksi (trip termal).
     const overloadMcbSejak = new Map();
 
-    function solve({ instances, wires, elemenByUid, resolveKunci, now, pratinjau }) {
+    function solve({ instances, wires, elemenByUid, resolveKunci, now }) {
         const tNow = typeof now === 'number' ? now : Date.now();
-        // Mode pratinjau (di luar Simulation): hitung energisasi dari
-        // topologi kabel APA ADANYA dan gerakkan HANYA lampu (LED/pilot)
-        // + tampilan meter — seperti rangkaian asli yang dialiri arus.
-        // Koil kontaktor/timer TIDAK diterapkan, motor tidak diputar,
-        // dan pengaman tidak pernah trip dalam mode ini.
-        const preview = !!pratinjau;
         const nets = {};
         const sources = [];
         const pastikanNet = (kunci) => {
@@ -233,7 +227,7 @@ export function buatSolverKanvas(A, NS) {
                             a: inst.uid + '|' + c.from,
                             b: inst.uid + '|' + c.to,
                             isOn: () => !!c.closed(),
-                            apply: preview ? () => {} : (on) => {
+                            apply: (on) => {
                                 if (tag === 'schneider-contactor') A.syncContactorEnergize(el, on);
                                 else A.syncTimerEnergize(el, on);
                             },
@@ -327,7 +321,7 @@ export function buatSolverKanvas(A, NS) {
         // SEBELUM solve ulang (sesudah trip korsletnya hilang dari hasil)
         // — inilah penyebab #2 efek merah.
         const kabelShort = new Set();
-        if (!preview && hasil.shorts && hasil.shorts.length) {
+        if (hasil.shorts && hasil.shorts.length) {
             const idKabelUser = new Set((wires || []).map((w) => w.id));
             hasil.shorts.forEach((g) => {
                 (g.links || []).forEach((lid) => {
@@ -373,8 +367,7 @@ export function buatSolverKanvas(A, NS) {
                 const on = !!res.energized;
                 if (ld.jenis === 'motor') {
                     // Arah putar manual pengguna dipertahankan bila ia memilih reverse.
-                    // Pratinjau tidak memutar motor (hanya lampu yang live).
-                    if (!preview) A.driveMotor(ld.el, on ? (ld.el.state === 'reverse' ? 'reverse' : 'forward') : 'stop');
+                    A.driveMotor(ld.el, on ? (ld.el.state === 'reverse' ? 'reverse' : 'forward') : 'stop');
                     if (on) {
                         motorWatt += A.motorPowerWatt ? A.motorPowerWatt(ld.el) : 0;
                         bagian.push('motor jalan');
@@ -471,7 +464,6 @@ export function buatSolverKanvas(A, NS) {
 
         let out = terapkanOutput(hasil);
 
-        if (!preview) {
         // 5) TOR beban lebih otomatis (jeda termal 2,5 detik).
         const arusMotor = A.motorCurrentAmp ? A.motorCurrentAmp(out.motorWatt) : 0;
         let torTripBaru = false;
@@ -497,13 +489,12 @@ export function buatSolverKanvas(A, NS) {
             hasil = NS.solve(nl);
             out = terapkanOutput(hasil);
         }
-        }
 
         // 5b) MCB/MCCB/RCBO beban lebih: trip bila arus yang lewat
         // melebihi rating pengamannya. >5x rating trip magnetik
         // seketika; selebihnya trip termal sesudah 1 detik menerus.
         // ELCB tidak ikut: ia RCCB murni tanpa proteksi arus lebih.
-        if (!preview) {
+        {
             const { arusKontak } = hitungArus(hasil);
             const namaTripArus = [];
             (instances || []).forEach((inst) => {
