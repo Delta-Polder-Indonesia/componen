@@ -1,5 +1,7 @@
 // <fork-skun-lug> — skun kabel garpu-Y (fork/spade terminal) berinsulasi.
-// Garpu logamnya punya data-terminal="fork" sebagai titik sambung kanvas.
+// Garpu logamnya punya data-terminal="fork" sebagai titik tempel ke baut.
+// Kabel kanvas berjangkar di bibir barrel (data-anchor="kabel") — skun
+// menjadi jembatan: kabel masuk barrel, garpu logam menjepit ke baut.
 // Atribut: color ("yellow"|"black"|"blue"|"red" atau hex), size
 // ("large"|"medium"|"small"), angle (derajat), width.
 class ForkSkunLug extends HTMLElement {
@@ -230,10 +232,12 @@ class ForkSkunLug extends HTMLElement {
                       fill="url(#sleeveGrad_${uid})" stroke="${pal.rim}" stroke-width="1" />
 
                 <!-- Bibir lubang masuk kabel di bagian atas selongsong (3D Rim & Inner Cavity) -->
-                <ellipse cx="${cx}" cy="${sleeveTopY}" rx="${topHalfW}" ry="5.5"
-                         fill="${pal.dark}" stroke="${pal.rim}" stroke-width="1" />
-                <ellipse cx="${cx}" cy="${sleeveTopY + 0.5}" rx="${topHalfW - 4.5}" ry="3.2"
-                         fill="${pal.hole}" />
+                <g data-anchor="kabel">
+                    <ellipse cx="${cx}" cy="${sleeveTopY}" rx="${topHalfW}" ry="5.5"
+                             fill="${pal.dark}" stroke="${pal.rim}" stroke-width="1" />
+                    <ellipse cx="${cx}" cy="${sleeveTopY + 0.5}" rx="${topHalfW - 4.5}" ry="3.2"
+                             fill="${pal.hole}" />
+                </g>
 
                 <!-- Cincin lipatan kerah bawah selongsong (menjepit laras logam) -->
                 <path d="M ${cx - botHalfW + 1} ${sleeveBotY - 6}
