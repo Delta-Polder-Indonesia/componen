@@ -499,6 +499,10 @@ export default function CircuitCanvas() {
             setPesan('Penyambungan kabel dibatalkan.');
             return;
         }
+        if (!byUid[tujuan.uid]?.typeId.startsWith('skun-')) {
+            setPesan('Kabel harus lewat skun: pasang skun pada baut tujuan dulu, lalu sambungkan ke skunnya.');
+            return;
+        }
         setWires((lama) => {
             const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
             const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
@@ -509,24 +513,24 @@ export default function CircuitCanvas() {
         setPending(null);
     }
 
+    // Mengembalikan true bila tekanan sudah ditangani (menyelesaikan/
+    // membatalkan kabel yang sedang keluar). Tanpa pending, tekanan pada
+    // baut TIDAK memulai kabel — kabel hanya keluar lewat klik dua kali
+    // pada skun; klik satu kali berarti menggeser komponen/skunnya.
     function tekanSekrup(uid, terminal) {
-        const sama = pending?.uid === uid && pending?.terminal === terminal;
-        if (pending && sama) {
+        if (!pending) return false;
+        const sama = pending.uid === uid && pending.terminal === terminal;
+        if (sama) {
             setPending(null);
             setPesan('Penyambungan kabel dibatalkan.');
             suppressScrewClickRef.current = true;
             kabelSeretRef.current = false;
-            return;
+            return true;
         }
-        if (pending) {
-            selesaikanKabel(uid, terminal);
-            suppressScrewClickRef.current = true;
-            kabelSeretRef.current = false;
-            return;
-        }
-        setPending(resolveTujuan(uid, terminal));
+        selesaikanKabel(uid, terminal);
         suppressScrewClickRef.current = true;
-        kabelSeretRef.current = true;
+        kabelSeretRef.current = false;
+        return true;
     }
 
     function lepasSekrup(uid, terminal) {
@@ -549,8 +553,12 @@ export default function CircuitCanvas() {
     function klikTerminal(uid, terminal) {
         const tujuan = resolveTujuan(uid, terminal);
         if (!pending) {
+            if (!byUid[tujuan.uid]?.typeId.startsWith('skun-')) {
+                setPesan('Tidak bisa langsung ke baut. Pasang skun pada baut itu dulu, lalu sambungkan kabel ke skun.');
+                return;
+            }
             setPending(tujuan);
-            setPesan(`Kabel dimulai dari ${namaSambungan(tujuan)}. Sekarang klik lubang sekrup tujuan.`);
+            setPesan(`Kabel dimulai dari ${namaSambungan(tujuan)}. Sekarang klik garpu skun tujuan.`);
             return;
         }
         if (pending.uid === uid && pending.terminal === terminal) {
@@ -1179,7 +1187,11 @@ export default function CircuitCanvas() {
                                         setTerpilih(inst.uid);
                                         const term = terminalDariEvent(e, inst);
                                         if (term) {
-                                            tekanSekrup(inst.uid, term);
+                                            // Klik 1x pada baut: bila kabel sedang keluar,
+                                            // tekanan ini menyelesaikannya; selain itu
+                                            // berarti menggeser komponen/skunnya.
+                                            if (tekanSekrup(inst.uid, term)) return;
+                                            mulaiGeser(e, inst);
                                             return;
                                         }
                                         if (e.target?.closest?.('button, input, select, textarea, a')) return;
@@ -1194,13 +1206,36 @@ export default function CircuitCanvas() {
                                     onPointerCancel={selesaiGeser}
                                     onClick={(e) => {
                                         const term = terminalDariEvent(e, inst);
-                                        if (!term) return;
+                                        if (!term || !pending) return;
                                         e.stopPropagation();
                                         if (suppressScrewClickRef.current) {
                                             suppressScrewClickRef.current = false;
                                             return;
                                         }
                                         klikTerminal(inst.uid, term);
+                                    }}
+                                    onDoubleClick={(e) => {
+                                        let tujuan = null;
+                                        if (inst.typeId.startsWith('skun-')) {
+                                            tujuan = { uid: inst.uid, terminal: 'fork' };
+                                        } else {
+                                            const term = terminalDariEvent(e, inst);
+                                            if (term) {
+                                                const skun = skunDiTerminal(inst.uid, term);
+                                                if (skun) tujuan = { uid: skun.uid, terminal: 'fork' };
+                                            }
+                                        }
+                                        if (!tujuan) return;
+                                        dragRef.current = null;
+                                        if (!pending) {
+                                            setPending(tujuan);
+                                            setPesan(`Kabel keluar dari ${namaSambungan(tujuan)}. Klik skun tujuan untuk menyambung.`);
+                                        } else if (pending.uid === tujuan.uid && pending.terminal === tujuan.terminal) {
+                                            setPending(null);
+                                            setPesan('Penyambungan kabel dibatalkan.');
+                                        } else {
+                                            selesaikanKabel(tujuan.uid, tujuan.terminal);
+                                        }
                                     }}
                                 >
                                     <span className="rakit-host">
