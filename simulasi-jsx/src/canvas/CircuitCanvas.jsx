@@ -600,9 +600,31 @@ export default function CircuitCanvas() {
                 ny = dekat.y - off.y;
             }
         }
-        setInstances((lama) => lama.map((inst) => (inst.uid === drag.uid
-            ? { ...inst, x: nx, y: ny }
-            : inst)));
+        setInstances((lama) => {
+            const asal = lama.find((i) => i.uid === drag.uid);
+            if (!asal) return lama;
+            const dxGeser = nx - asal.x;
+            const dyGeser = ny - asal.y;
+            const nempel = new Set();
+            if ((dxGeser !== 0 || dyGeser !== 0) && !asal.typeId.startsWith('skun-')) {
+                lama.forEach((inst) => {
+                    if (!inst.typeId.startsWith('skun-')) return;
+                    const offFork = offsetTerminal(inst.uid, inst.typeId, 'fork');
+                    const forkPt = { x: inst.x + offFork.x, y: inst.y + offFork.y };
+                    katalogById[asal.typeId].terminal.forEach((terminal) => {
+                        const offTerm = offsetTerminal(asal.uid, asal.typeId, terminal);
+                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 3 && Math.abs(asal.y + offTerm.y - forkPt.y) < 3) {
+                            nempel.add(inst.uid);
+                        }
+                    });
+                });
+            }
+            return lama.map((inst) => {
+                if (inst.uid === drag.uid) return { ...inst, x: nx, y: ny };
+                if (nempel.has(inst.uid)) return { ...inst, x: inst.x + dxGeser, y: inst.y + dyGeser };
+                return inst;
+            });
+        });
     }
 
     function selesaiGeser() {
