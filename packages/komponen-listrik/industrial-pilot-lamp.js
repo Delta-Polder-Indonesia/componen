@@ -10,7 +10,7 @@
          * Cara integrasi ke rangkaian listrik:
          * - Di logika rangkaian Anda, aktifkan lampu saat terminal X1 dan X2 mendapat tegangan:
          *   document.getElementById('lamp_run').lit = true; // atau .setLit(true)
-         * - Klik langsung pada lensa lampu jika ingin mengetes nyala/padam secara manual.
+         * - Lampu TIDAK bisa diklik manual: menyala hanya bila dialiri arus.
          */
         class IndustrialPilotLamp extends HTMLElement {
             static get observedAttributes() {
@@ -105,11 +105,12 @@
                 const lens = this.shadowRoot.getElementById('lampLens');
                 if (!lens) return;
 
-                // Klik pada lensa lampu untuk uji tes nyala/padam secara manual
+                // Sengaja TIDAK ada klik manual: lampu menyala hanya bila
+                // dialiri arus (lit digerakkan solver). Klik hanya berhenti
+                // menyebar agar tidak mengganggu drag komponen.
                 lens.addEventListener('click', (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    this.lit = !this._lit;
                 });
             }
 
@@ -232,7 +233,7 @@
                         border-radius: 50%;
                         position: relative;
                         overflow: hidden;
-                        cursor: pointer;
+                        cursor: default;
                         background: radial-gradient(circle at 38% 35%, ${pal.offBase} 0%, ${pal.offEdge} 95%);
                         box-shadow: 
                             inset 0 3px 8px rgba(255, 255, 255, 0.25),
@@ -425,7 +426,7 @@
                     <!-- 1. Kepala Bezel Krom & Lensa Pilot Lamp -->
                     <div class="bezel-outer">
                         <div class="bezel-inner-ring">
-                            <div class="lamp-lens" id="lampLens" title="Klik lensa untuk uji nyala/padam lampu">
+                            <div class="lamp-lens" id="lampLens" title="Lampu menyala hanya bila dialiri arus listrik">
                                 <div class="led-core" id="ledCore"></div>
                                 <div class="fresnel-rings"></div>
                                 <div class="glass-glare"></div>

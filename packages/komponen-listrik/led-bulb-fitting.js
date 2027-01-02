@@ -1,9 +1,10 @@
 // <led-bulb-fitting> — lampu LED dengan fiting plafon.
 // Terminal sekrup (data-terminal): "center" = kontak tengah (Fasa/L),
 // "thread" = ulir (Netral/N). Tanda cetak timbul "L" dan "N" menyatu pada
-// bodi plastik fiting di bawah masing-masing baut. Klik bohlam untuk uji
-// ON/OFF manual.
-// Atribut: state ("on"/"off"), watt (label daya), width.
+// bodi plastik fiting di bawah masing-masing baut. Lampu TIDAK bisa
+// dinyalakan manual dengan klik: ia menyala hanya bila solver menyatakan
+// dialiri arus (setter state/lit adalah keluaran solver, bukan saklar).
+// Atribut: state ("on"/"off" — digerakkan solver), watt (label daya), width.
 class LedBulbFitting extends HTMLElement {
     static get observedAttributes() {
         return ['state', 'watt', 'width'];
@@ -81,12 +82,13 @@ class LedBulbFitting extends HTMLElement {
     }
 
     setupEvents() {
-        // Klik bohlam untuk tes nyala/padam secara manual di kanvas
+        // Sengaja TIDAK ada klik manual: lampu menyala hanya bila dialiri
+        // arus (solver/state luar menggerakkan state). Klik hanya berhenti
+        // menyebar agar tidak mengganggu drag komponen.
         const bulbHitbox = this.shadowRoot.getElementById('bulbHitbox');
         if (bulbHitbox) {
             bulbHitbox.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.state = this._state === 'on' ? 'off' : 'on';
             });
         }
     }
@@ -127,9 +129,9 @@ class LedBulbFitting extends HTMLElement {
                 stroke-width: 2.2;
             }
 
-            /* Area klik bohlam untuk tes ON/OFF manual */
+            /* Area bohlam (tanpa klik manual — lampu hanya menyala dari arus) */
             .bulb-clickable {
-                cursor: pointer;
+                cursor: default;
             }
 
             /* Efek Pendaran Cahaya Kuning Hangat saat state="on" */
@@ -261,9 +263,9 @@ class LedBulbFitting extends HTMLElement {
                     <text x="136" y="56" text-anchor="middle" class="molded-mark">N</text>
                 </g>
 
-                <!-- 5. Badan Bohlam LED (Dapat diklik untuk uji ON/OFF manual) -->
+                <!-- 5. Badan Bohlam LED (menyala hanya bila dialiri arus; tanpa klik manual) -->
                 <g class="bulb-clickable" id="bulbHitbox">
-                    <title>Klik lampu LED untuk menguji ON / OFF</title>
+                    <title>Lampu menyala hanya bila dialiri arus listrik</title>
 
                     <!-- Ulir Logam E27 Kecil di Puncak Bohlam -->
                     <rect x="93" y="68" width="34" height="8" rx="1.5" fill="#94a3b8" stroke="#475569" stroke-width="1.2" />

@@ -72,7 +72,10 @@
 
             setupEvents() {
                 const bulb = this.shadowRoot.querySelector('.bulb-zone');
-                if (bulb) bulb.addEventListener('click', (e) => { e.stopPropagation(); this.lit = !this._lit; });
+                // Sengaja TIDAK ada klik manual: lampu menyala hanya bila
+                // dialiri arus (lit digerakkan solver). Klik hanya berhenti
+                // menyebar agar tidak mengganggu drag komponen.
+                if (bulb) bulb.addEventListener('click', (e) => { e.stopPropagation(); });
             }
 
             render() {
@@ -93,7 +96,7 @@
                     }
                     .term-screw::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; margin-top: -1px; background: #4c525b; border-radius: 1px; }
                     .term span { font-size: 9px; font-weight: 700; color: #c9ced6; letter-spacing: .08em; }
-                    .bulb-zone { position: relative; width: 86%; margin: 2px auto 0; cursor: pointer; }
+                    .bulb-zone { position: relative; width: 86%; margin: 2px auto 0; cursor: default; }
                     .halo {
                         position: absolute; left: 50%; top: 46%; width: 150%; aspect-ratio: 1; transform: translate(-50%,-50%);
                         border-radius: 50%; opacity: 0; transition: opacity .15s ease; pointer-events: none;
@@ -126,7 +129,7 @@
                     <div class="term"><div class="term-screw" data-terminal="X1" title="Terminal X1 (fasa masuk)"></div><span>X1</span></div>
                     <div class="term"><div class="term-screw" data-terminal="X2" title="Terminal X2 (netral keluar)"></div><span>X2</span></div>
                 </div>
-                <div class="bulb-zone" title="Klik untuk menyalakan/mematikan (manual)">
+                <div class="bulb-zone" title="Lampu menyala hanya bila dialiri arus listrik">
                     <div class="halo"></div>
                     <div class="bulb"></div>
                 </div>

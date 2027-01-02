@@ -48,6 +48,16 @@ function gabungTitik(...daftar) {
     return Object.assign({}, ...daftar);
 }
 
+// Atribut keadaan lampu yang TIDAK boleh diubah manual dari panel
+// pengaturan: lampu menyala hanya bila dialiri arus (digerakkan solver),
+// tidak ada mode ON/OFF manual seperti saklar.
+const ATRIBUT_LAMPU_MANUAL = {
+    'lampu-beban': ['state'],
+    'lampu-run': ['lit'],
+    'lampu-trip': ['lit'],
+    'lampu-dc': ['lit'],
+};
+
 const KATALOG = [
     {
         id: 'trafo-distribusi', nama: 'Trafo Distribusi 3P', komponen: ThreePhaseTransformer, lebar: 260,
@@ -2212,7 +2222,7 @@ export default function CircuitCanvas() {
                                 </div>
                             ) : null}
                             {Object.entries(instTerpilih.atribut)
-                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform' && !(instTerpilih.typeId === 'busbar' && nama === 'color'))
+                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform' && !(instTerpilih.typeId === 'busbar' && nama === 'color') && !(ATRIBUT_LAMPU_MANUAL[instTerpilih.typeId] || []).includes(nama))
                                 .map(([nama, nilai]) => (
                                     <div key={nama} className="rakit-prop-row">
                                         <span className="rakit-prop-nama">{nama}</span>

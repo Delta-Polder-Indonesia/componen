@@ -482,6 +482,35 @@ function klikSel(el, sel) {
   check('adapter TERMINALS LED terdaftar', !!A.TERMINALS['led-bulb-fitting']);
 }
 {
+  // Lampu TIDAK punya mode ON/OFF manual: klik bohlam tidak boleh
+  // menyalakan (atau memadamkan) lampu — hanya arus/solver yang boleh.
+  const klikDi = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+
+  const ledK = buat('led-bulb-fitting', { state: 'off', watt: '9W' }); await tick();
+  const bohlamLed = ledK.shadowRoot.getElementById('bulbHitbox');
+  klikDi(bohlamLed); await tick();
+  check('klik bohlam LED tidak menyalakan lampu (tanpa mode manual)', ledK.isLit === false && ledK.state === 'off');
+  ledK.lit = true; await tick();
+  klikDi(bohlamLed); await tick();
+  check('klik bohlam LED tidak memadamkan lampu yang dialiri arus', ledK.isLit === true);
+
+  const pilotK = buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' }); await tick();
+  klikDi(pilotK.shadowRoot.getElementById('lampLens')); await tick();
+  check('klik lensa pilot lamp tidak menyalakan lampu (tanpa mode manual)', pilotK.lit === false);
+
+  const bebanK = buat('load-lamp', { watt: '60', label: 'LAMPU' }); await tick();
+  klikDi(bebanK.shadowRoot.querySelector('.bulb-zone')); await tick();
+  check('klik bohlam load-lamp tidak menyalakan lampu (tanpa mode manual)', bebanK.lit === false);
+
+  // Panel pengaturan kanvas juga tidak boleh mengekspos state/lit lampu
+  // sebagai bidang edit manual.
+  const srcKanvasLampu = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('panel kanvas menyembunyikan atribut manual lampu (state/lit)',
+    srcKanvasLampu.includes('ATRIBUT_LAMPU_MANUAL')
+    && srcKanvasLampu.includes("'lampu-beban': ['state']")
+    && srcKanvasLampu.includes("'lampu-run': ['lit']"));
+}
+{
   const sk = buat('wall-socket', { label: 'STOPKONTAK', 'load-watt': '1500' }); await tick();
   check('Stopkontak loadWatt 1500 (komponen + adapter)', sk.loadWatt === 1500 && A.loadWattOf(sk) === 1500);
 }
