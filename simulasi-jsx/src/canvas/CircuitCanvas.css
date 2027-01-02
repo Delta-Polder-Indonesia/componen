@@ -379,7 +379,7 @@
     min-width: 0;
     min-height: 0;
     display: flex;
-    background: #0b0e13;
+    background: #ffffff;
 }
 
 .rakit-canvas-wrap {
@@ -388,6 +388,7 @@
     overflow: hidden;
     position: relative;
     touch-action: none;
+    background: #ffffff;
 }
 
 .rakit-canvas-wrap.menempatkan {
@@ -399,14 +400,16 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 1500px;
-    height: 950px;
+    width: 12000px;
+    height: 12000px;
     transform-origin: 0 0;
-    background-color: #11141a;
+    background-color: #ffffff;
+    /* Grid titik 20px + garis utama 100px, sama seperti drawGrid referensi. */
     background-image:
-        linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
-    background-size: 30px 30px;
+        radial-gradient(circle, #c5c9d0 1px, transparent 1.6px),
+        linear-gradient(#eceef1 1px, transparent 1px),
+        linear-gradient(90deg, #eceef1 1px, transparent 1px);
+    background-size: 20px 20px, 100px 100px, 100px 100px;
     touch-action: none;
     cursor: grab;
 }
@@ -483,8 +486,8 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 1500px;
-    height: 950px;
+    width: 12000px;
+    height: 12000px;
     overflow: visible;
     pointer-events: none;
     z-index: 3;
@@ -511,8 +514,9 @@
 }
 
 .rakit-komponen.terpilih {
-    border-color: var(--warn);
-    background: rgba(255, 179, 64, .08);
+    border: 1px dashed #c2410c;
+    border-radius: 2px;
+    background: transparent;
 }
 
 .rakit-terminal {
