@@ -4,7 +4,7 @@
 > Hasil akhir: **BISA dipakai sebagai material komponen simulasi instalasi listrik** —
 > semua file sudah Web Component mandiri yang memancarkan event dan bisa diatur dari luar.
 > Yang belum ada adalah *lapisan penghubungnya* (solver rangkaian + halaman panel),
-> bukan komponennya. Bukti konsepnya sudah dibuat di `simulasi/` (lihat `docs/RENCANA-SIMULASI.md`).
+> bukan komponennya. Bukti konsepnya sudah dibuat di `apps/simulasi-statis/` (lihat `docs/RENCANA-SIMULASI.md`).
 
 ---
 
@@ -67,7 +67,7 @@ Catatan pasangan kontak yang sudah benar secara listrik di dalam komponen:
 
 1. **Repo belum berbentuk library.** File tanpa ekstensi, nama berisi spasi, satu-satunya folder
    bernama `Thermal Overload Relay ` (dengan spasi ujung). Tidak bisa di-`<script src>` apa adanya;
-   URL & tooling akan sering merepotkan. → Phase 0: ekstrak `<script>` ke `components/<tag>.js`
+   URL & tooling akan sering merepotkan. → Phase 0: ekstrak `<script>` ke `packages/komponen-listrik/<tag>.js`
    (sudah dibuatkan tool-nya: `tools/extract-components.py`, hasilnya terbukti `node --check` bersih),
    dan/atau rename demo menjadi `*.html`.
 2. **Tidak ada README/index.** Orang baru tidak tahu daftar tag/atribut/event tanpa membedah 8.000 baris.
@@ -88,7 +88,7 @@ Catatan pasangan kontak yang sudah benar secara listrik di dalam komponen:
    `<pln-kwh-meter>.state`, dan `<industrial-pilot-lamp>.lit` yang setter-nya ikut memancarkan event.
    → Adapter simulator wajib: (a) menggerakkan kontaktor lewat `energize(bool)` (bukan `state=`),
    dan (b) mengamati perubahan atribut `state` MCB/MCCB lewat `MutationObserver` atau memanggil
-   evaluasi manual setelah set dari program. PoC di `simulasi/simulasi.js` memakai cara (b).
+   evaluasi manual setelah set dari program. PoC di `apps/simulasi-statis/simulasi.js` memakai cara (b).
 6. **Nama terminal tidak seragam & sebagian tak terjangkau**:
    timer memakai nomor soket (`1 4 5 8 9 12 13 14`), meter hanya `1..4`, TOR terminal atas
    (`1L1 3L2 5L3`) tidak punya `data-terminal` sehingga *snap* kabel tidak bisa menemukannya,
@@ -147,7 +147,7 @@ Untuk **DOL starter 3-phase**, material yang ada sudah nyaris lengkap. Yang belu
 ## 5. Rekomendasi struktur repo ke depan
 
 ```
-components/*.js            hasil extract (sudah ada, digenerate tools/extract-components.py)
+packages/komponen-listrik/*.js            hasil extract (sudah ada, digenerate tools/extract-components.py)
 simulasi/                  halaman panel + solver per skenario (PoC DOL ada di sini)
 docs/AUDIT.md              dokumen ini
 docs/RENCANA-SIMULASI.md   rencana kerja bertahap + kriteria penerimaan

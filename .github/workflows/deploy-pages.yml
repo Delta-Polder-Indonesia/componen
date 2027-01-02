@@ -26,14 +26,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: simulasi-jsx/package-lock.json
+          cache-dependency-path: apps/kanvas-simulator/package-lock.json
 
       - name: Install dependensi
-        working-directory: simulasi-jsx
+        working-directory: apps/kanvas-simulator
         run: npm ci
 
       - name: Build untuk GitHub Pages
-        working-directory: simulasi-jsx
+        working-directory: apps/kanvas-simulator
         run: npm run build -- --base=/${{ github.event.repository.name }}/
 
       - name: Setup Pages
@@ -42,7 +42,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: simulasi-jsx/dist
+          path: apps/kanvas-simulator/dist
 
   deploy:
     environment:

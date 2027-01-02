@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: simulasi-jsx/package-lock.json
+          cache-dependency-path: apps/kanvas-simulator/package-lock.json
 
       - name: Install dependensi root
         run: npm ci
@@ -49,18 +49,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: simulasi-jsx/package-lock.json
+          cache-dependency-path: apps/kanvas-simulator/package-lock.json
 
       - name: Install dependensi aplikasi kanvas
-        working-directory: simulasi-jsx
+        working-directory: apps/kanvas-simulator
         run: npm ci
 
       - name: npm run build
-        working-directory: simulasi-jsx
+        working-directory: apps/kanvas-simulator
         run: npm run build
 
       - name: Pastikan hasil build terbit
-        run: test -f simulasi-jsx/dist/index.html
+        run: test -f apps/kanvas-simulator/dist/index.html
 
       - name: Validasi sintaks semua JS komponen & simulasi
         run: |

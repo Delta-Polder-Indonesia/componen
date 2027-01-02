@@ -20,7 +20,7 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pagePath = resolve(rootDir, 'simulasi/index.html');
+const pagePath = resolve(rootDir, 'apps/simulasi-statis/index.html');
 const url = pathToFileURL(pagePath).href;
 
 const errors = [];
