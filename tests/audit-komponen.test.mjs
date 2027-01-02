@@ -16,7 +16,7 @@
  *  - Fork skun (terminal+jangkar), trafo 3P (terminal, klik tangki, TERMINALS)
  *  - Integrasi: DOL halaman statis (START/seal-in/STOP) + TOR overload otomatis
  *  - Solver kanvas bebas (solverKanvas.js): DOL rakitan, seal-in, overload TOR,
- *    korslet R-N -> pengaman trip, trafo sebagai sumber
+ *    korslet R-N -> pengaman trip, trafo sebagai sumber, meter disuplai trafo
  *
  * Jalankan: node tests/audit-komponen.test.mjs  (exit 1 bila ada FAIL)
  */
@@ -639,6 +639,68 @@ function klikSel(el, sel) {
   tr.state = 'off'; await tick();
   solver.solve({ instances: inst, wires: wires2, elemenByUid: { trafo: tr, pl2: pl }, resolveKunci, now: 2000100 });
   check('solverKanvas trafo OFF: pilot padam', pl.lit === false);
+}
+{
+  // Meter PLN disuplai trafo: padam tanpa sumber/salah kabel, membaca V/Hz bila benar.
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const tr = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
+  const met = buat('pln-kwh-meter', { kwh: '45.80', state: 'on', 'load-watt': '0' });
+  const led = buat('led-bulb-fitting', { watt: '9W', state: 'off' });
+  await tick();
+  const inst = [
+    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
+    { uid: 'meter', terminals: ['1', '2', '3', '4'] },
+    { uid: 'led', terminals: ['center', 'thread'] },
+  ];
+  const els = { trafo: tr, meter: met, led };
+  const rk = (s) => `${s.uid}|${s.terminal}`;
+  const W = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
+  const kabelBenar = [
+    W('m1', 'trafo', 'R', 'meter', '1'), W('m2', 'trafo', 'N', 'meter', '3'),
+    W('m3', 'meter', '2', 'led', 'center'), W('m4', 'meter', '4', 'led', 'thread'),
+  ];
+  const jalankan = (wires) => solver.solve({ instances: inst, wires, elemenByUid: els, resolveKunci: rk, now: 3000000 });
+  const lcdMain = () => met.shadowRoot.getElementById('lcdMain')?.textContent;
+  const ledPowerNyala = () => met.shadowRoot.getElementById('ledPower')?.classList.contains('on');
+
+  jalankan(kabelBenar); await tick();
+  check('trafo->meter benar: meter hidup, baca 220V/50Hz, LED beban menyala',
+    met.isPowered === true && met.supplyVoltage === 220 && met.supplyHz === 50
+    && led.isLit === true && met.loadWatt === 9 && ledPowerNyala() === true,
+    `powered=${met.isPowered} V=${met.supplyVoltage} Hz=${met.supplyHz} lit=${led.isLit} W=${met.loadWatt}`);
+
+  tr.state = 'off'; await tick();
+  jalankan(kabelBenar); await tick();
+  check('trafo OFF: meter padam total (LCD kosong, LED mati), beban mati',
+    met.isPowered === false && lcdMain() === '' && ledPowerNyala() === false && led.isLit === false,
+    `powered=${met.isPowered} lcd=${JSON.stringify(lcdMain())} lit=${led.isLit}`);
+  tr.state = 'on'; await tick();
+
+  const kabelSalah = [
+    W('m1', 'trafo', 'N', 'meter', '1'), W('m2', 'trafo', 'R', 'meter', '3'),
+    W('m3', 'meter', '2', 'led', 'center'), W('m4', 'meter', '4', 'led', 'thread'),
+  ];
+  jalankan(kabelSalah); await tick();
+  check('polaritas tertukar (N di L-IN): meter padam, beban mati',
+    met.isPowered === false && led.isLit === false, `powered=${met.isPowered} lit=${led.isLit}`);
+
+  jalankan(kabelBenar); await tick();
+  met.state = 'off'; await tick();
+  jalankan(kabelBenar); await tick();
+  check('meter OFF (relay buka) tapi tersuplai: LCD OFF, beban mati',
+    met.isPowered === true && led.isLit === false && lcdMain() === 'OFF',
+    `powered=${met.isPowered} lcd=${JSON.stringify(lcdMain())}`);
+  met.state = 'on'; await tick();
+  jalankan(kabelBenar); await tick();
+  check('meter ON lagi: beban menyala kembali', led.isLit === true && met.loadWatt === 9);
+
+  // Berdiri sendiri tanpa trafo (mode lama preset): tetap sumber langsung.
+  const kabelMandiri = [W('x1', 'meter', '2', 'led', 'center'), W('x2', 'meter', '4', 'led', 'thread')];
+  jalankan(kabelMandiri); await tick();
+  check('meter mandiri (tanpa trafo): tetap menyuplai beban + bacaan 220V/50Hz',
+    led.isLit === true && met.isPowered === true && met.supplyVoltage === 220 && met.supplyHz === 50,
+    `lit=${led.isLit} W=${met.loadWatt}`);
 }
 
 // ---- Multi kabel wire (kabel berisolasi antar terminal/skun) ----

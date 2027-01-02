@@ -342,6 +342,11 @@
     function driveLamp(el, lit) { if (el && !!el.lit !== !!lit) el.lit = !!lit; }
     function driveMeterLoad(el, watt) { if (el && el.loadWatt !== watt) el.loadWatt = watt; }
 
+    /** Info suplai meter dari solver kanvas (daya masuk dari trafo): { powered, voltage, hz }. */
+    function driveMeterSupply(el, info) {
+        if (el && info && typeof el.driveSupply === 'function') el.driveSupply(info);
+    }
+
     /** Ubah MCB/MCCB dari program. PERINGATAN: setter ini diam — panggil lewat observer/scheduler. */
     function setBreakerState(el, state) { if (el) el.state = state; }
     function tripTor(el) { if (el && typeof el.trip === 'function') el.trip(); }
@@ -461,6 +466,7 @@
         driveMotor,
         driveLamp,
         driveMeterLoad,
+        driveMeterSupply,
         setBreakerState,
         tripTor,
         resetTor,

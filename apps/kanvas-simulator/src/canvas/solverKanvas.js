@@ -13,13 +13,19 @@
  *  - Kontak internal komponen diimpor dari adapter apa adanya
  *    (MCB/MCCB/kontaktor/TOR/tombol/timer/saklar/ELCB/E-stop/PSU),
  *    termasuk jumper star/delta motor.
- *  - Sumber tegangan (seed BFS): terminal trafo R/S/T/N bila trafo ON,
- *    dan terminal meter 1..4 bila meter ON. Potensial hanya melekat
- *    pada terminal sumber — itulah dasar deteksi hubung singkat,
- *    sehingga penukaran fasa yang sah (mis. balik putaran) tidak
- *    disalahartikan sebagai korslet. Potensial meter mengikuti
- *    pemakaian preset kanvas: 1&4 = N, 2&3 = keluaran fasa (R),
- *    penyederhanaan yang disengaja untuk meter 1-fasa di aplikasi ini.
+ *  - Sumber tegangan (seed BFS): terminal trafo R/S/T/N bila trafo ON.
+ *    Potensial hanya melekat pada terminal sumber — itulah dasar
+ *    deteksi hubung singkat, sehingga penukaran fasa yang sah
+ *    (mis. balik putaran) tidak disalahartikan sebagai korslet.
+ *  - Meter PLN dua mode:
+ *    a) Berdiri sendiri (input 1/3 tidak terhubung ke trafo): meter
+ *       adalah sumber seperti preset rumah — 1&4 = N, 2&3 = R bila ON.
+ *    b) Disuplai trafo (terminal 1:L-IN / 3:N-IN terhubung topologis
+ *       ke terminal trafo): meter hanya hidup bila trafo ON dan
+ *       pemasangannya benar (fasa R/S/T di 1, N di 3). Saat benar,
+ *       keluaran 2:L-OUT / 4:N-OUT bertegangan dan tampilan meter
+ *       membaca tegangan fasa-netral trafo + Hz. Salah/tanpa sumber:
+ *       meter padam total dan keluaran mati.
  *  - Koil kontaktor & timer di-energize solver lewat driver adapter;
  *    sesudah konvergensi output diterapkan: motor jalan/berhenti,
  *    lampu pilot & LED menyala, meter membaca total daya beban hidup.
@@ -65,11 +71,10 @@ export function buatSolverKanvas(A, NS) {
                 if (tag === 'three-phase-transformer' && ['R', 'S', 'T', 'N'].includes(term)) {
                     const on = typeof el.isEnergized === 'boolean' ? el.isEnergized : el.state === 'on';
                     if (on) { net.potential = term; net.source = true; sources.push(kunci); }
-                } else if (tag === 'pln-kwh-meter' && el.isConducting && POTENSI_METER[term]) {
-                    net.potential = POTENSI_METER[term];
-                    net.source = true;
-                    sources.push(kunci);
                 }
+                // Meter tidak di-seed di sini: modenya (sumber sendiri vs
+                // disuplai trafo) diputuskan sesudah graf sambungan
+                // dibangun lewat langkah 2b.
             });
         });
 
@@ -82,8 +87,26 @@ export function buatSolverKanvas(A, NS) {
             pastikanNet(kunci);
             return kunci;
         };
+        // Union-find topologi sambungan (kabel + kontak internal daya)
+        // untuk mendeteksi meter yang disuplai trafo. Status kontak
+        // (buka/tutup) sengaja diabaikan: yang dicari adalah jalur kabelnya.
+        const ufParent = new Map();
+        const ufFind = (k) => {
+            let r = k;
+            while (ufParent.has(r)) r = ufParent.get(r);
+            let cur = k;
+            while (ufParent.has(cur)) { const nx = ufParent.get(cur); ufParent.set(cur, r); cur = nx; }
+            return r;
+        };
+        const ufUnion = (a, b) => {
+            const ra = ufFind(a); const rb = ufFind(b);
+            if (ra !== rb) ufParent.set(ra, rb);
+        };
+
         (wires || []).forEach((w) => {
-            links.push(NS.wire(kunciDari(w.from), kunciDari(w.to), w.id));
+            const a = kunciDari(w.from); const b = kunciDari(w.to);
+            links.push(NS.wire(a, b, w.id));
+            ufUnion(a, b);
         });
 
         (instances || []).forEach((inst) => {
@@ -116,6 +139,8 @@ export function buatSolverKanvas(A, NS) {
                     }
                     return;
                 }
+                // Gerbang terisolasi (PSU) bukan jalur suplai topologis.
+                if (c.kind !== 'isolated-gate') ufUnion(inst.uid + '|' + c.from, inst.uid + '|' + c.to);
                 links.push(NS.contact(
                     inst.uid + '|' + c.from, inst.uid + '|' + c.to,
                     c.closed, inst.uid + ':' + c.id, { isolated: !!c.isolated },
@@ -123,6 +148,7 @@ export function buatSolverKanvas(A, NS) {
             });
             A.motorJumpers(el).forEach((j) => {
                 netDari(j.from); netDari(j.to);
+                ufUnion(inst.uid + '|' + j.from, inst.uid + '|' + j.to);
                 links.push(NS.contact(
                     inst.uid + '|' + j.from, inst.uid + '|' + j.to,
                     j.closed, inst.uid + ':' + j.id,
@@ -139,6 +165,65 @@ export function buatSolverKanvas(A, NS) {
                 loads.push({ id: inst.uid, terminals: [net('center'), net('thread')], needs: 'all', jenis: 'led', el, uid: inst.uid });
             } else if (tag === 'wall-socket') {
                 loads.push({ id: inst.uid, terminals: [net('L'), net('N')], needs: 'all', jenis: 'socket', el, uid: inst.uid });
+            }
+        });
+
+        // 2b) Meter PLN: putuskan mode suplai lalu seed terminalnya.
+        // Indeks terminal trafo per akar union-find.
+        const trafoPerRoot = new Map();
+        (instances || []).forEach((inst) => {
+            const el = elemenByUid && elemenByUid[inst.uid];
+            if (!el || A.typeOf(el) !== 'three-phase-transformer') return;
+            const on = typeof el.isEnergized === 'boolean' ? el.isEnergized : el.state === 'on';
+            ['R', 'S', 'T', 'N'].forEach((term) => {
+                const root = ufFind(inst.uid + '|' + term);
+                if (!trafoPerRoot.has(root)) trafoPerRoot.set(root, []);
+                trafoPerRoot.get(root).push({ term, on, el });
+            });
+        });
+        const meterInfo = new Map();
+        const seedMeter = (uid, term, pot) => {
+            const net = pastikanNet(uid + '|' + term);
+            net.potential = pot;
+            net.source = true;
+            sources.push(uid + '|' + term);
+        };
+        const teganganLN = (el) => {
+            const mentah = String((el && el.getAttribute && el.getAttribute('voltage')) || (el && el.voltage) || '380/220');
+            const bagian = mentah.split('/').map((s) => parseFloat(s)).filter((n) => n > 0);
+            return bagian.length ? bagian[bagian.length - 1] : 220;
+        };
+        const hzTrafo = (el) => {
+            const mentah = el && el.getAttribute && (el.getAttribute('hz') || el.getAttribute('freq'));
+            const n = parseFloat(mentah);
+            return n > 0 ? n : 50;
+        };
+        (instances || []).forEach((inst) => {
+            const el = elemenByUid && elemenByUid[inst.uid];
+            if (!el || A.typeOf(el) !== 'pln-kwh-meter') return;
+            const diRoot1 = trafoPerRoot.get(ufFind(inst.uid + '|1')) || [];
+            const diRoot3 = trafoPerRoot.get(ufFind(inst.uid + '|3')) || [];
+            const tersambungTrafo = diRoot1.length > 0 || diRoot3.length > 0;
+            if (tersambungTrafo) {
+                // Mode suplai trafo: benar hanya bila fasa masuk 1:L-IN dan netral di 3:N-IN.
+                const fasaMasuk = diRoot1.find((e) => e.on && e.term !== 'N');
+                const netralMasuk = diRoot3.find((e) => e.on && e.term === 'N');
+                const benar = !!fasaMasuk && !!netralMasuk;
+                meterInfo.set(inst.uid, benar
+                    ? { powered: true, voltage: teganganLN(fasaMasuk.el), hz: hzTrafo(fasaMasuk.el) }
+                    : { powered: false, voltage: 0, hz: 0 });
+                if (benar && el.isConducting) {
+                    seedMeter(inst.uid, '1', fasaMasuk.term);
+                    seedMeter(inst.uid, '3', 'N');
+                    seedMeter(inst.uid, '2', fasaMasuk.term);
+                    seedMeter(inst.uid, '4', 'N');
+                }
+            } else {
+                // Mode berdiri sendiri (preset rumah/DOL): meter sumber langsung.
+                meterInfo.set(inst.uid, { powered: true, voltage: 220, hz: 50 });
+                if (el.isConducting) {
+                    Object.entries(POTENSI_METER).forEach(([term, pot]) => seedMeter(inst.uid, term, pot));
+                }
             }
         });
 
@@ -206,7 +291,11 @@ export function buatSolverKanvas(A, NS) {
             (instances || []).forEach((inst) => {
                 const el = elemenByUid && elemenByUid[inst.uid];
                 if (!el) return;
-                if (A.typeOf(el) === 'pln-kwh-meter' && A.driveMeterLoad) A.driveMeterLoad(el, totalWatt);
+                if (A.typeOf(el) === 'pln-kwh-meter') {
+                    const info = meterInfo.get(inst.uid);
+                    if (info && A.driveMeterSupply) A.driveMeterSupply(el, info);
+                    if (A.driveMeterLoad) A.driveMeterLoad(el, totalWatt);
+                }
                 if (A.typeOf(el) === 'schneider-contactor' && el.state === 'on') bagian.push('kontaktor ON');
             });
             return { totalWatt, motorWatt, bagian };

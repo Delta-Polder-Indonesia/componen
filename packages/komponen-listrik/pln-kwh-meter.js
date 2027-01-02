@@ -31,6 +31,11 @@
                 this._messageTimeout = null;
                 this._pulseTimer = null;
                 this._audioCtx = null;
+                // Info suplai dari solver kanvas: null = legacy (selalu powered).
+                this._supplyPowered = null;
+                this._supplyVoltage = 0;
+                this._supplyHz = 0;
+                this._dispPage = 0;
             }
 
             connectedCallback() {
@@ -69,6 +74,27 @@
                 // Menghantar ditentukan saklar daya saja — kWh adalah energi
                 // terakumulasi, bukan syarat aliran (meter baru 0 kWh tetap ON).
                 return this._state === 'on';
+            }
+
+            // --- Info suplai dari solver (trafo -> meter -> beban) ---
+            // powered=false: LCD & LED padam total (tidak ada sumber / kabel salah).
+            // powered=true: LCD hidup; tegangan/Hz ditampilkan bergiliran dengan kWh/A.
+            // Belum pernah dipanggil solver (halaman statis): perilaku legacy (selalu powered).
+            get isPowered() { return this._supplyPowered === null ? true : this._supplyPowered; }
+            get supplyVoltage() { return this._supplyVoltage; }
+            get supplyHz() { return this._supplyHz; }
+
+            driveSupply(info) {
+                if (!info) return;
+                const powered = !!info.powered;
+                const voltage = Math.max(0, parseFloat(info.voltage) || 0);
+                const hz = Math.max(0, parseFloat(info.hz) || 0);
+                const berubah = this._supplyPowered !== powered
+                    || this._supplyVoltage !== voltage || this._supplyHz !== hz;
+                this._supplyPowered = powered;
+                this._supplyVoltage = voltage;
+                this._supplyHz = hz;
+                if (berubah) this.updateUI();
             }
 
             get state() { return this._state; }
@@ -153,7 +179,7 @@
                 this._pulseTimer = setInterval(() => {
                     tickCount++;
                     const ledPulse = this.shadowRoot.getElementById('ledPulse');
-                    if (this.isConducting && this._loadWatt > 0) {
+                    if (this.isPowered && this.isConducting && this._loadWatt > 0) {
                         const period = this._loadWatt > 1000 ? 2 : (this._loadWatt > 300 ? 4 : 6);
                         if (tickCount % period === 0 && ledPulse) {
                             ledPulse.classList.add('blink');
@@ -164,6 +190,16 @@
                             this.emitChange('out-of-credit');
                         }
                         if (!this._inputBuffer && !this._statusMessage) {
+                            this.updateLcdDisplay();
+                        }
+                    }
+                    // Rotasi halaman bacaan LCD: kWh -> V -> A -> Hz tiap ~3 detik
+                    // (hanya bila solver memasok info suplai; halaman statis legacy tetap kWh).
+                    if (this._supplyPowered !== null && this.isPowered && this.isConducting
+                        && !this._inputBuffer && !this._statusMessage) {
+                        const page = Math.floor(tickCount / 12) % 4;
+                        if (page !== this._dispPage) {
+                            this._dispPage = page;
                             this.updateLcdDisplay();
                         }
                     }
@@ -195,7 +231,7 @@
                     if (this._inputBuffer === '00') {
                         this.showTempMessage(`${Math.round(this._loadWatt)} W`);
                     } else if (this._inputBuffer === '01') {
-                        const amp = this.isConducting ? (this._loadWatt / 220).toFixed(2) : '0.00';
+                        const amp = (this.isConducting && this.isPowered) ? (this._loadWatt / (this._supplyVoltage > 0 ? this._supplyVoltage : 220)).toFixed(2) : '0.00';
                         this.showTempMessage(`${amp} A`);
                     } else {
                         this._kwh += 20.00;
@@ -220,6 +256,13 @@
                 const lcdSub = this.shadowRoot.getElementById('lcdSub');
                 if (!lcdMain || !lcdSub) return;
 
+                if (!this.isPowered) {
+                    // Tanpa suplai (tidak ada sumber / pemasangan salah): LCD padam total.
+                    lcdMain.textContent = '';
+                    lcdSub.textContent = '';
+                    return;
+                }
+
                 if (this._statusMessage) {
                     lcdMain.textContent = this._statusMessage;
                     lcdSub.textContent = 'INFO';
@@ -239,6 +282,29 @@
                     return;
                 }
 
+                // Halaman bacaan bila solver memberi info suplai (tegangan/Hz trafo):
+                // rotasi kWh -> V -> A -> Hz. Tanpa info suplai: tetap kWh (legacy).
+                if (this._supplyPowered !== null && this._supplyVoltage > 0) {
+                    const volt = this._supplyVoltage;
+                    if (this._dispPage === 1) {
+                        lcdMain.textContent = `${Math.round(volt)}`;
+                        lcdSub.textContent = 'V';
+                        return;
+                    }
+                    if (this._dispPage === 2) {
+                        lcdMain.textContent = (this._loadWatt / volt).toFixed(2);
+                        lcdSub.textContent = 'A';
+                        return;
+                    }
+                    if (this._dispPage === 3) {
+                        lcdMain.textContent = this._supplyHz > 0
+                            ? (Math.round(this._supplyHz * 10) / 10).toFixed(1)
+                            : '50.0';
+                        lcdSub.textContent = 'Hz';
+                        return;
+                    }
+                }
+
                 lcdMain.textContent = `${this._kwh.toFixed(2)}`;
                 lcdSub.textContent = 'kWh';
             }
@@ -250,14 +316,15 @@
                 const ledAlarm = this.shadowRoot.getElementById('ledAlarm');
                 const opticalPort = this.shadowRoot.getElementById('opticalPort');
 
+                const powered = this.isPowered;
                 if (ledPower) {
-                    ledPower.classList.toggle('on', isOn && this._kwh > 5);
+                    ledPower.classList.toggle('on', powered && isOn && this._kwh > 5);
                 }
                 if (ledAlarm) {
-                    ledAlarm.classList.toggle('on', !isOn || this._kwh <= 5);
+                    ledAlarm.classList.toggle('on', powered && (!isOn || this._kwh <= 5));
                 }
                 if (opticalPort) {
-                    opticalPort.classList.toggle('off-state', !isOn);
+                    opticalPort.classList.toggle('off-state', !isOn || !powered);
                 }
                 this.updateLcdDisplay();
             }
