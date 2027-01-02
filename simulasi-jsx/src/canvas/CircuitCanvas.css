@@ -496,9 +496,13 @@
     padding: 2px;
     border-radius: 14px;
     border: 1px solid transparent;
-    cursor: default;
+    cursor: grab;
     user-select: none;
     touch-action: none;
+}
+
+.rakit-komponen:active {
+    cursor: grabbing;
 }
 
 .rakit-komponen.terpilih {
