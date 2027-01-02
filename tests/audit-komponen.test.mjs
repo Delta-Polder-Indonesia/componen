@@ -899,6 +899,43 @@ function klikSel(el, sel) {
     `bermasalah=${[...oS.kabelBermasalah].join(',')} pesan=${oS.pesan}`);
 }
 {
+  // Rantai trafo -> meter -> saklar (L/L1) -> LED: lampu langsung ke PLN
+  // menyala, lewat saklar hanya menyala bila saklar ON (kontak L-L1)!
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const trSk = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
+  const metSk = buat('pln-kwh-meter', { kwh: '45.80', state: 'on', 'load-watt': '0', 'solver-driven': 'true' });
+  const sakSk = buat('wall-toggle-switch', { state: 'on', label: 'SAKLAR' });
+  const ledSk = buat('led-bulb-fitting', { watt: '9W', state: 'off' });
+  await tick();
+  const instSk = [
+    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
+    { uid: 'meter', terminals: ['1', '2', '3', '4'] },
+    { uid: 'saklar', terminals: ['L', 'L1'] },
+    { uid: 'led', terminals: ['center', 'thread'] },
+  ];
+  const elsSk = { trafo: trSk, meter: metSk, saklar: sakSk, led: ledSk };
+  const rkSk = (s) => `${s.uid}|${s.terminal}`;
+  const WSk = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
+  const viaSaklar = [
+    WSk('s1', 'trafo', 'S', 'meter', '1'), WSk('s2', 'trafo', 'N', 'meter', '3'),
+    WSk('s3', 'meter', '2', 'saklar', 'L'), WSk('s4', 'saklar', 'L1', 'led', 'center'),
+    WSk('s5', 'meter', '4', 'led', 'thread'),
+  ];
+  const jalankanSk = (wires, now) => solver.solve({ instances: instSk, wires, elemenByUid: elsSk, resolveKunci: rkSk, now });
+  jalankanSk(viaSaklar, 3800000); await tick();
+  check('rantai saklar: meter menyala & LED lewat saklar ON menyala (fasa S bebas)',
+    metSk.isPowered === true && ledSk.isLit === true,
+    `powered=${metSk.isPowered} lit=${ledSk.isLit}`);
+  sakSk.state = 'off'; await tick();
+  jalankanSk(viaSaklar, 3800100); await tick();
+  check('rantai saklar: saklar OFF memutus L-L1 -> LED padam, meter tetap menyala',
+    ledSk.isLit === false && metSk.isPowered === true);
+  sakSk.state = 'on'; await tick();
+  jalankanSk(viaSaklar, 3800200); await tick();
+  check('rantai saklar: saklar ON lagi -> LED menyala lagi', ledSk.isLit === true);
+}
+{
   // Arus kabel vs kapasitas ukuran + trip beban lebih MCB (trafo->meter->MCB->soket).
   const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
   const solver = buatSolverKanvas(A, window.NetlistSolver);
@@ -1076,6 +1113,9 @@ function klikSel(el, sel) {
   check('panel pengaturan: collapse manual PERSISTEN (tidak auto-buka tiap komponen dipilih)',
     !sumberKanvas.includes('setPropCiut(false)')
     && sumberKanvas.includes("setPropCiut((v) => !v)"));
+  check('lepas skun di luar elemen wrapper tetap snap (fallback window menjalankan selesaiGeser)',
+    sumberKanvas.includes('selesaiGeserRef.current?.()')
+    && sumberKanvas.includes('selesaiGeserRef.current = selesaiGeser'));
   check('kanvas menggambar kabel dengan <multi-kabel-wire> mode tampilan',
     sumberKanvas.includes('<MultiKabelWire') && sumberKanvas.includes('interactive="false"')
     && sumberKanvas.includes('titikPointsKabel'));

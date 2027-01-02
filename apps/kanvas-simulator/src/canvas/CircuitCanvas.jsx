@@ -468,6 +468,7 @@ export default function CircuitCanvas() {
     const wrapRefs = useRef({});
     const counterRef = useRef({});
     const dragRef = useRef(null);
+    const selesaiGeserRef = useRef(null); // selesaiGeser terbaru utk listener window
     const draggedRef = useRef(false);
     // Menjaga skun tetap lepas setelah diangkat, termasuk bila pointer dilepas
     // tanpa perpindahan; hanya snap hasil drop yang boleh menghapus penanda ini.
@@ -1193,20 +1194,21 @@ export default function CircuitCanvas() {
         draggedRef.current = false;
         requestAnimationFrame(ukurTerminal);
     }
+    selesaiGeserRef.current = selesaiGeser;
 
     useEffect(() => {
         const lepas = (e) => {
             const drag = dragRef.current;
-            dragRef.current = null;
             pointersRef.current.delete(e.pointerId);
             if (pinchRef.current && pointersRef.current.size < 2) pinchRef.current = null;
-            // Lepas di luar elemen (tautan pointer tidak ditangkap) tidak
-            // memicu selesaiGeser: bersihkan di sini agar skun tidak
-            // terjebak berstatus "diangkat" selamanya.
-            if (drag?.skunTerangkat) {
-                setSkunDiangkat(null);
-                draggedRef.current = false;
-            }
+            if (!drag) return;
+            // Lepas di luar elemen skun (mis. garpu dilepas tepat di atas
+            // bodi saklar/LED/trafo) tidak memicu onPointerUp wrapper skun.
+            // JANGAN hanya bersih-bersih: jalankan penyelesaian drag yang
+            // sama agar snap skun ke terminal tetap tercatat — tanpa ini
+            // garpu yang terlihat menempel tidak pernah terhubung listrik.
+            selesaiGeserRef.current?.();
+            dragRef.current = null;
         };
         window.addEventListener('pointerup', lepas);
         window.addEventListener('pointercancel', lepas);
