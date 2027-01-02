@@ -445,6 +445,19 @@ function klikSel(el, sel) {
   check('solverKanvas trafo OFF: pilot padam', pl.lit === false);
 }
 
+// ---- Penjaga regresi sumber kanvas (bug blank saat komponen diklik) ----
+{
+  const sumberKanvas = readFileSync(
+    resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  const sisaTerlarang = ['setPengali', 'DIGIT_DIAL', 'dialPointer', 'digitAktif',
+    'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget'];
+  const ditemukan = sisaTerlarang.filter((nama) => sumberKanvas.includes(nama));
+  check('kanvas bebas sisa dial lama/zoom control (penyebab blank klik)', ditemukan.length === 0,
+    'ditemukan: ' + ditemukan.join(', '));
+  check('kanvas memakai <rotary-value-dial> di kanan bawah',
+    sumberKanvas.includes('RotaryValueDial') && sumberKanvas.includes('rakit-dial-baru'));
+}
+
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
 window.close();
 process.exit(fail ? 1 : 0);

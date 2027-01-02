@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 
@@ -27,8 +27,29 @@ import '../../../packages/komponen-listrik/rotary-value-dial.js';
 // Gaya halaman yang sama dengan versi HTML statis.
 import '../../simulasi-statis/simulasi.css';
 
+// Penjaga: bila ada error render, tampilkan pesannya (bukan layar blank bisu).
+class PenjagaError extends Component {
+    constructor(props) { super(props); this.state = { salah: null }; }
+    static getDerivedStateFromError(err) { return { salah: err }; }
+    componentDidCatch(err) { console.error(err); }
+    render() {
+        if (this.state.salah) {
+            return (
+                <div style={{ fontFamily: 'system-ui, sans-serif', padding: 24, color: '#b91c1c' }}>
+                    <p><strong>Terjadi kesalahan saat menggambar kanvas:</strong></p>
+                    <pre style={{ whiteSpace: 'pre-wrap' }}>{String(this.state.salah.message || this.state.salah)}</pre>
+                    <p>Muat ulang halaman untuk mencoba lagi.</p>
+                </div>
+            );
+        }
+        return this.props.children;
+    }
+}
+
 createRoot(document.getElementById('root')).render(
     <React.StrictMode>
-        <App />
+        <PenjagaError>
+            <App />
+        </PenjagaError>
     </React.StrictMode>,
 );

@@ -962,16 +962,6 @@ export default function CircuitCanvas() {
     }, [terpilih]);
 
     useEffect(() => {
-        const inst = terpilih ? byUid[terpilih] : null;
-        if (!inst) return;
-        const param = fungsiParam(inst);
-        if (!param) return;
-        const n = Math.abs(angkaParam(inst.atribut[param.kunci])) || 1;
-        setPengali(n >= 100 ? 100 : n >= 10 ? 10 : 1);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [terpilih]);
-
-    useEffect(() => {
         setPesanSim(null);
     }, [pesan]);
 
