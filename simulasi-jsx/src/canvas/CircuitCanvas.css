@@ -505,12 +505,6 @@
     cursor: grabbing;
 }
 
-.rakit-komponen.terpilih {
-    border: 1px dashed #c2410c;
-    border-radius: 2px;
-    background: transparent;
-}
-
 .rakit-terminal {
     position: absolute;
     z-index: 6;
