@@ -114,12 +114,10 @@ class ForkSkunLug extends HTMLElement {
                 user-select: none;
                 -webkit-user-select: none;
                 cursor: grab;
-                transition: transform 0.15s ease, filter 0.15s ease;
             }
 
             :host(:hover) {
                 filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45)) brightness(1.04);
-                transform: translateY(-2px);
             }
 
             :host(:active) {
