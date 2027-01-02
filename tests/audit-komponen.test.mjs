@@ -284,17 +284,10 @@ function klikSel(el, sel) {
   check('Fork skun attached: titik fork tetap ada untuk snap kanvas', !!f.shadowRoot.querySelector('[data-terminal="fork"]'));
   f.removeAttribute('attached'); await tick();
   check('Fork skun lepas attached: besi tampil lagi', f.shadowRoot.querySelector('.skun-besi')?.style.visibility !== 'hidden');
-  f.setAttribute('mouth-shift', '-12.5'); await tick();
-  check('Fork skun mouth-shift: kelompok selongsong bergeser sebesar atribut',
-    f.shadowRoot.querySelector('.skun-sleeve-part')?.getAttribute('transform') === 'translate(0 -12.5)');
-  f.removeAttribute('mouth-shift'); await tick();
-  check('Fork skun tanpa mouth-shift: selongsong tanpa transform',
-    !f.shadowRoot.querySelector('.skun-sleeve-part')?.hasAttribute('transform'));
-  f.setAttribute('attached', ''); f.setAttribute('mouth-shift', '-20'); await tick();
-  check('Fork skun attached+mouth-shift: besi tersembunyi, hanya selongsong bergeser yang tampil',
-    f.shadowRoot.querySelector('.skun-besi')?.style.visibility === 'hidden'
-    && f.shadowRoot.querySelector('.skun-sleeve-part')?.getAttribute('transform') === 'translate(0 -20)');
-  f.removeAttribute('attached'); f.removeAttribute('mouth-shift'); await tick();
+  check('Fork skun tidak lagi memakai offset mouth-shift yang bertentangan dengan poros tempel',
+    !window.customElements.get('fork-skun-lug').observedAttributes.includes('mouth-shift')
+    && !f.shadowRoot.querySelector('.skun-sleeve-part')?.hasAttribute('transform'));
+  f.removeAttribute('attached'); await tick();
   const kw = buat('skun-wire', {}); await tick();
   check('skun-wire endpoints ada', !!kw.endpoints && typeof kw.endpoints === 'object');
 }
