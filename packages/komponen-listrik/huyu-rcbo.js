@@ -220,7 +220,7 @@ class HuyuRcbo extends HTMLElement {
                 height: 14px;
             }
 
-            /* Tanda terminal tercetak di dekat sekrup (1/N atas, 2/N bawah) */
+            /* Tanda terminal tercetak di dekat sekrup (1/3 atas, 2/4 bawah kanan) */
             .term-mark {
                 position: absolute;
                 left: 50%;
@@ -656,6 +656,9 @@ class HuyuRcbo extends HTMLElement {
                 padding: 0 6px;
             }
 
+            /* Soket terminal keluar 2/4 jadi induk tanda .term-mark-nya */
+            .rcd-bottom-block .screw-socket { position: relative; }
+
             /* Bagian Kaki Bawah Modul Kanan (Label "Load end" + 2 Pin Kaki) */
             .rcd-foot-area {
                 flex: 1;
@@ -723,8 +726,8 @@ class HuyuRcbo extends HTMLElement {
                   <span class="term-mark" style="top:7px">1</span>
                 </div>
                 <div class="mcb-top-pole">
-                  <div class="screw-socket" data-terminal="N1" title="Terminal N1 (netral masuk)"><div class="screw-head"></div></div>
-                  <span class="term-mark" style="top:7px">N</span>
+                  <div class="screw-socket" data-terminal="3" title="Terminal 3 (netral masuk)"><div class="screw-head"></div></div>
+                  <span class="term-mark" style="top:7px">3</span>
                 </div>
               </div>
 
@@ -766,14 +769,15 @@ class HuyuRcbo extends HTMLElement {
                 </div>
               </div>
 
+              <!-- Baut bawah kiri: sambungan internal pabrik unit MCB 2P ke
+                   modul RCBO di kanan — BUKAN terminal kabel; arus beban
+                   keluar lewat terminal 2 & 4 di blok bawah kanan. -->
               <div class="mcb-bottom-block">
                 <div class="mcb-bottom-pole">
-                  <div class="screw-socket" data-terminal="2" title="Terminal 2 (fasa keluar)"><div class="screw-head"></div></div>
-                  <span class="term-mark" style="bottom:7px">2</span>
+                  <div class="screw-socket"><div class="screw-head"></div></div>
                 </div>
                 <div class="mcb-bottom-pole">
-                  <div class="screw-socket" data-terminal="N2" title="Terminal N2 (netral keluar)"><div class="screw-head"></div></div>
-                  <span class="term-mark" style="bottom:7px">N</span>
+                  <div class="screw-socket"><div class="screw-head"></div></div>
                 </div>
               </div>
 
@@ -810,7 +814,7 @@ class HuyuRcbo extends HTMLElement {
                 <div class="schematic-box">
                   <svg width="102" height="58" viewBox="0 0 110 64" fill="none" stroke="#222" stroke-width="1.2">
                     <text x="8" y="9" font-size="7" fill="#222" stroke="none" font-weight="bold">1</text>
-                    <text x="22" y="9" font-size="7" fill="#222" stroke="none" font-weight="bold">N</text>
+                    <text x="22" y="9" font-size="7" fill="#222" stroke="none" font-weight="bold">3</text>
                     <line x1="10" y1="11" x2="10" y2="20" />
                     <line x1="24" y1="11" x2="24" y2="20" />
                     <line x1="10" y1="20" x2="6" y2="29" />
@@ -818,7 +822,7 @@ class HuyuRcbo extends HTMLElement {
                     <line x1="10" y1="30" x2="10" y2="54" />
                     <line x1="24" y1="30" x2="24" y2="54" />
                     <text x="8" y="62" font-size="7" fill="#222" stroke="none" font-weight="bold">2</text>
-                    <text x="22" y="62" font-size="7" fill="#222" stroke="none" font-weight="bold">N</text>
+                    <text x="22" y="62" font-size="7" fill="#222" stroke="none" font-weight="bold">4</text>
                     <line x1="8" y1="25" x2="54" y2="25" stroke-dasharray="2.5 2" />
                     <rect x="54" y="21" width="10" height="8" />
                     <line x1="59" y1="14" x2="59" y2="21" />
@@ -842,9 +846,12 @@ class HuyuRcbo extends HTMLElement {
                 </div>
               </div>
 
+              <!-- Terminal keluar ke beban: 2 (fasa) & 4 (netral) di kanan
+                   label panah "Load end" — dari sini arus beban keluar dan
+                   dibandingkan sensor bocor 30 mA (t <= 0.1s). -->
               <div class="rcd-bottom-block">
-                <div class="screw-socket"><div class="screw-head"></div></div>
-                <div class="screw-socket"><div class="screw-head"></div></div>
+                <div class="screw-socket" data-terminal="2" title="Terminal 2 (fasa keluar ke beban)"><div class="screw-head"></div><span class="term-mark" style="bottom:-13px">2</span></div>
+                <div class="screw-socket" data-terminal="4" title="Terminal 4 (netral keluar ke beban)"><div class="screw-head"></div><span class="term-mark" style="bottom:-13px">4</span></div>
               </div>
 
               <div class="rcd-foot-area">

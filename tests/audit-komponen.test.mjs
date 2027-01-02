@@ -245,8 +245,13 @@ function klikSel(el, sel) {
     return true;
   };
   check('RCBO awal off: tidak menghantar, belum trip', r.isConducting === false && r.isTripped === false && r.state === 'off');
-  check('RCBO terminal 1/N1/2/N2 ada di DOM',
-    ['1', 'N1', '2', 'N2'].every((t) => !!r.shadowRoot.querySelector(`[data-terminal="${t}"]`)));
+  check('RCBO terminal 1/3/2/4 ada di DOM (input atas, output bawah kanan)',
+    ['1', '3', '2', '4'].every((t) => !!r.shadowRoot.querySelector(`[data-terminal="${t}"]`)));
+  check('RCBO baut bawah kiri internal pabrik — bukan terminal kabel',
+    !r.shadowRoot.querySelector('.mcb-bottom-block [data-terminal]'));
+  check('RCBO output 2/4 di blok kanan bawah (sisi Load end)',
+    !!r.shadowRoot.querySelector('.rcd-bottom-block [data-terminal="2"]')
+    && !!r.shadowRoot.querySelector('.rcd-bottom-block [data-terminal="4"]'));
   check('RCBO adapter dua kutub L/N', !!A.contactById(r, 'main-L') && !!A.contactById(r, 'main-N'));
   let evRcbo = null;
   r.addEventListener('rcbo-change', (e) => { evRcbo = e.detail; });

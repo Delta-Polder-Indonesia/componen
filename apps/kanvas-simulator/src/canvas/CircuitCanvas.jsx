@@ -203,8 +203,8 @@ const KATALOG = [
     {
         id: 'rcbo', nama: 'RCBO HUYU C16', komponen: RCBO, lebar: 217,
         atribut: { state: 'off' },
-        terminal: ['1', 'N1', '2', 'N2'],
-        titik: { 1: [0.147, 0.091], N1: [0.442, 0.091], 2: [0.147, 0.791], N2: [0.442, 0.791] },
+        terminal: ['1', '3', '2', '4'],
+        titik: { 1: [0.147, 0.091], 3: [0.442, 0.091], 2: [0.718, 0.791], 4: [0.878, 0.791] },
     },
     {
         id: 'busbar', nama: 'Busbar Terminal', komponen: BusbarTerminal, lebar: 54,
