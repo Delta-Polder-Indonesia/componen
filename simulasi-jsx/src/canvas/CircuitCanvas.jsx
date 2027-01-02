@@ -198,6 +198,67 @@ const KATALOG = [
 
 const katalogById = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
 
+// Parameter numerik utama tiap komponen untuk dial putar & baris nilai panel
+// pengaturan: [kunci atribut, satuan tampil, akhiran tersimpan pada atribut].
+const PARAM_KHUSUS = {
+    meter: ['kwh', 'kWh', ''],
+    mccb: ['ampere', 'A', ''],
+    tor: ['current-amp', 'A', ''],
+    motor: ['rpm', 'rpm', ''],
+    timer: ['set-sec', 's', ''],
+    'lampu-beban': ['watt', 'W', 'W'],
+    elcb: ['sensitivity-ma', 'mA', ''],
+    stopkontak: ['load-watt', 'W', ''],
+};
+
+function fungsiParam(inst) {
+    const khusus = PARAM_KHUSUS[inst.typeId];
+    if (khusus && inst.atribut[khusus[0]] !== undefined) {
+        return { kunci: khusus[0], satuan: khusus[1], akhiran: khusus[2] };
+    }
+    for (const [kunci, nilai] of Object.entries(inst.atribut)) {
+        if (kunci === 'angle') continue;
+        const teks = String(nilai).trim();
+        const cocok = teks.match(/^-?\d+(?:[.,]\d+)?(\s*[a-z%]*)$/i);
+        if (cocok) {
+            return { kunci, satuan: cocok[1].trim(), akhiran: cocok[1] };
+        }
+    }
+    return null;
+}
+
+function angkaParam(asal) {
+    const n = parseFloat(String(asal).replace(',', '.'));
+    return Number.isNaN(n) ? 1 : n;
+}
+
+function formatAngkaParam(angka, asal) {
+    const cocok = String(asal).match(/^-?\d+(?:[.,](\d+))?/);
+    const desimal = cocok?.[1]?.length || 0;
+    return desimal ? angka.toFixed(desimal) : String(Math.round(angka));
+}
+
+function teksNilaiParam(angka, asal, satuan) {
+    const dasar = formatAngkaParam(angka, asal);
+    return satuan ? `${dasar} ${satuan}` : dasar;
+}
+
+function simpanNilaiParam(angka, asal, akhiran) {
+    return `${formatAngkaParam(angka, asal)}${akhiran}`;
+}
+
+// Angka 1–9 melingkar pada dial: 9 di puncak (jam 12), lalu 1–8 searah jarum jam.
+const DIGIT_DIAL = [9, 1, 2, 3, 4, 5, 6, 7, 8].map((digit, idx) => {
+    const sudut = -90 + idx * 40;
+    const rad = (sudut * Math.PI) / 180;
+    return {
+        digit,
+        sudut,
+        x: 56 + 38 * Math.cos(rad),
+        y: 56 + 38 * Math.sin(rad),
+    };
+});
+
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
     { nama: 'Sumber & Proteksi', ids: ['meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
@@ -294,6 +355,10 @@ export default function CircuitCanvas() {
     const [mouseDiPapan, setMouseDiPapan] = useState(false);
     const [zoom, setZoom] = useState(1);
     const [pan, setPan] = useState({ x: 0, y: 0 });
+    const [jalan, setJalan] = useState(false);
+    const [propCiut, setPropCiut] = useState(false);
+    const [pengali, setPengali] = useState(1);
+    const [pesanSim, setPesanSim] = useState(null);
 
     const boardRef = useRef(null);
     const boardWrapRef = useRef(null);
@@ -769,6 +834,25 @@ export default function CircuitCanvas() {
         return () => window.removeEventListener('keydown', padaTombol);
     }, [terpilih, instances]);
 
+    useEffect(() => {
+        setPropCiut(false);
+        setPesanSim(null);
+    }, [terpilih]);
+
+    useEffect(() => {
+        const inst = terpilih ? byUid[terpilih] : null;
+        if (!inst) return;
+        const param = fungsiParam(inst);
+        if (!param) return;
+        const n = Math.abs(angkaParam(inst.atribut[param.kunci])) || 1;
+        setPengali(n >= 100 ? 100 : n >= 10 ? 10 : 1);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [terpilih]);
+
+    useEffect(() => {
+        setPesanSim(null);
+    }, [pesan]);
+
     // Model viewport ala repo referensi: dunia digambar dengan
     // translate(pan) lalu scale(zoom); layar ke dunia: (titik - pan) / zoom.
     const MIN_ZOOM = 0.35;
@@ -860,6 +944,37 @@ export default function CircuitCanvas() {
             : inst)));
     };
 
+    // Aksi toolbar bawah & panel pengaturan (pengganti inspector kanan lama).
+    const ubahLabelInst = (uid, nilai) => {
+        setInstances((lama) => lama.map((inst) => (inst.uid === uid ? { ...inst, label: nilai } : inst)));
+    };
+    const putarKomponen = (uid) => {
+        setInstances((lama) => lama.map((inst) => (inst.uid === uid
+            ? { ...inst, rotasi: ((inst.rotasi || 0) + 90) % 360 } : inst)));
+    };
+    const balikKomponen = (uid) => {
+        setInstances((lama) => lama.map((inst) => (inst.uid === uid
+            ? { ...inst, balik: (inst.balik || 1) * -1 } : inst)));
+    };
+    const redupKomponen = (uid) => {
+        setInstances((lama) => lama.map((inst) => (inst.uid === uid
+            ? { ...inst, redup: !inst.redup } : inst)));
+    };
+    const ambilGambar = () => {
+        const svg = document.querySelector('.rakit-svg');
+        if (!svg) return;
+        const salinan = svg.cloneNode(true);
+        salinan.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const blob = new Blob([salinan.outerHTML], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(blob);
+        const tautan = document.createElement('a');
+        tautan.href = url;
+        tautan.download = 'rangkaian.svg';
+        tautan.click();
+        URL.revokeObjectURL(url);
+        setPesan('Gambar rangkaian (SVG kabel) diunduh.');
+    };
+
     // Rute kabel persis referensi (getWirePath/getRoutePath): satu sudut L;
     // 'hv' ke x tujuan dulu lalu vertikal, 'vh' kebalikannya. Ruas pertama
     // draft memakai bend asal sekrup, ruas berikutnya selalu 'hv'.
@@ -891,8 +1006,6 @@ export default function CircuitCanvas() {
     };
 
     const kiriTerbuka = panelTerbuka('left');
-    const kananTerbuka = panelTerbuka('right');
-    const bawahTerbuka = panelTerbuka('bottom');
     const kata = query.trim().toLowerCase();
     const kategoriTersaring = KATEGORI.map((kategori) => ({
         ...kategori,
@@ -903,9 +1016,25 @@ export default function CircuitCanvas() {
     const instTerpilih = byUid[terpilih] || null;
     const kabelTerpilih = wires.find((w) => w.id === terpilih) || null;
     const jumlahSekrup = instances.reduce((total, inst) => total + (katalogById[inst.typeId]?.terminal.length || 0), 0);
+    const paramTerpilih = instTerpilih ? fungsiParam(instTerpilih) : null;
+    const angkaTerpilih = paramTerpilih ? angkaParam(instTerpilih.atribut[paramTerpilih.kunci]) : null;
+    const digitAktif = angkaTerpilih === null
+        ? null
+        : parseInt(String(Math.abs(Math.round(angkaTerpilih)) || 1).replace(/[^1-9]/g, '')[0] || '1', 10);
+    const dialPointer = DIGIT_DIAL.find((d) => d.digit === digitAktif) || DIGIT_DIAL[1];
+    const teksBar = pesanSim
+        || (placingType ? `Menempatkan: ${katalogById[placingType].nama} — klik kanvas untuk menaruh · Esc batal`
+            : instTerpilih ? `Mengatur properti: ${instTerpilih.label}`
+                : kabelTerpilih ? 'Kabel terpilih — klik latar kanvas kosong untuk melepas pilihan'
+                    : 'Klik salah satu komponen di kanvas untuk membuka pengaturan');
+    const ubahNilaiParamTerpilih = (angka) => {
+        if (!instTerpilih || !paramTerpilih || Number.isNaN(angka)) return;
+        ubahAtribut(instTerpilih.uid, paramTerpilih.kunci,
+            simpanNilaiParam(angka, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.akhiran));
+    };
 
     return (
-        <div className={`rakit-app${kiriTerbuka ? '' : ' rakit-kiri-ciut'}${kananTerbuka ? '' : ' rakit-kanan-ciut'}${bawahTerbuka ? '' : ' rakit-bawah-ciut'}`}>
+        <div className={`rakit-app${kiriTerbuka ? '' : ' rakit-kiri-ciut'}`}>
             <header className="rakit-topbar">
                 <div className="rakit-topbar-row">
                     <h1 className="rakit-judul">Electric Circuits Simulator</h1>
@@ -1215,7 +1344,7 @@ export default function CircuitCanvas() {
                                         if (el) wrapRefs.current[inst.uid] = el;
                                         else delete wrapRefs.current[inst.uid];
                                     }}
-                                    className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}`}
+                                    className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
                                     style={{ left: inst.x, top: inst.y, zIndex: skunMenempelDi(inst) ? 1 : undefined }}
                                     onPointerDown={(e) => {
                                         setTerpilih(inst.uid);
@@ -1272,7 +1401,16 @@ export default function CircuitCanvas() {
                                         }
                                     }}
                                 >
-                                    <span className="rakit-host">
+                                    <span
+                                        className="rakit-host"
+                                        style={{
+                                            display: 'block',
+                                            transform: (inst.rotasi || inst.balik === -1)
+                                                ? `rotate(${inst.rotasi || 0}deg) scaleX(${inst.balik || 1})`
+                                                : undefined,
+                                            transformOrigin: 'center',
+                                        }}
+                                    >
                                         <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
                                     </span>
                                 </div>
@@ -1325,109 +1463,230 @@ export default function CircuitCanvas() {
                     <button type="button" onClick={() => ubahZoom(zoom * 1.25)} aria-label="Zoom in" title="Zoom in">+</button>
                     <button type="button" onClick={pasangkan} title="Paskan seluruh papan ke layar">Paskan</button>
                 </div>
-            </main>
 
-            <aside className="rakit-panel-kanan" aria-label="Inspector">
-                {kananTerbuka ? (
-                    <>
-                        <div className="rakit-panel-head">
-                            <h2>Inspector</h2>
-                            {!isMobile ? (
-                                <button type="button" className="rakit-toggle-panel" onClick={() => aturPanel('right', false)} aria-label="Sembunyikan inspector" title="Sembunyikan">›</button>
-                            ) : null}
+                {instTerpilih ? (
+                    <aside className={`rakit-prop-bawah${propCiut ? ' ciut' : ''}`} aria-label="Pengaturan komponen terpilih">
+                        <div className="rakit-prop-head" onClick={() => setPropCiut((v) => !v)}>
+                            <svg className="rakit-prop-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                                <polyline points="2,4 6,8 10,4" />
+                            </svg>
+                            <span>{katalogById[instTerpilih.typeId].nama}</span>
                         </div>
-                        {instTerpilih ? (
-                            <div className="rakit-inspector">
-                                <div className="rakit-inspector-judul">
-                                    <strong>{instTerpilih.label}</strong>
-                                    <span>{katalogById[instTerpilih.typeId].nama}</span>
+                        <div className="rakit-prop-body">
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Label</span>
+                                <input
+                                    type="text"
+                                    className="rakit-prop-label"
+                                    value={instTerpilih.label}
+                                    onChange={(e) => ubahLabelInst(instTerpilih.uid, e.target.value)}
+                                />
+                            </div>
+                            {'waveform' in instTerpilih.atribut ? (
+                                <div className="rakit-prop-row">
+                                    <span className="rakit-prop-nama">Waveform</span>
+                                    <div className="rakit-waveform-group">
+                                        <button type="button" className={`rakit-wave-btn${instTerpilih.atribut.waveform === 'dc' ? ' aktif' : ''}`} title="DC (Direct Current)" onClick={() => ubahAtribut(instTerpilih.uid, 'waveform', 'dc')}>
+                                            <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><line x1="1" y1="6" x2="15" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                                        </button>
+                                        <button type="button" className={`rakit-wave-btn${instTerpilih.atribut.waveform === 'ac' ? ' aktif' : ''}`} title="AC (Sinusoidal)" onClick={() => ubahAtribut(instTerpilih.uid, 'waveform', 'ac')}>
+                                            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" aria-hidden="true"><path d="M1 6 Q 4.5 0, 8 6 T 15 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                                        </button>
+                                        <button type="button" className={`rakit-wave-btn${instTerpilih.atribut.waveform === 'pulse' ? ' aktif' : ''}`} title="Pulse / Square Wave" onClick={() => ubahAtribut(instTerpilih.uid, 'waveform', 'pulse')}>
+                                            <svg width="16" height="12" viewBox="0 0 16 12" fill="none" aria-hidden="true"><path d="M1 9 H4.5 V3 H11.5 V9 H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                        </button>
+                                    </div>
                                 </div>
-                                <div className="rakit-inspector-aksi">
-                                    <button type="button" className="btn" onClick={() => duplikatKomponen(instTerpilih.uid)}>Duplikat</button>
-                                    <button type="button" className="btn btn-danger" onClick={() => hapusKomponen(instTerpilih.uid)}>Hapus</button>
+                            ) : null}
+                            {paramTerpilih ? (
+                                <div className="rakit-prop-row rakit-prop-row-aktif">
+                                    <span className="rakit-prop-nama">{paramTerpilih.kunci}</span>
+                                    <div className="rakit-prop-nilai">
+                                        <input
+                                            key={`${instTerpilih.uid}-${paramTerpilih.kunci}-${teksNilaiParam(angkaTerpilih, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.satuan)}`}
+                                            type="text"
+                                            className="rakit-prop-input"
+                                            defaultValue={teksNilaiParam(angkaTerpilih, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.satuan)}
+                                            onBlur={(e) => { const n = parseFloat(String(e.target.value).replace(',', '.')); if (!Number.isNaN(n)) ubahNilaiParamTerpilih(n); }}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                                        />
+                                    </div>
                                 </div>
-                                <h3>Atribut</h3>
-                                {Object.entries(instTerpilih.atribut).map(([nama, nilai]) => (
-                                    <label key={nama} className="rakit-field">
-                                        <span>{nama}</span>
+                            ) : null}
+                            {Object.entries(instTerpilih.atribut)
+                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform')
+                                .map(([nama, nilai]) => (
+                                    <div key={nama} className="rakit-prop-row">
+                                        <span className="rakit-prop-nama">{nama}</span>
                                         {typeof nilai === 'boolean' ? (
                                             <input type="checkbox" checked={nilai} onChange={(e) => ubahAtribut(instTerpilih.uid, nama, e.target.checked)} />
-                                        ) : typeof nilai === 'number' ? (
-                                            <input type="number" value={nilai} onChange={(e) => ubahAtribut(instTerpilih.uid, nama, Number(e.target.value))} />
                                         ) : (
-                                            <input type="text" value={String(nilai)} onChange={(e) => ubahAtribut(instTerpilih.uid, nama, e.target.value)} />
+                                            <input
+                                                type="text"
+                                                className="rakit-prop-input-plain"
+                                                value={String(nilai)}
+                                                onChange={(e) => ubahAtribut(instTerpilih.uid, nama, e.target.value)}
+                                            />
                                         )}
-                                    </label>
+                                    </div>
                                 ))}
-                                <h3>Terminal</h3>
-                                <ul className="rakit-terminal-list">
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Terminal</span>
+                                <span className="rakit-prop-ringkas">
                                     {katalogById[instTerpilih.typeId].terminal.map((terminal) => (
-                                        <li key={terminal}>
-                                            <span aria-hidden="true">●</span> {terminal}
-                                            {terminalTerpakai.has(kunciTitik(instTerpilih.uid, terminal)) ? ' — terkabel' : ''}
-                                        </li>
+                                        <span key={terminal} className={terminalTerpakai.has(kunciTitik(instTerpilih.uid, terminal)) ? 'terpakai' : ''}>{terminal}</span>
                                     ))}
-                                </ul>
+                                </span>
                             </div>
-                        ) : kabelTerpilih ? (
-                            <div className="rakit-inspector">
-                                <div className="rakit-inspector-judul">
-                                    <strong>Kabel</strong>
-                                    <span>{namaSambungan(kabelTerpilih.from)} → {namaSambungan(kabelTerpilih.to)}</span>
-                                </div>
-                                <button type="button" className="btn btn-danger" onClick={() => hapusKabel(kabelTerpilih.id)}>Hapus Kabel</button>
+                        </div>
+                    </aside>
+                ) : kabelTerpilih ? (
+                    <div className="rakit-prop-bawah">
+                        <div className="rakit-prop-head tetap">
+                            <span>Kabel</span>
+                        </div>
+                        <div className="rakit-prop-body">
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Ujung</span>
+                                <span className="rakit-prop-ringkas">{namaSambungan(kabelTerpilih.from)} → {namaSambungan(kabelTerpilih.to)}</span>
                             </div>
-                        ) : (
-                            <div className="rakit-inspector-kosong">
-                                <p>Pilih komponen atau kabel di kanvas untuk melihat detailnya.</p>
-                                <div className="rakit-legenda">
-                                    <span><i className="legenda-kabel" /> Kabel terpasang</span>
-                                    <span><i className="legenda-pending" /> Kabel menunggu titik tujuan</span>
-                                    <span><i className="legenda-sekrup" /> Lubang sekrup terminal</span>
-                                </div>
+                            <div className="rakit-prop-row">
+                                <button type="button" className="rakit-prop-hapus" onClick={() => hapusKabel(kabelTerpilih.id)}>Hapus Kabel</button>
                             </div>
-                        )}
-                    </>
-                ) : (
-                    <button type="button" className="rakit-strip-btn" onClick={() => aturPanel('right', true)} aria-label="Tampilkan inspector" title="Inspector">‹</button>
-                )}
-            </aside>
+                        </div>
+                    </div>
+                ) : null}
 
-            <section className="rakit-panel-bawah" aria-label="Kabel terpasang">
-                {bawahTerbuka ? (
-                    <>
-                        <div className="rakit-panel-head">
-                            <h2>Kabel Terpasang <span className="rakit-jumlah">({wires.length})</span></h2>
-                            <div className="rakit-panel-head-aksi">
-                                {wires.length > 0 ? (
-                                    <button type="button" className="btn btn-kecil" onClick={() => { const salin = [...wires]; salin.forEach((wire) => hapusKabel(wire.id)); setWires([]); }}>Lepas Semua</button>
-                                ) : null}
-                                {!isMobile ? (
-                                    <button type="button" className="rakit-toggle-panel" onClick={() => aturPanel('bottom', false)} aria-label="Sembunyikan panel bawah" title="Sembunyikan">⌄</button>
-                                ) : null}
-                            </div>
+                {instTerpilih && paramTerpilih ? (
+                    <div className="rakit-dial-widget" aria-label="Penyesuaian nilai komponen">
+                        <button
+                            type="button"
+                            className="rakit-dial-scale rakit-dial-minus"
+                            title="Turunkan Nilai / Skala"
+                            onClick={() => {
+                                let langkah = pengali;
+                                if (angkaTerpilih <= pengali && pengali > 1) {
+                                    langkah = Math.max(1, pengali / 10);
+                                    setPengali(langkah);
+                                }
+                                ubahNilaiParamTerpilih(Math.max(1, Math.round((angkaTerpilih - langkah) * 100) / 100));
+                            }}
+                        >−</button>
+                        <div className="rakit-dial-ring">
+                            <div className="rakit-dial-tengah">{teksNilaiParam(angkaTerpilih, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.satuan)}</div>
+                            {DIGIT_DIAL.map(({ digit, x, y }) => (
+                                <button
+                                    key={digit}
+                                    type="button"
+                                    className={`rakit-dial-digit${digitAktif === digit ? ' aktif' : ''}`}
+                                    style={{ left: x, top: y }}
+                                    onClick={() => ubahNilaiParamTerpilih(digit * pengali)}
+                                >{digit}</button>
+                            ))}
+                            <svg
+                                className="rakit-dial-pointer"
+                                viewBox="0 0 20 20"
+                                aria-hidden="true"
+                                style={{
+                                    left: 56 + 58 * Math.cos((dialPointer.sudut * Math.PI) / 180),
+                                    top: 56 + 58 * Math.sin((dialPointer.sudut * Math.PI) / 180),
+                                    transform: `rotate(${dialPointer.sudut - 90}deg)`,
+                                }}
+                            >
+                                <polygon points="10,18 2,3 18,3" fill="#facc15" />
+                            </svg>
                         </div>
-                        <div className="rakit-bawah-scroll">
-                            {wires.length === 0 ? (
-                                <p className="rakit-kosong">Belum ada kabel.</p>
-                            ) : (
-                                <ul className="rakit-daftar-kabel-horizontal">
-                                    {wires.map((wire) => (
-                                        <li key={wire.id} className={terpilih === wire.id ? 'terpilih' : ''}>
-                                            <button type="button" className="rakit-kabel-item" onClick={() => setTerpilih(wire.id)}>
-                                                {namaSambungan(wire.from)} → {namaSambungan(wire.to)}
-                                            </button>
-                                            <button type="button" className="btn btn-kecil btn-danger" onClick={() => hapusKabel(wire.id)}>Lepas</button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                        <button
+                            type="button"
+                            className="rakit-dial-scale rakit-dial-plus"
+                            title="Naikkan Nilai / Skala"
+                            onClick={() => {
+                                const next = angkaTerpilih + pengali;
+                                if (next >= pengali * 10) setPengali(pengali * 10);
+                                ubahNilaiParamTerpilih(Math.round(next * 100) / 100);
+                            }}
+                        >+</button>
+                    </div>
+                ) : null}
+            </main>
+
+            <footer className="rakit-bar-bawah">
+                <div className="rakit-bar-kiri">
+                    {instTerpilih ? (
+                        <div className="rakit-bar-aksi">
+                            <button type="button" className={`rakit-bar-btn${instTerpilih.redup ? ' aktif' : ''}`} title="Sembunyikan / Redupkan Komponen" onClick={() => redupKomponen(instTerpilih.uid)}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                            </button>
+                            <button type="button" className="rakit-bar-btn" title="Putar Komponen (90°)" onClick={() => putarKomponen(instTerpilih.uid)}>
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0-4.42-3.58-8 8 8v3l4-4-4-4v3z" transform="scale(0.85) translate(2 2)" />
+                                </svg>
+                            </button>
+                            <button type="button" className="rakit-bar-btn" title="Balik Arah Komponen (Flip)" onClick={() => balikKomponen(instTerpilih.uid)}>
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M9 3L5 6.99h3V14h2V6.99h3L9 3zm7 14.01V10h-2v7.01h-3L15 21l4-3.99h-3z" />
+                                </svg>
+                            </button>
+                            <button type="button" className="rakit-bar-btn btn-hapus" title="Hapus Komponen (Del)" onClick={() => hapusKomponen(instTerpilih.uid)}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                    <line x1="10" y1="11" x2="10" y2="17" />
+                                    <line x1="14" y1="11" x2="14" y2="17" />
+                                </svg>
+                            </button>
                         </div>
-                    </>
-                ) : (
-                    <button type="button" className="rakit-strip-btn-horizontal" onClick={() => aturPanel('bottom', true)} aria-label="Tampilkan panel kabel" title="Kabel terpasang">⌃</button>
-                )}
-            </section>
+                    ) : kabelTerpilih ? (
+                        <div className="rakit-bar-aksi">
+                            <button type="button" className="rakit-bar-btn btn-hapus" title="Hapus Kabel" onClick={() => hapusKabel(kabelTerpilih.id)}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                    <line x1="10" y1="11" x2="10" y2="17" />
+                                    <line x1="14" y1="11" x2="14" y2="17" />
+                                </svg>
+                            </button>
+                        </div>
+                    ) : null}
+                    <button
+                        type="button"
+                        className={`rakit-btn-sim${jalan ? ' jalan' : ''}`}
+                        title="Jalankan / Hentikan Simulasi"
+                        onClick={() => {
+                            const berikutnya = !jalan;
+                            setJalan(berikutnya);
+                            setPesanSim(berikutnya ? 'Simulasi AKTIF' : 'Simulasi BERHENTI');
+                        }}
+                    >
+                        <span>Simulation</span>
+                        <svg className="rakit-sim-icon" viewBox="0 0 20 20" aria-hidden="true">
+                            <polygon className="play-segitiga" points="2,1.5 18.5,10 2,18.5" fill="#9ca3af" />
+                            <text x="7.3" y="13.2" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="9.5" fontWeight="900" fill="#262b31">T</text>
+                        </svg>
+                    </button>
+                </div>
+                <div className="rakit-bar-tengah">{teksBar}</div>
+                <div className="rakit-bar-kanan">
+                    <button type="button" className="rakit-bar-tool" title="Ambil Gambar Rangkaian" onClick={ambilGambar}>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M9 3L7.17 5H4C2.9 5 2 5.9 2 7V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V7C22 5.9 21.1 5 20 5H16.83L15 3H9ZM12 18C9.24 18 7 15.76 7 13C7 10.24 9.24 8 12 8C14.76 8 17 10.24 17 13C17 15.76 14.76 18 12 18ZM12 10C10.34 10 9 11.34 9 13C9 14.66 10.34 16 12 16C13.66 16 15 14.66 15 13C15 11.34 13.66 10 12 10Z" />
+                        </svg>
+                    </button>
+                    <button type="button" className="rakit-bar-tool" title="Undo (Ctrl+Z)" disabled>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12.5 8C9.85 8 7.45 8.99 5.6 10.6L2 7V16H11L7.38 12.38C8.77 11.22 10.54 10.5 12.5 10.5C16.04 10.5 19.05 12.81 20.1 16L22.47 15.22C21.08 11.03 17.15 8 12.5 8Z" />
+                        </svg>
+                    </button>
+                    <button type="button" className="rakit-bar-tool" title="Redo (Ctrl+Y)" disabled>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8C6.85 8 2.92 11.03 1.54 15.22L3.9 16C4.95 12.81 7.95 10.5 11.5 10.5C13.45 10.5 15.23 11.22 16.62 12.38L13 16H22V7L18.4 10.6Z" />
+                        </svg>
+                    </button>
+                </div>
+            </footer>
         </div>
     );
 }
