@@ -1,39 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Kabel Skun Lentur (Fisika Ayunan & Geser Halus)</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            width: 100vw;
-            height: 100vh;
-            overflow: hidden;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN KABEL SKUN LENTUR DI RANGKAIAN LISTRIK:
-        - Kedua ujung skun dapat ditarik & dipanjangkan bebas ke terminal komponen mana saja.
-        - Badan kabel langsung bisa diklik & digeser ke segala arah tanpa melompat.
-        - Double-click pada badan kabel untuk mengembalikan kelengkungan alami gravitasi.
-    -->
-    <skun-wire id="wire_r" color="#dc2626" lug-type="fork" x1="180" y1="160" x2="480" y2="240" energized="false"></skun-wire>
-    <skun-wire id="wire_s" color="#eab308" lug-type="fork" x1="180" y1="250" x2="480" y2="330" energized="false"></skun-wire>
-    <skun-wire id="wire_t" color="#18181b" lug-type="ring" x1="180" y1="340" x2="480" y2="420" energized="false"></skun-wire>
-    <skun-wire id="wire_n" color="#2563eb" lug-type="fork" x1="180" y1="430" x2="480" y2="510" energized="false"></skun-wire>
-
-
-    <script>
+// <skun-wire> — diekstrak otomatis dari file demo "Kabel"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <skun-wire>
          * Kabel listrik NYAF lentur dengan ujung Skun Tembaga Berlapis Timah.
@@ -476,6 +443,4 @@
             }
         }
         customElements.define('skun-wire', SkunWire);
-    </script>
-</body>
-</html>
+    

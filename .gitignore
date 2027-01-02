@@ -1,0 +1,17 @@
+# Dependensi
+node_modules/
+
+# Hasil build
+apps/kanvas-simulator/dist/
+
+# Lingkungan & rahasia
+.env
+.env.*
+!.env.example
+
+# Log & tempat sampah OS/editor
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

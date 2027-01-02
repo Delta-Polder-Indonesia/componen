@@ -1,41 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Component Kontaktor Schneider Electric LC1D32</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 40px;
-            min-height: 100vh;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 40px;
-            flex-wrap: wrap;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN DI RANGKAIAN LISTRIK:
-        Panggil tag <schneider-contactor> di mana saja pada halaman HTML Anda.
-        Atribut opsional:
-        - id="km1"
-        - model="LC1D32" (bisa diubah misal "LC1D09", "LC1D18", "LC1D25", "LC1D32")
-        - state="off" ("off" atau "on" / energized)
-        - width="230px" (mengatur ukuran komponen secara proporsional)
-    -->
-    <schneider-contactor id="km1" model="LC1D32" state="off" width="230px"></schneider-contactor>
-
-
-    <script>
+// <schneider-contactor> — diekstrak otomatis dari file demo "Kontaktor Magnetik Schneider Electric TeSys D LC1D32"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <schneider-contactor>
          * Replika Magnetic Contactor Schneider Electric TeSys D (LC1D32)
@@ -653,6 +618,4 @@
             // - ncContactClosed (21-22 NC)
             console.log('Perubahan status Kontaktor:', e.detail);
         });
-    </script>
-</body>
-</html>
+    

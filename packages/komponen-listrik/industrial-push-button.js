@@ -1,44 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Push Button Industri (NO & NC) - Siap Pakai</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 48px;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN PUSH BUTTON DI RANGKAIAN LISTRIK:
-        Panggil tag <industrial-push-button> di dalam kanvas rangkaian Anda.
-        Atribut yang didukung:
-        - id="pb_start"
-        - color="green"   ("green" untuk START/ON, "red" untuk STOP/OFF, "yellow" untuk RESET)
-        - label="START"   (Teks pada tombol atau bezel: "START", "STOP", "I", "O", dll)
-        - contact="no"    ("no" = Normally Open 3-4, "nc" = Normally Closed 1-2, "both" = NO + NC)
-        - width="110px"   (Ukuran lebar komponen)
-    -->
-    <industrial-push-button id="pb_start" color="green" label="START" contact="no" width="115px"></industrial-push-button>
-    <industrial-push-button id="pb_stop" color="red" label="STOP" contact="nc" width="115px"></industrial-push-button>
-
-
-    <script>
+// <industrial-push-button> — diekstrak otomatis dari file demo "Push Button"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <industrial-push-button>
          * Push Button Panel Industri 22mm (seri Schneider Harmony XB4/XB5 style)
@@ -574,6 +536,4 @@
             // e.detail berisi: { id, label, isPressed, noClosed, ncClosed }
             console.log('Push Button Status:', e.detail);
         });
-    </script>
-</body>
-</html>
+    

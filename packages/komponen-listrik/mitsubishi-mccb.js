@@ -1,41 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Component MCCB Mitsubishi NF125-CV</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 40px;
-            min-height: 100vh;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 40px;
-            flex-wrap: wrap;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN DI RANGKAIAN LISTRIK:
-        Cukup panggil tag <mitsubishi-mccb> di mana saja pada halaman HTML Anda.
-        Atribut opsional:
-        - id="mccb-utama"
-        - ampere="75" (bisa diubah misal 50, 75, 100, 125)
-        - state="off" ("off", "on", atau "trip")
-        - width="260px" (mengatur ukuran komponen secara proporsional)
-    -->
-    <mitsubishi-mccb id="mccb1" ampere="75" state="off" width="280px"></mitsubishi-mccb>
-
-
-    <script>
+// <mitsubishi-mccb> — diekstrak otomatis dari file demo "MCCB Mitsubishi NF125-CV 75A"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <mitsubishi-mccb>
          * Menggunakan Shadow DOM agar CSS & JS terisolasi dan tidak bentrok
@@ -853,6 +818,4 @@
             // Contoh logika rangkaian:
             // if (e.detail.isConducting) { nyalakanKontaktorAtauLampu(); }
         });
-    </script>
-</body>
-</html>
+    

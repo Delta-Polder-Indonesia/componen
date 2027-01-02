@@ -1,48 +1,13 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Component MCB 2-Pole ABB S202M</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 40px;
-            min-height: 100vh;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 40px;
-            flex-wrap: wrap;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN DI RANGKAIAN LISTRIK:
-        Panggil tag <abb-mcb-2p> di mana saja pada halaman HTML Anda.
-        Atribut opsional:
-        - id="mcb2p_1"
-        - rating="C 16A" (bisa diubah misal "C 10A", "C 16A", "C 25A", "K 32A")
-        - state="off" ("off" atau "on")
-        - width="165px" (mengatur ukuran komponen secara proporsional)
-    -->
-    <abb-mcb-2p id="mcb2p_1" rating="C 16A" state="off" width="165px"></abb-mcb-2p>
-
-
-    <script>
+// <abb-mcb-3p> — diekstrak otomatis dari file demo "MCB 3-Phase ABB S203M K50A"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
-         * Definisi Custom Web Component: <abb-mcb-2p>
-         * Replika MCB 2-Pole (2 Tuas Terkopel) ABB System pro M compact S202M
+         * Definisi Custom Web Component: <abb-mcb-3p>
+         * Replika MCB 3-Pole ABB System pro M compact S203M (K50A)
          * Menggunakan Shadow DOM agar CSS & JS terisolasi dan aman digabung
          * dengan komponen rangkaian listrik lainnya.
          */
-        class AbbMCB2P extends HTMLElement {
+        class AbbMCB3P extends HTMLElement {
             static get observedAttributes() {
                 return ['state', 'rating', 'width'];
             }
@@ -51,8 +16,8 @@
                 super();
                 this.attachShadow({ mode: 'open' });
                 this._state = this.getAttribute('state') || 'off';
-                this._rating = this.getAttribute('rating') || 'C 16A';
-                this._width = this.getAttribute('width') || '165px';
+                this._rating = this.getAttribute('rating') || 'K 50A';
+                this._width = this.getAttribute('width') || '245px';
             }
 
             connectedCallback() {
@@ -88,7 +53,7 @@
                 }
             }
 
-            // Mengecek apakah arus listrik 2-kutub (misal Fasa & Netral) mengalir melewati MCB ini
+            // Mengecek apakah arus listrik 3-fasa mengalir melewati MCB ini
             get isConducting() {
                 return this._state === 'on';
             }
@@ -100,17 +65,17 @@
                     const gain = audioCtx.createGain();
                     
                     osc.type = 'square';
-                    osc.frequency.setValueAtTime(isOn ? 300 : 195, audioCtx.currentTime);
-                    osc.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.05);
+                    osc.frequency.setValueAtTime(isOn ? 280 : 185, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(55, audioCtx.currentTime + 0.055);
                     
-                    gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
-                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.055);
                     
                     osc.connect(gain);
                     gain.connect(audioCtx.destination);
                     
                     osc.start();
-                    osc.stop(audioCtx.currentTime + 0.055);
+                    osc.stop(audioCtx.currentTime + 0.06);
                 } catch (e) {}
             }
 
@@ -127,8 +92,8 @@
                     composed: true,
                     detail: {
                         id: this.id || null,
-                        type: 'MCB-2P',
-                        poles: 2,
+                        type: 'MCB-3P',
+                        poles: 3,
                         state: this._state,
                         isConducting: this._state === 'on',
                         rating: this._rating
@@ -137,9 +102,9 @@
             }
 
             updateVisualState() {
-                const mcbEl = this.shadowRoot?.getElementById('abbMcb2pDevice');
+                const mcbEl = this.shadowRoot?.getElementById('abbMcb3pDevice');
                 if (!mcbEl) return;
-                mcbEl.className = `abb-mcb-2p state-${this._state}`;
+                mcbEl.className = `abb-mcb-3p state-${this._state}`;
             }
 
             setupEvents() {
@@ -159,14 +124,14 @@
                         user-select: none;
                         -webkit-tap-highlight-color: transparent;
                         font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
-                        filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.56));
+                        filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.58));
                     }
 
                     * {
                         box-sizing: border-box;
                     }
 
-                    .abb-mcb-2p {
+                    .abb-mcb-3p {
                         --abb-gray-light: #cecec8;
                         --abb-gray-main: #bdbdb7;
                         --abb-gray-mid: #a7a7a1;
@@ -175,8 +140,8 @@
                         --abb-green: #147a3d;
 
                         width: 100%;
-                        aspect-ratio: 210 / 475;
-                        background: linear-gradient(90deg, #b5b5af 0%, #cacac4 14%, #bebeb8 86%, #9e9e98 100%);
+                        aspect-ratio: 310 / 475;
+                        background: linear-gradient(90deg, #b5b5af 0%, #cacac4 10%, #bebeb8 90%, #9e9e98 100%);
                         border-radius: 3px;
                         border: 1px solid #757570;
                         display: flex;
@@ -185,12 +150,12 @@
                         overflow: hidden;
                     }
 
-                    /* Garis pemisah antar 2 kutub & garis molding vertikal */
+                    /* Garis pemisah antar 3 kutub (Poles L1, L2, L3) & garis molding vertikal */
                     .pole-dividers {
                         position: absolute;
                         inset: 0;
                         display: grid;
-                        grid-template-columns: repeat(2, 1fr);
+                        grid-template-columns: repeat(3, 1fr);
                         pointer-events: none;
                         z-index: 3;
                     }
@@ -216,13 +181,13 @@
                         background: rgba(0, 0, 0, 0.11);
                     }
 
-                    /* Bagian Atas: 2 DIN-rail latches & 2 Terminal Sekrup Atas (1, 3) */
+                    /* Bagian Atas: 3 DIN-rail latches & 3 Terminal Sekrup Atas (1, 3, 5) */
                     .top-section {
                         height: 29%;
                         background: linear-gradient(180deg, #b0b0aa 0%, #c6c6c0 35%, #b9b9b3 100%);
                         border-bottom: 1.5px solid #8a8a84;
                         display: grid;
-                        grid-template-columns: repeat(2, 1fr);
+                        grid-template-columns: repeat(3, 1fr);
                         position: relative;
                     }
 
@@ -231,7 +196,7 @@
                         flex-direction: column;
                         align-items: center;
                         justify-content: space-between;
-                        padding: 15% 12% 23%;
+                        padding: 16% 12% 24%;
                     }
 
                     .bottom-section .terminal-cell {
@@ -259,7 +224,7 @@
                     }
 
                     .terminal-hole {
-                        width: 50%;
+                        width: 52%;
                         aspect-ratio: 1;
                         border-radius: 50%;
                         background: radial-gradient(circle at 50% 60%, #16181a 55%, #4a4d52 100%);
@@ -302,7 +267,7 @@
                         border-radius: 1px;
                     }
 
-                    /* Bagian Tengah (Muka Depan 2-Pole) */
+                    /* Bagian Tengah (Muka Depan 3-Pole) */
                     .front-face {
                         height: 51%;
                         background: linear-gradient(180deg, #cfcfc9 0%, #c2c2bc 50%, #b5b5af 100%);
@@ -316,21 +281,21 @@
                         z-index: 2;
                     }
 
-                    /* Strip Merah Logo ABB Memanjang 2 Kutub */
+                    /* Strip Merah Logo ABB Memanjang 3 Kutub */
                     .abb-banner {
-                        margin-top: 5.5%;
+                        margin-top: 4%;
                         height: 11.5%;
                         background: linear-gradient(180deg, #e0242e 0%, var(--abb-red) 60%, #b5141d 100%);
                         display: flex;
                         align-items: center;
-                        padding: 0 4.5%;
+                        padding: 0 3%;
                         box-shadow: inset 0 1px 1px rgba(255,255,255,0.3);
                     }
 
                     .abb-logo-text {
                         color: #ffffff;
                         font-weight: 900;
-                        font-size: 13.5px;
+                        font-size: 14px;
                         letter-spacing: 0.5px;
                         line-height: 1;
                         font-family: 'Arial Black', Impact, sans-serif;
@@ -347,18 +312,18 @@
                         background: var(--abb-red);
                     }
 
-                    /* Area Spesifikasi S202M + Diagram Skematik 2-Pole */
+                    /* Area Spesifikasi S203M K 50A + Diagram Skematik 3-Pole */
                     .spec-area {
                         height: 26%;
-                        padding: 3% 5.5% 0;
+                        padding: 2.5% 4% 0;
                         display: flex;
                         align-items: flex-start;
-                        justify-content: space-between;
+                        gap: 4%;
                         color: #3a3a36;
                     }
 
                     .spec-details {
-                        width: 48%;
+                        width: 32%;
                         line-height: 1.12;
                     }
 
@@ -369,13 +334,13 @@
                     }
 
                     .rating-text {
-                        font-size: 9.5px;
+                        font-size: 10px;
                         font-weight: 800;
                         color: #222220;
                     }
 
                     .voltage-text {
-                        font-size: 6px;
+                        font-size: 6.5px;
                         color: #4f4f4a;
                         margin-top: 1px;
                     }
@@ -384,20 +349,20 @@
                         display: inline-block;
                         border: 0.8px solid #4f4f4a;
                         padding: 0 2.5px;
-                        font-size: 5.8px;
+                        font-size: 6px;
                         font-weight: 700;
                         color: #454540;
                         margin-top: 1px;
                     }
 
-                    /* Diagram Skematik 2-Kutub Terkopel di Kanan */
-                    .schematic-2p {
-                        width: 44%;
-                        height: 86%;
+                    /* Diagram Skematik 3-Kutub Terkopel di Tengah */
+                    .schematic-3p {
+                        width: 34%;
+                        height: 88%;
                         opacity: 0.78;
                     }
 
-                    /* Area Tuas Hitam Panjang Terkopel (2-Pole Handle Bar) */
+                    /* Area Tuas Hitam Panjang Terkopel (3-Pole Handle Bar) */
                     .toggle-zone {
                         height: 31%;
                         position: relative;
@@ -405,16 +370,16 @@
                         align-items: center;
                         justify-content: center;
                         cursor: pointer;
-                        padding: 0 5.5%;
+                        padding: 0 3.5%;
                     }
 
-                    /* 2 Celah/Slot Mekanis di Bawah Tuas Panjang */
+                    /* 3 Celah/Slot Mekanis di Bawah Tuas Panjang */
                     .toggle-recess-grid {
                         width: 100%;
                         height: 78%;
                         display: grid;
-                        grid-template-columns: repeat(2, 1fr);
-                        gap: 8%;
+                        grid-template-columns: repeat(3, 1fr);
+                        gap: 5%;
                         position: relative;
                         z-index: 4;
                     }
@@ -426,11 +391,11 @@
                         box-shadow: inset 0 2px 5px rgba(0,0,0,0.45);
                     }
 
-                    /* Batang Tuas Hitam Panjang 3D (Menyambungkan 2 Kutub) */
+                    /* Batang Tuas Hitam Panjang 3D (Menyambungkan 3 Kutub) */
                     .abb-lever-bar {
                         position: absolute;
-                        left: -2.5%;
-                        width: 105%;
+                        left: -1.5%;
+                        width: 103%;
                         height: 55%;
                         background: linear-gradient(180deg, #3f4248 0%, #1c1e21 35%, #0d0e10 75%, #2a2c31 100%);
                         border-radius: 3.5px;
@@ -441,15 +406,15 @@
                             inset 0 -1.5px 2px rgba(0, 0, 0, 0.85);
                         transition: top 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
                         display: grid;
-                        grid-template-columns: repeat(2, 1fr);
+                        grid-template-columns: repeat(3, 1fr);
                         align-items: center;
-                        padding: 0 1.5%;
+                        padding: 0 1%;
                     }
 
                     /* Detail garis alur pada masing-masing segmen tuas */
                     .lever-segment {
                         height: 45%;
-                        margin: 0 7%;
+                        margin: 0 6%;
                         background: repeating-linear-gradient(
                             0deg,
                             rgba(255, 255, 255, 0.09),
@@ -462,20 +427,20 @@
                     }
 
                     /* Posisi Tuas OFF (Ke bawah) */
-                    .abb-mcb-2p.state-off .abb-lever-bar {
+                    .abb-mcb-3p.state-off .abb-lever-bar {
                         top: 44%;
                     }
 
                     /* Posisi Tuas ON (Ke atas) */
-                    .abb-mcb-2p.state-on .abb-lever-bar {
+                    .abb-mcb-3p.state-on .abb-lever-bar {
                         top: 2%;
                     }
 
-                    /* Area 2 Jendela Indikator Status (Merah / Hijau) */
+                    /* Area 3 Jendela Indikator Status (Merah / Hijau) */
                     .indicator-zone {
                         height: 22%;
                         display: grid;
-                        grid-template-columns: repeat(2, 1fr);
+                        grid-template-columns: repeat(3, 1fr);
                         padding: 2% 0 6%;
                     }
 
@@ -503,38 +468,39 @@
                         transition: background 0.18s ease;
                     }
 
-                    .abb-mcb-2p.state-on .status-window {
+                    .abb-mcb-3p.state-on .status-window {
                         background: linear-gradient(180deg, #b81822 0%, #870e15 100%);
                     }
-                    .abb-mcb-2p.state-on .status-window::after {
+                    .abb-mcb-3p.state-on .status-window::after {
                         content: 'I';
                     }
 
-                    .abb-mcb-2p.state-off .status-window {
+                    .abb-mcb-3p.state-off .status-window {
                         background: linear-gradient(180deg, #168542 0%, #0e592c 100%);
                     }
-                    .abb-mcb-2p.state-off .status-window::after {
+                    .abb-mcb-3p.state-off .status-window::after {
                         content: 'O';
                     }
 
-                    /* Bagian Bawah: 2 Terminal Sekrup Bawah (2, 4) */
+                    /* Bagian Bawah: 3 Terminal Sekrup Bawah (2, 4, 6) */
                     .bottom-section {
                         height: 20%;
                         background: linear-gradient(0deg, #a8a8a2 0%, #bdbdb7 100%);
                         display: grid;
-                        grid-template-columns: repeat(2, 1fr);
+                        grid-template-columns: repeat(3, 1fr);
                     }
                 </style>
 
-                <div class="abb-mcb-2p state-${this._state}" id="abbMcb2pDevice">
+                <div class="abb-mcb-3p state-${this._state}" id="abbMcb3pDevice">
                     
-                    <!-- Garis pemisah 2 kutub -->
+                    <!-- Garis pemisah 3 kutub -->
                     <div class="pole-dividers">
+                        <div class="pole-col"></div>
                         <div class="pole-col"></div>
                         <div class="pole-col"></div>
                     </div>
 
-                    <!-- Terminal Atas (L & N / 1 & 3) -->
+                    <!-- Terminal Atas (L1, L2, L3) -->
                     <div class="top-section">
                         <div class="terminal-cell" data-terminal="line-1">
                             <div class="top-latch"><div class="top-latch-tab"></div></div>
@@ -544,26 +510,30 @@
                             <div class="top-latch"><div class="top-latch-tab"></div></div>
                             <div class="terminal-hole"><div class="terminal-screw"></div></div>
                         </div>
+                        <div class="terminal-cell" data-terminal="line-3">
+                            <div class="top-latch"><div class="top-latch-tab"></div></div>
+                            <div class="terminal-hole"><div class="terminal-screw"></div></div>
+                        </div>
                     </div>
 
-                    <!-- Muka Depan 2-Pole -->
+                    <!-- Muka Depan 3-Pole -->
                     <div class="front-face">
                         <!-- Strip Merah ABB -->
                         <div class="abb-banner">
                             <span class="abb-logo-text">ABB</span>
                         </div>
 
-                        <!-- Spesifikasi S202M + Diagram Skematik 2-Kutub -->
+                        <!-- Spesifikasi S203M K 50A + Diagram Skematik 3-Kutub -->
                         <div class="spec-area">
                             <div class="spec-details">
-                                <div class="model-code">S 202M</div>
+                                <div class="model-code">S 203M</div>
                                 <div class="rating-text">${this._rating}</div>
                                 <div class="voltage-text">~400V</div>
                                 <div class="ka-box">10000</div>
                             </div>
 
-                            <!-- Diagram 2-Pole Terkopel -->
-                            <svg class="schematic-2p" viewBox="0 0 60 50">
+                            <!-- Diagram 3-Pole Terkopel -->
+                            <svg class="schematic-3p" viewBox="0 0 90 50">
                                 <!-- Kutub 1 -->
                                 <line x1="15" y1="2" x2="15" y2="15" stroke="#3a3a36" stroke-width="1.3"/>
                                 <line x1="15" y1="15" x2="9" y2="29" stroke="#3a3a36" stroke-width="1.3"/>
@@ -574,36 +544,47 @@
                                 <line x1="45" y1="15" x2="39" y2="29" stroke="#3a3a36" stroke-width="1.3"/>
                                 <line x1="45" y1="29" x2="45" y2="48" stroke="#3a3a36" stroke-width="1.3"/>
                                 <rect x="41.5" y="33" width="7" height="7" fill="none" stroke="#3a3a36" stroke-width="1.1"/>
+                                <!-- Kutub 3 -->
+                                <line x1="75" y1="2" x2="75" y2="15" stroke="#3a3a36" stroke-width="1.3"/>
+                                <line x1="75" y1="15" x2="69" y2="29" stroke="#3a3a36" stroke-width="1.3"/>
+                                <line x1="75" y1="29" x2="75" y2="48" stroke="#3a3a36" stroke-width="1.3"/>
+                                <rect x="71.5" y="33" width="7" height="7" fill="none" stroke="#3a3a36" stroke-width="1.1"/>
                                 <!-- Garis mekanis penghubung antar tuas -->
-                                <line x1="12" y1="22" x2="42" y2="22" stroke="#3a3a36" stroke-width="1" stroke-dasharray="2,2"/>
+                                <line x1="12" y1="22" x2="72" y2="22" stroke="#3a3a36" stroke-width="1" stroke-dasharray="2,2"/>
                             </svg>
                         </div>
 
-                        <!-- Tuas Switch Hitam Panjang 2-Kutub -->
-                        <div class="toggle-zone" id="toggleArea" title="Klik tuas MCB 2-Pole untuk ON / OFF">
+                        <!-- Tuas Switch Hitam Panjang 3-Kutub -->
+                        <div class="toggle-zone" id="toggleArea" title="Klik tuas MCB 3-Phase untuk ON / OFF">
                             <div class="toggle-recess-grid">
                                 <div class="pole-recess"></div>
                                 <div class="pole-recess"></div>
+                                <div class="pole-recess"></div>
                                 <div class="abb-lever-bar">
+                                    <div class="lever-segment"></div>
                                     <div class="lever-segment"></div>
                                     <div class="lever-segment"></div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- 2 Jendela Indikator Mekanis (Hijau = OFF / Merah = ON) -->
+                        <!-- 3 Jendela Indikator Mekanis (Hijau = OFF / Merah = ON) -->
                         <div class="indicator-zone">
+                            <div class="indicator-cell"><div class="status-window"></div></div>
                             <div class="indicator-cell"><div class="status-window"></div></div>
                             <div class="indicator-cell"><div class="status-window"></div></div>
                         </div>
                     </div>
 
-                    <!-- Terminal Bawah (2 & 4) -->
+                    <!-- Terminal Bawah (T1, T2, T3) -->
                     <div class="bottom-section">
                         <div class="terminal-cell" data-terminal="load-1">
                             <div class="terminal-hole"><div class="terminal-screw"></div></div>
                         </div>
                         <div class="terminal-cell" data-terminal="load-2">
+                            <div class="terminal-hole"><div class="terminal-screw"></div></div>
+                        </div>
+                        <div class="terminal-cell" data-terminal="load-3">
                             <div class="terminal-hole"><div class="terminal-screw"></div></div>
                         </div>
                     </div>
@@ -612,17 +593,15 @@
                 `;
             }
         }
-        customElements.define('abb-mcb-2p', AbbMCB2P);
+        customElements.define('abb-mcb-3p', AbbMCB3P);
 
 
         // =========================================================================
-        // LISTENER GLOBAL UNTUK KOMPONEN MCB 2-POLE ABB
+        // LISTENER GLOBAL UNTUK KOMPONEN MCB 3-PHASE ABB
         // =========================================================================
         document.addEventListener('breaker-change', (e) => {
             // e.detail berisi:
-            // { id: 'mcb2p_1', type: 'MCB-2P', poles: 2, state: 'on'|'off', isConducting: true|false, rating: 'C 16A' }
-            console.log('Perubahan status MCB 2-Pole:', e.detail);
+            // { id: 'mcb3p_1', type: 'MCB-3P', poles: 3, state: 'on'|'off', isConducting: true|false, rating: 'K 50A' }
+            console.log('Perubahan status MCB 3-Phase:', e.detail);
         });
-    </script>
-</body>
-</html>
+    

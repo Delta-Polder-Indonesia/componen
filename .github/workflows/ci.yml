@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Identitas commit user repo — satu-satunya identitas yang diizinkan.
+# Commit dengan identitas agent/bot (agent, arena, copilot, bot, dll)
+# DILARANG dan akan menggagalkan CI.
+env:
+  USER_NAME: Delta-Polder-Indonesia
+  USER_EMAIL: 159487648+Delta-Polder-Indonesia@users.noreply.github.com
+
+jobs:
+  test:
+    name: Tes otomatis (npm test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/kanvas-simulator/package-lock.json
+
+      - name: Install dependensi root
+        run: npm ci
+
+      - name: npm test
+        run: npm test
+
+  build:
+    name: Build aplikasi (npm run build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/kanvas-simulator/package-lock.json
+
+      - name: Install dependensi aplikasi kanvas
+        working-directory: apps/kanvas-simulator
+        run: npm ci
+
+      - name: npm run build
+        working-directory: apps/kanvas-simulator
+        run: npm run build
+
+      - name: Pastikan hasil build terbit
+        run: test -f apps/kanvas-simulator/dist/index.html
+
+      - name: Validasi sintaks semua JS komponen & simulasi
+        run: |
+          gagal=0
+          for f in packages/komponen-listrik/*.js apps/simulasi-statis/*.js; do
+            node --check "$f" || { echo "::error::Sintaks gagal: $f"; gagal=1; }
+          done
+          exit "$gagal"
+
+  commit-identity:
+    name: Identitas commit milik user (agent/bot dilarang)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (riwayat penuh)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Periksa author & committer tiap commit baru
+        run: |
+          set -u
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            BEFORE="${{ github.event.before }}"
+            if echo "$BEFORE" | grep -Eq '^0+$'; then
+              RANGE="${{ github.sha }}~1..${{ github.sha }}"
+            else
+              RANGE="$BEFORE..${{ github.sha }}"
+            fi
+          fi
+          echo "Memeriksa commit: $RANGE"
+          gagal=0
+          while IFS='|' read -r sha an ae cn ce; do
+            rendah="$(printf '%s %s %s %s' "$an" "$ae" "$cn" "$ce" | tr '[:upper:]' '[:lower:]')"
+            case "$rendah" in
+              *agent*|*arena*|*bot*|*copilot*|*chatgpt*|*claude*|*assistant*|*automation*|*gpt-*)
+                echo "::error::Identitas agent/bot DILARANG dipakai commit: $sha author=[$an <$ae>] committer=[$cn <$ce>]"
+                gagal=1
+                ;;
+            esac
+            if [ "$ae" != "$USER_EMAIL" ] && ! { echo "$ae" | grep -Eq '@users\.noreply\.github\.com$' && [ "$an" = "$USER_NAME" ]; }; then
+              echo "::error::Author bukan identitas user repo: $sha [$an <$ae>] — yang diizinkan: $USER_NAME <$USER_EMAIL>"
+              gagal=1
+            fi
+          done < <(git log --no-merges --format='%H|%an|%ae|%cn|%ce' "$RANGE")
+          if [ "$gagal" -ne 0 ]; then
+            echo "::error::CI berhenti: semua commit wajib memakai identitas user repo. Dilarang commit pakai id agent/bot."
+            exit 1
+          fi
+          echo "Semua commit memakai identitas user repo. Lolos."

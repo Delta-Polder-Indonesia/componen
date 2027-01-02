@@ -1,43 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Thermal Overload Relay (TOR) Schneider LRD - Siap Pakai</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN TOR DI RANGKAIAN LISTRIK:
-        Panggil tag <schneider-tor> di bawah kontaktor pada kanvas rangkaian Anda.
-        Atribut yang didukung:
-        - id="tor1"
-        - model="LRD21"        (Tipe seri TOR: LRD08, LRD12, LRD21, LRD32, dll)
-        - min-amp="12"         (Batas minimum dial ampere)
-        - max-amp="18"         (Batas maksimum dial ampere)
-        - current-amp="15"     (Posisi jarum setting arus awal)
-        - tripped="false"      ("false" = Normal, "true" = Trip / Beban Lebih)
-        - width="245px"        (Ukuran lebar agar sejajar pas dengan <schneider-contactor>)
-    -->
-    <schneider-tor id="tor1" model="LRD21" min-amp="12" max-amp="18" current-amp="15" tripped="false" width="245px"></schneider-tor>
-
-
-    <script>
+// <schneider-tor> — diekstrak otomatis dari file demo "Thermal Overload Relay /Thermal Overload Relay"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <schneider-tor>
          * Thermal Overload Relay Schneider Electric TeSys LRD Series
@@ -766,6 +729,4 @@
             // e.detail berisi: { id, model, action, isTripped, nc95_96Closed, no97_98Closed, settingAmpere }
             console.log('TOR Status:', e.detail);
         });
-    </script>
-</body>
-</html>
+    

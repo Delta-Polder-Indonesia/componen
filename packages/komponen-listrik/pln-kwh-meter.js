@@ -1,41 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Web Meteran Listrik PLN Hexing HXE116-KP - Desain Presisi</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN METERAN PLN DI RANGKAIAN LISTRIK:
-        Panggil tag <pln-kwh-meter> sebagai sumber suplai utama rangkaian Anda.
-        Atribut yang didukung:
-        - id="meterPln1"
-        - kwh="45.80"            (Saldo kWh awal pada layar LCD)
-        - state="on"             ("on" = suplai meteran aktif, "off" = suplai terputus/relay internal buka)
-        - load-watt="450"        (Beban daya aktif dalam Watt; LED merah Impulse berkedip & saldo kWh berkurang)
-        - width="245px"          (Ukuran lebar komponen)
-    -->
-    <pln-kwh-meter id="meterPln1" kwh="45.80" state="on" load-watt="450" width="245px"></pln-kwh-meter>
-
-
-    <script>
+// <pln-kwh-meter> — diekstrak otomatis dari file demo "Meteran listrik"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <pln-kwh-meter>
          * Desain Presisi Meteran Listrik Prabayar PLN - Hexing HXE116-KP (sesuai gambar):
@@ -928,6 +893,4 @@
             }
         }
         customElements.define('pln-kwh-meter', PlnKwhMeter);
-    </script>
-</body>
-</html>
+    

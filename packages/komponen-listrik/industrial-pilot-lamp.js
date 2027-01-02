@@ -1,46 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Pilot Lamp Industri 22mm (X1 - X2) - Siap Pakai</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 48px;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN PILOT LAMP DI RANGKAIAN LISTRIK:
-        Panggil tag <industrial-pilot-lamp> di dalam kanvas rangkaian Anda.
-        Atribut yang didukung:
-        - id="lamp_run"
-        - color="green"   ("red" = STOP/STANDBY, "green" = RUN/ON, "yellow" = TRIP/FAULT, "blue" = POWER)
-        - label="RUN"     (Label identitas lampu: "RUN", "STOP", "TRIP", "R", "S", "T", dll)
-        - voltage="220V"  (Tegangan kerja tertulis pada bodi: "220V AC", "24V DC", dll)
-        - lit="false"     ("true" = lampu menyala terang, "false" = lampu padam)
-        - width="105px"   (Ukuran lebar komponen)
-    -->
-    <industrial-pilot-lamp id="lamp_stop" color="red" label="STOP" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
-    <industrial-pilot-lamp id="lamp_run" color="green" label="RUN" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
-    <industrial-pilot-lamp id="lamp_trip" color="yellow" label="TRIP" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
-
-
-    <script>
+// <industrial-pilot-lamp> — diekstrak otomatis dari file demo "Pilot Lamp"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <industrial-pilot-lamp>
          * Pilot Lamp LED Panel Industri 22mm (seri Schneider Harmony XB4/XB5 style)
@@ -508,6 +468,4 @@
             }
         }
         customElements.define('industrial-pilot-lamp', IndustrialPilotLamp);
-    </script>
-</body>
-</html>
+    

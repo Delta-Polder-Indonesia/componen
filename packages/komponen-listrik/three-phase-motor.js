@@ -1,43 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Motor Listrik 3-Phase Berwarna (U1-V1-W1 / W2-U2-V2) - Siap Pakai</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN MOTOR LISTRIK 3-PHASE DI RANGKAIAN ANDA:
-        Panggil tag <three-phase-motor> di dalam kanvas rangkaian Anda.
-        Atribut yang didukung:
-        - id="motor1"
-        - power="5.5 kW"        (Daya motor tertulis pada badge)
-        - rpm="1450"            (Kecepatan putar nominal RPM)
-        - state="stop"          ("stop" = Berhenti, "forward" = Putar Kanan/CW, "reverse" = Putar Kiri/CCW)
-        - connection="none"     ("none" = 6 terminal bebas untuk kabel Star-Delta, "star" = Jumper W2-U2-V2, "delta" = Jumper vertikal)
-        - color="blue"          ("blue" = Biru Industri Siemens/ABB, "green" = Hijau Industri, "grey" = Abu Metalik)
-        - width="380px"         (Ukuran lebar komponen)
-    -->
-    <three-phase-motor id="motor1" power="5.5 kW" rpm="1450" state="stop" connection="none" color="blue" width="380px"></three-phase-motor>
-
-
-    <script>
+// <three-phase-motor> — diekstrak otomatis dari file demo "Motor Listrik 3-Phase"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <three-phase-motor>
          * Motor Induksi 3-Phase Berwarna dengan bentuk sesuai ilustrasi industri:
@@ -678,6 +641,4 @@
             }
         }
         customElements.define('three-phase-motor', ThreePhaseMotor);
-    </script>
-</body>
-</html>
+    

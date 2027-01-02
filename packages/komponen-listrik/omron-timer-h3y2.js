@@ -1,41 +1,6 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Komponen Timer Delay Relay OMRON H3Y-2 12V - Desain Presisi</title>
-    <style>
-        /* Styling area kerja (kanvas rangkaian listrik Anda) */
-        body {
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e2229;
-            background-image: radial-gradient(#343b47 1px, transparent 1px);
-            background-size: 20px 20px;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-    </style>
-</head>
-<body>
-
-    <!-- 
-        CARA PENGGUNAAN KOMPONEN TIMER OMRON H3Y-2 DI RANGKAIAN LISTRIK:
-        Panggil tag <omron-timer-h3y2> di dalam kanvas rangkaian Anda.
-        Atribut yang didukung:
-        - id="timer1"
-        - voltage="12V DC"     (Tegangan koil pin 13-14)
-        - max-sec="10"          (Skala maksimum dial timer: 0, 2, 4, 6, 8, 10 sec)
-        - set-sec="10"          (Posisi awal jarum oranye pada skala)
-        - width="175px"         (Ukuran lebar komponen termasuk soket PYF08A)
-    -->
-    <omron-timer-h3y2 id="timer1" voltage="12V DC" max-sec="10" set-sec="10" width="175px"></omron-timer-h3y2>
-
-
-    <script>
+// <omron-timer-h3y2> — diekstrak otomatis dari file demo "TIMER DELAY RELAY H3Y-2 12V"
+// Jangan edit manual: ubah file sumbernya, lalu jalankan
+//   python3 tools/extract-components.py
         /**
          * Definisi Custom Web Component: <omron-timer-h3y2>
          * Tampilan Muka Presisi sesuai OMRON H3Y:
@@ -667,6 +632,4 @@
             }
         }
         customElements.define('omron-timer-h3y2', OmronTimerH3Y2);
-    </script>
-</body>
-</html>
+    

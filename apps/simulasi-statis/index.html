@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Instalasi Listrik — DOL Starter Motor 3-Phase</title>
+    <link rel="stylesheet" href="simulasi.css">
+</head>
+<body>
+<header class="topbar">
+    <div>
+        <h1>Simulasi Instalasi Listrik</h1>
+        <p>Phase 2 (mesin netlist) — Motor 3-Phase <b>Direct-On-Line (DOL)</b> + Timer, memakai material komponen
+           <code>&lt;pln-kwh-meter&gt;</code>, <code>&lt;mitsubishi-mccb&gt;</code>, <code>&lt;abb-mcb-3p&gt;</code>,
+           <code>&lt;schneider-contactor&gt;</code>, <code>&lt;schneider-tor&gt;</code>, <code>&lt;three-phase-motor&gt;</code>,
+           <code>&lt;industrial-push-button&gt;</code>, <code>&lt;industrial-pilot-lamp&gt;</code>, <code>&lt;omron-timer-h3y2&gt;</code>.</p>
+    </div>
+    <div id="statusPill" class="status-pill is-off">TIDAK ADA SUPLAI</div>
+</header>
+
+<section class="toolbar" aria-label="Kontrol simulasi">
+    <label class="toggle">
+        <input type="checkbox" id="ChkTimer">
+        Pakai timer ON-delay (motor jalan setelah jeda)
+    </label>
+    <button type="button" id="BtnOverload" class="btn btn-danger">Simulasikan Beban Lebih (TOR Trip)</button>
+    <button type="button" id="BtnResetTor" class="btn">Reset TOR</button>
+    <button type="button" id="BtnShort" class="btn btn-danger">Pasang Korsleting Fasa–Netral</button>
+    <button type="button" id="BtnResetAll" class="btn">Reset Simulasi</button>
+</section>
+
+<section class="panel" aria-labelledby="judulDaya">
+    <h2 id="judulDaya">1 · Rangkaian Daya (Power)</h2>
+    <p class="hint">Klik <b>MCCB</b> dan <b>MCB 3-Phase</b> untuk ON/OFF. Garis yang menyala = fasa bertegangan sampai titik itu.</p>
+    <div class="flow" id="powerFlow">
+        <div class="unit">
+            <pln-kwh-meter id="meterPln1" kwh="45.80" state="on" load-watt="0" width="245px"></pln-kwh-meter>
+            <span class="unit-name">Meter PLN 1-phase (sumber)</span>
+        </div>
+        <div class="wire" id="wireMeterMccb"><span>R–S–T</span></div>
+        <div class="unit">
+            <mitsubishi-mccb id="mccb1" ampere="75" state="off" width="280px"></mitsubishi-mccb>
+            <span class="unit-name">MCCB Utama 75A</span>
+        </div>
+        <div class="wire" id="wireMccbMcb"><span>R–S–T</span></div>
+        <div class="unit">
+            <abb-mcb-3p id="mcb3p1" rating="K 50A" state="off" width="245px"></abb-mcb-3p>
+            <span class="unit-name">MCB 3-Phase 50A</span>
+        </div>
+        <div class="wire" id="wireMain"><span>L1–L2–L3</span></div>
+        <div class="unit stack">
+            <schneider-contactor id="km1" model="LC1D32" state="off" width="230px"></schneider-contactor>
+            <schneider-tor id="tor1" model="LRD21" min-amp="12" max-amp="18" current-amp="15" tripped="false" width="245px"></schneider-tor>
+            <span class="unit-name">Kontaktor + Thermal Overload Relay</span>
+        </div>
+        <div class="wire" id="wireMotor"><span>2T1–4T2–6T3</span></div>
+        <div class="unit">
+            <three-phase-motor id="motor1" power="5.5 kW" rpm="1450" state="stop" connection="star" color="blue" width="380px"></three-phase-motor>
+            <span class="unit-name">Motor 3-Phase 5,5 kW (star)</span>
+        </div>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="judulKontrol">
+    <h2 id="judulKontrol">2 · Rangkaian Kontrol (Koil Kontaktor A1–A2)</h2>
+    <p class="hint">
+        Tahan <b>START</b> (hijau, NO) sesaat → kontaktor “ngunci” lewat kontak bantu NO 13–14-nya sendiri (seal-in).
+        Tekan <b>STOP</b> (merah, NC) sesaat → koil putus dan motor berhenti walau START sudah dilepas.
+        Kontak NC TOR 95–96 ikut seri di koil: kalau TOR trip, koil ikut putus.
+        Klik dial <b>timer</b> untuk mengubah jedanya; timer hanya dipakai kalau kotak centang di atas aktif —
+        di mode timer, <b>tahan START</b>: timer menghitung sejak START ditekan dan motor berputar setelah jeda habis.
+    </p>
+    <div class="flow">
+        <div class="unit">
+            <industrial-push-button id="pbStop" color="red" label="STOP" contact="nc" width="115px"></industrial-push-button>
+            <span class="unit-name">STOP (NC 1–2)</span>
+        </div>
+        <div class="wire small" id="wireStop"><span>seri</span></div>
+        <div class="unit">
+            <industrial-push-button id="pbStart" color="green" label="START" contact="no" width="115px"></industrial-push-button>
+            <span class="unit-name">START (NO 3–4)</span>
+        </div>
+        <div class="wire small" id="wireSeal"><span>seal-in 13–14</span></div>
+        <div class="unit">
+            <omron-timer-h3y2 id="timer1" voltage="12V DC" max-sec="10" set-sec="3" width="175px"></omron-timer-h3y2>
+            <span class="unit-name">Timer ON-delay (NO sesudah jeda)</span>
+        </div>
+        <div class="wire small" id="wireTorNc"><span>TOR 95–96</span></div>
+        <div class="unit">
+            <span class="coil-badge" id="coilBadge">KOIL A1–A2<br><b>OFF</b></span>
+            <span class="unit-name">Koil kontaktor KM1</span>
+        </div>
+    </div>
+    <div class="lamps">
+        <div class="unit">
+            <industrial-pilot-lamp id="lampStop" color="red" label="STOP" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Berhenti</span>
+        </div>
+        <div class="unit">
+            <industrial-pilot-lamp id="lampRun" color="green" label="RUN" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Jalan</span>
+        </div>
+        <div class="unit">
+            <industrial-pilot-lamp id="lampTrip" color="yellow" label="TRIP" voltage="220V AC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Trip TOR (NO 97–98)</span>
+        </div>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="judulKabel">
+    <h2 id="judulKabel">3 · Kabel Bebas (Phase 3) — tarik &amp; colokkan sendiri</h2>
+    <p class="hint">
+        Empat kabel skun (<code>kabelR/S/T/N</code>) terparkir di kotak di bawah. <b>Tarik ujung skun</b> dengan mouse/sentuh:
+        terminal dalam jangkauan snap ditandai — <span style="color:#37d67a">hijau = valid</span>,
+        <span style="color:#ff5347">merah = tidak valid (menimbulkan korsleting fasa–netral / fasa–fasa
+        berdasarkan net aktual kedua ujung)</span>. Lepaskan di terminal untuk men-snap; kabel yang kedua
+        ujungnya tercolok langsung menjadi jalur di netlist solver (mis. bypass kontaktor lewat STOP).
+        Kabel yang ditolak dikembalikan ke posisi asal. Tarik badan kabel untuk melengkungkan; klik dua kali untuk meluruskan.
+    </p>
+    <div id="kabelDock" class="kabel-dock">
+        <span class="kabel-dock-label">Area parkir kabel — tarik ujung skun dari sini ke terminal komponen di panel 1 &amp; 2</span>
+    </div>
+    <ul id="daftarKabel" class="daftar-kabel" aria-live="polite"></ul>
+</section>
+
+<section class="panel" aria-labelledby="judulPhase5">
+    <h2 id="judulPhase5">4 · Komponen Dasar Baru (Phase 5) — instalasi rumah &amp; kontrol</h2>
+    <p class="hint">
+        Enam material baru dengan kontrak terminal yang sama (<code>data-terminal</code> di semua terminal,
+        event <code>*-change</code>, terdaftar di <code>adapter.js</code> &amp; bisa dicolok kabel bebas ke net <code>H.*</code>/<code>DC.*</code>):
+        saklar tunggal, lampu beban, stopkontak, ELCB, E-stop, dan PSU kontrol DC.
+        Komponen ini sekarang <b>terhubung ke solver</b> sebagai rangkaian rumah 1-fasa: meter → ELCB → saklar → lampu,
+        stopkontak pada jalur yang sama, dan PSU → E-stop untuk jalur DC kontrol 12V. Klik saklar/ELCB (termasuk tombol T)/E-stop/PSU
+        untuk mencoba — lampu adalah output solver (mengikuti saklar &amp; ELCB), dan daya lampu + stopkontak ikut terbaca di meter.
+    </p>
+    <div class="shelf">
+        <div class="unit">
+            <wall-toggle-switch id="demoSak" state="off" label="SAKLAR" width="120px"></wall-toggle-switch>
+            <span class="unit-name">Saklar Tunggal<br>(in → out)</span>
+        </div>
+        <div class="unit">
+            <load-lamp id="demoLampu" watt="60" lit="false" label="LAMPU" voltage="220V AC" width="130px"></load-lamp>
+            <span class="unit-name">Lampu Beban<br>(X1 → X2)</span>
+        </div>
+        <div class="unit">
+            <wall-socket id="demoStopkontak" label="STOPKONTAK" load-watt="0" width="150px"></wall-socket>
+            <span class="unit-name">Stopkontak<br>(L / PE / N)</span>
+            <label class="preset-label">Preset beban:
+                <select id="SelPresetStopkontak" class="preset-select" aria-label="Preset beban stopkontak">
+                    <option value="0">Tanpa beban — 0 W</option>
+                    <option value="60">Kipas angin — 60 W</option>
+                    <option value="120">TV + lampu LED — 120 W</option>
+                    <option value="350">Setrika — 350 W</option>
+                    <option value="800">Bor listrik — 800 W</option>
+                    <option value="1500">Pemanas air — 1500 W</option>
+                </select>
+            </label>
+        </div>
+        <div class="unit">
+            <elcb-rcb id="demoElcb" state="on" sensitivity-ma="30" width="170px"></elcb-rcb>
+            <span class="unit-name">ELCB 30 mA<br>(in-L/in-N → out-L/out-N)</span>
+        </div>
+        <div class="unit">
+            <emergency-stop id="demoEstop" label="E-STOP" pressed="false" width="150px"></emergency-stop>
+            <span class="unit-name">E-Stop<br>(NC 11–12, NO 13–14)</span>
+        </div>
+        <div class="unit">
+            <control-psu id="demoPsu" state="on" in-voltage="220V AC" out-voltage="12V DC" width="190px"></control-psu>
+            <span class="unit-name">PSU Kontrol DC<br>(L/N → DC+/DC−)</span>
+        </div>
+        <div class="unit">
+            <industrial-pilot-lamp id="demoDcLamp" color="blue" label="DC" voltage="12V DC" lit="false" width="105px"></industrial-pilot-lamp>
+            <span class="unit-name">Indikator Beban DC<br>(X1 = DC.CTL, X2 = DC−)</span>
+        </div>
+    </div>
+    <p class="hint">Indikator biru di atas adalah <b>beban DC nyata pertama</b> (Phase 6): ia menyala hanya bila jalur
+       <code>DC.CTL</code> bertegangan — yaitu PSU ON, ELCB sehat, dan E-stop belum ditekan.</p>
+</section>
+
+<section class="panel" aria-labelledby="judulBelajar">
+    <h2 id="judulBelajar">5 · Mode Belajar (Phase 6) — praktikum terpandu &amp; troubleshooting</h2>
+    <div class="belajar-grid">
+        <div class="kartu-belajar">
+            <h3>Praktikum Terpandu</h3>
+            <p class="hint">Checklist tercentang otomatis oleh solver saat langkahnya terpenuhi. D2/D3 tetap tercatat
+               selesai sesudah motor berhenti — label <b>“● AKTIF SAAT INI”</b> pada D2/D3 menunjukkan keadaan sesaatnya secara terpisah.
+               Kerjakan berurutan: DOL dulu (D1–D4), lalu rumah &amp; DC (R1–R4).</p>
+            <p class="progres-teks"><b id="progresPraktik">0/8 langkah</b></p>
+            <div class="progres-bar"><div id="barPraktikFill" class="progres-fill"></div></div>
+            <ol class="daftar-langkah">
+                <li class="langkah" id="langkah-d1"><span class="langkah-tanda">☐</span> <b>D1</b> — Suplai utama ON: klik MCCB lalu MCB 3-Phase.</li>
+                <li class="langkah" id="langkah-d2"><span class="langkah-tanda">☐</span> <b>D2</b> — Tekan START sesaat → motor jalan.<span class="langkah-status" id="status-d2"></span></li>
+                <li class="langkah" id="langkah-d3"><span class="langkah-tanda">☐</span> <b>D3</b> — Lepas START → motor tetap jalan (seal-in 13–14 bekerja).<span class="langkah-status" id="status-d3"></span></li>
+                <li class="langkah" id="langkah-d4"><span class="langkah-tanda">☐</span> <b>D4</b> — Tekan STOP → motor berhenti.</li>
+                <li class="langkah" id="langkah-r1"><span class="langkah-tanda">☐</span> <b>R1</b> — ELCB rumah ON (tidak trip).</li>
+                <li class="langkah" id="langkah-r2"><span class="langkah-tanda">☐</span> <b>R2</b> — Saklar lampu ON → lampu rumah menyala.</li>
+                <li class="langkah" id="langkah-r3"><span class="langkah-tanda">☐</span> <b>R3</b> — Pilih preset beban stopkontak → daya terbaca di meter.</li>
+                <li class="langkah" id="langkah-r4"><span class="langkah-tanda">☐</span> <b>R4</b> — Tekan E-stop → indikator DC padam (DC.CTL putus), lampu AC tetap menyala.</li>
+            </ol>
+            <button type="button" id="BtnResetPraktik" class="btn">Reset Praktikum</button>
+        </div>
+        <div class="kartu-belajar">
+            <h3>Troubleshooting — injeksi gangguan</h3>
+            <p class="hint">Sengaja buat gangguan, amati gejalanya di Status Rangkaian &amp; kotak diagnosis,
+               lalu perbaiki dengan <b>Reset Gangguan</b>.</p>
+            <div class="fault-btns">
+                <button type="button" id="BtnFaultElcb" class="btn btn-danger">Injeksi: ELCB Trip</button>
+                <button type="button" id="BtnFaultTor" class="btn btn-danger">Injeksi: TOR Trip</button>
+                <button type="button" id="BtnFaultSupply" class="btn btn-danger">Injeksi: Suplai Putus</button>
+                <button type="button" id="BtnFaultReset" class="btn">Reset Gangguan</button>
+            </div>
+            <p class="diagnosis-label">Diagnosis otomatis:</p>
+            <p id="teksDiagnosis" class="diagnosis" aria-live="polite">—</p>
+        </div>
+    </div>
+</section>
+
+<section class="monitor">
+    <div class="panel">
+        <h2>Status Rangkaian</h2>
+        <table class="status-table">
+            <tbody>
+                <tr><td>Suplai (meter + MCCB + MCB 3P)</td><td id="stSupply">—</td></tr>
+                <tr><td>Koil A1–A2 bertegangan</td><td id="stCoil">—</td></tr>
+                <tr><td>Kontaktor KM1</td><td id="stContactor">—</td></tr>
+                <tr><td>TOR 95–96 (NC)</td><td id="stTor">—</td></tr>
+                <tr><td>Timer NO (sesudah jeda)</td><td id="stTimer">—</td></tr>
+                <tr><td>Motor</td><td id="stMotor">—</td></tr>
+                <tr><td>Beban terbaca meter</td><td id="stLoad">—</td></tr>
+                <tr><td>Hubung singkat (short)</td><td id="stShort">—</td></tr>
+                <tr><td>ELCB rumah</td><td id="stElcb">—</td></tr>
+                <tr><td>Saklar + lampu rumah</td><td id="stHouseLamp">—</td></tr>
+                <tr><td>Stopkontak</td><td id="stSocket">—</td></tr>
+                <tr><td>DC kontrol (PSU → E-stop)</td><td id="stDc">—</td></tr>
+                <tr><td>Indikator beban DC</td><td id="stDcLamp">—</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="panel">
+        <h2>Log Kejadian</h2>
+        <ul id="logList" class="log" aria-live="polite"></ul>
+        <p class="hint">Phase 2 — rangkaian dihitung <b>mesin netlist</b> (<code>netlist.js</code>):
+           solver BFS iteratif membaca kontak tiap komponen lewat <code>adapter.js</code>
+           (termasuk pemetaan soket timer &amp; terminal atas TOR), mengaktifkan koil yang
+           bertegangan, lalu mengulang sampai setimbang — seal-in, rantai STOP/TOR, dan
+           ON-delay timer mengikuti dari mekanisme itu. Motor &amp; lampu adalah <i>output</i> solver.</p>
+    </div>
+</section>
+
+<footer class="footer">
+    Simulasi edukasi <b>tanpa tegangan asli</b>. Perencanaan pengembangan lengkap (audit + tahapan kerja) ada di
+    <code>docs/AUDIT.md</code> dan <code>docs/RENCANA-SIMULASI.md</code>.
+</footer>
+
+<!-- Komponen material (hasil extract dari file demo asli oleh tools/extract-components.py) -->
+<script src="../../packages/komponen-listrik/pln-kwh-meter.js"></script>
+<script src="../../packages/komponen-listrik/mitsubishi-mccb.js"></script>
+<script src="../../packages/komponen-listrik/abb-mcb-3p.js"></script>
+<script src="../../packages/komponen-listrik/schneider-contactor.js"></script>
+<script src="../../packages/komponen-listrik/schneider-tor.js"></script>
+<script src="../../packages/komponen-listrik/three-phase-motor.js"></script>
+<script src="../../packages/komponen-listrik/industrial-push-button.js"></script>
+<script src="../../packages/komponen-listrik/industrial-pilot-lamp.js"></script>
+<script src="../../packages/komponen-listrik/omron-timer-h3y2.js"></script>
+<script src="../../packages/komponen-listrik/wall-toggle-switch.js"></script>
+<script src="../../packages/komponen-listrik/load-lamp.js"></script>
+<script src="../../packages/komponen-listrik/wall-socket.js"></script>
+<script src="../../packages/komponen-listrik/elcb-rcb.js"></script>
+<script src="../../packages/komponen-listrik/emergency-stop.js"></script>
+<script src="../../packages/komponen-listrik/control-psu.js"></script>
+<!-- Mesin netlist + adapter kontrak terminal (Phase 2), lalu logika skenario -->
+<script src="adapter.js"></script>
+<script src="netlist.js"></script>
+<script src="../../packages/komponen-listrik/skun-wire.js"></script>
+<script src="kabel-bebas.js"></script>
+<script src="simulasi.js"></script>
+</body>
+</html>
