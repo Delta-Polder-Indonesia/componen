@@ -785,9 +785,10 @@ export default function CircuitCanvas() {
     // Saat tercolok, elemen ditaruh agar poros mulut berhenti tepat di
     // dekat bautnya (maksimal 12px dari baut ke arah luar; bila baut
     // dekat tepi bodi, mulut berhenti di tepi itu), lalu diputar
-    // mengikuti arah terminal. Baut yang jauh di dalam bodi (mis.
-    // sekrup kotak terminal motor) tidak lagi membuat selongsong
-    // menggantung jauh di tepi bodi.
+    // mengikuti arah terminal. Baut yang jauh di dalam bodi tidak lagi
+    // membuat selongsong menggantung jauh di tepi bodi. Khusus motor,
+    // mulut berhenti di penanda putih label terminalnya (label U1/V1/W1
+    // di atas sekrup atas, W2/U2/V2 di bawah sekrup bawah).
     function sudutArahanSkun(baut) {
         const pemilik = byUid[baut.uid];
         const tBaut = titikDari(baut);
@@ -838,8 +839,10 @@ export default function CircuitCanvas() {
         if (!Number.isFinite(t)) return null;
         // Berhenti tepat di dekat baut: mulut selongsong maksimal 12px
         // dari pusat baut ke arah luar (bukan di tepi bodi pemilik bila
-        // bautnya jauh di dalam, mis. sekrup motor).
-        const tEfektif = Math.min(t, 12);
+        // bautnya jauh di dalam). Khusus motor, targetnya penanda putih
+        // label terminal (±33px dari pusat sekrup: tepi luar label
+        // U1/V1/W1 untuk baris atas, W2/U2/V2 untuk baris bawah).
+        const tEfektif = pemilik.typeId === 'motor' ? Math.min(t, 33) : Math.min(t, 12);
         return { x: tBaut.x + ax * tEfektif, y: tBaut.y + ay * tEfektif };
     }
 

@@ -521,6 +521,8 @@ function klikSel(el, sel) {
   const srcMulut = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
   check('targetMulutSkun dibatasi tepat di dekat baut (maks 12px)',
     srcMulut.includes('Math.min(t, 12)'));
+  check('Motor: mulut skun berhenti di penanda putih label terminal (33px)',
+    srcMulut.includes("pemilik.typeId === 'motor' ? Math.min(t, 33)"));
   check('bautTetap: koreksi posisi skun menyimpang, drag tidak dilawan',
     srcMulut.includes('kunciSama') && srcMulut.includes('dragRef.current?.uid === inst.uid'));
 }
