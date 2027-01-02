@@ -238,6 +238,19 @@ function klikSel(el, sel) {
   check('katalog kanvas memuat RCBO HUYU + solver mentripkannya saat korslet',
     kanvasSrcRcbo.includes("id: 'rcbo'") && kanvasSrcRcbo.includes('komponen: RCBO')
     && adapterSrcRcbo.includes("'huyu-rcbo':"));
+  // Penjaga boot: setiap `komponen: X` di katalog WAJIB ter-import dari
+  // KomponenListrik.jsx — kelalaian satu nama = ReferenceError = halaman blank.
+  const imporKl = (() => {
+    const fromIdx = kanvasSrcRcbo.indexOf("KomponenListrik.jsx'");
+    if (fromIdx < 0) return '';
+    const start = kanvasSrcRcbo.lastIndexOf('import {', fromIdx);
+    return start < 0 ? '' : kanvasSrcRcbo.slice(start, fromIdx);
+  })();
+  const namaKomponenKatalog = [...kanvasSrcRcbo.matchAll(/komponen: (\w+),/g)].map((m) => m[1]);
+  const namaTerimport = new Set(imporKl.split(/[^A-Za-z0-9_$]+/).filter(Boolean));
+  const takTerimport = namaKomponenKatalog.filter((n) => !namaTerimport.has(n));
+  check('semua komponen katalog ter-import di CircuitCanvas (cegah blank boot)',
+    takTerimport.length === 0, takTerimport.join(','));
   r.remove(); await tick();
 }
 // ---- ELCB ----
