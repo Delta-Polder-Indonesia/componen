@@ -65,7 +65,7 @@ jobs:
       - name: Validasi sintaks semua JS komponen & simulasi
         run: |
           gagal=0
-          for f in components/*.js simulasi/*.js; do
+          for f in packages/komponen-listrik/*.js apps/simulasi-statis/*.js; do
             node --check "$f" || { echo "::error::Sintaks gagal: $f"; gagal=1; }
           done
           exit "$gagal"
