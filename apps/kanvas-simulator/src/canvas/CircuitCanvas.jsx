@@ -419,6 +419,9 @@ export default function CircuitCanvas() {
     const counterRef = useRef({});
     const dragRef = useRef(null);
     const draggedRef = useRef(false);
+    // Menjaga skun tetap lepas setelah diangkat, termasuk bila pointer dilepas
+    // tanpa perpindahan; hanya snap hasil drop yang boleh menghapus penanda ini.
+    const skunLepasManualRef = useRef({});
     const solverKanvasRef = useRef(null);
     const schedulerKanvasRef = useRef(null);
     const dialBaruRef = useRef(null);
@@ -764,7 +767,7 @@ export default function CircuitCanvas() {
         const sasaran = titikDari({ uid, terminal });
         if (!sasaran) return null;
         return instances.find((inst) => {
-            if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid) return false;
+            if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid || skunLepasManualRef.current[inst.uid]) return false;
             const t = tempelan[inst.uid];
             if (t && t.uid === uid && t.terminal === terminal) return true;
             const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
@@ -773,7 +776,7 @@ export default function CircuitCanvas() {
     }
 
     function skunMenempelDi(inst) {
-        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid) return null;
+        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid || skunLepasManualRef.current[inst.uid]) return null;
         const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
         const p = { x: inst.x + off.x, y: inst.y + off.y };
         for (const lain of instances) {
@@ -795,7 +798,7 @@ export default function CircuitCanvas() {
     // Baut pemilik sebuah skun berdasarkan titik garpu yang menempel (<8px,
     // logika yang sama dengan skunMenempelDi) — versi lengkap dengan terminal.
     function bautDiFork(inst) {
-        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid) return null;
+        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid || skunLepasManualRef.current[inst.uid]) return null;
         const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
         const p = { x: inst.x + off.x, y: inst.y + off.y };
         for (const lain of instances) {
@@ -870,6 +873,7 @@ export default function CircuitCanvas() {
     }
 
     function hapusKomponen(uid) {
+        delete skunLepasManualRef.current[uid];
         setInstances((lama) => lama.filter((i) => i.uid !== uid));
         setWires((lama) => lama.filter((w) => w.from.uid !== uid && w.to.uid !== uid));
         setTerpilih(null);
@@ -984,6 +988,7 @@ export default function CircuitCanvas() {
             // Mengangkat skun langsung memutus kait mekanis ke baut.
             // Skun baru boleh menempel lagi saat dilepas di dekat terminal.
             setSkunDiangkat(inst.uid);
+            skunLepasManualRef.current[inst.uid] = true;
             cabutTempelan(inst.uid);
             bautTetapRef.current[inst.uid] = null;
         }
@@ -1053,6 +1058,7 @@ export default function CircuitCanvas() {
                     cabutTempelan(drag.uid);
                     return lama;
                 }
+                delete skunLepasManualRef.current[drag.uid];
                 catatTempelan(drag.uid, dekat);
                 // Model contoh (snapToTerminal): poros mulut pas di garis
                 // batas/tepi pemilik, elemen diputar mengikuti arah terminal.
