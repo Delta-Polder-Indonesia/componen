@@ -372,6 +372,9 @@ export default function CircuitCanvas() {
     // drift pengukuran rect (terutama sesudah rotasi), sedangkan snap
     // adalah fakta kejadian.
     const [tempelan, setTempelan] = useState({});
+    // Skun yang sedang digenggam dikecualikan dari deteksi baut geometris,
+    // sehingga tidak tertarik kembali ke baut selama pointer masih menahannya.
+    const [skunDiangkat, setSkunDiangkat] = useState(null);
     const catatTempelan = (uidSkun, baut) => setTempelan((lama) => (
         lama[uidSkun]?.uid === baut.uid && lama[uidSkun]?.terminal === baut.terminal
             ? lama
@@ -761,7 +764,7 @@ export default function CircuitCanvas() {
         const sasaran = titikDari({ uid, terminal });
         if (!sasaran) return null;
         return instances.find((inst) => {
-            if (!inst.typeId.startsWith('skun-')) return false;
+            if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid) return false;
             const t = tempelan[inst.uid];
             if (t && t.uid === uid && t.terminal === terminal) return true;
             const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
@@ -770,7 +773,7 @@ export default function CircuitCanvas() {
     }
 
     function skunMenempelDi(inst) {
-        if (!inst.typeId.startsWith('skun-')) return null;
+        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid) return null;
         const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
         const p = { x: inst.x + off.x, y: inst.y + off.y };
         for (const lain of instances) {
@@ -792,7 +795,7 @@ export default function CircuitCanvas() {
     // Baut pemilik sebuah skun berdasarkan titik garpu yang menempel (<8px,
     // logika yang sama dengan skunMenempelDi) — versi lengkap dengan terminal.
     function bautDiFork(inst) {
-        if (!inst.typeId.startsWith('skun-')) return null;
+        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid) return null;
         const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
         const p = { x: inst.x + off.x, y: inst.y + off.y };
         for (const lain of instances) {
@@ -977,6 +980,13 @@ export default function CircuitCanvas() {
         e.preventDefault();
         panRef.current = null;
         setTerpilih(inst.uid);
+        if (inst.typeId.startsWith('skun-')) {
+            // Mengangkat skun langsung memutus kait mekanis ke baut.
+            // Skun baru boleh menempel lagi saat dilepas di dekat terminal.
+            setSkunDiangkat(inst.uid);
+            cabutTempelan(inst.uid);
+            bautTetapRef.current[inst.uid] = null;
+        }
         const awal = posisiDiPapan(e);
         dragRef.current = { uid: inst.uid, awalMouse: awal, awalX: inst.x, awalY: inst.y };
     }
@@ -995,20 +1005,8 @@ export default function CircuitCanvas() {
         let nx = snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)));
         let ny = snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)));
         const instDrag = byUid[drag.uid];
-        if (instDrag?.typeId.startsWith('skun-')) {
-            const off = offsetTerminal(drag.uid, instDrag.typeId, 'fork');
-            const dekat = terminalTerdekat({ x: nx + off.x, y: ny + off.y }, drag.uid);
-            if (dekat && dekat.jarak <= 28) {
-                nx = dekat.x - off.x;
-                ny = dekat.y - off.y;
-                catatTempelan(drag.uid, dekat);
-            } else if (tempelan[drag.uid]) {
-                const tBaut = titikDari(tempelan[drag.uid]);
-                if (!tBaut || Math.hypot(nx + off.x - tBaut.x, ny + off.y - tBaut.y) > 28) {
-                    cabutTempelan(drag.uid);
-                }
-            }
-        }
+        // Selama digenggam skun bergerak bebas tanpa magnet yang menariknya
+        // kembali ke baut. Proses snap hanya dijalankan saat pointer dilepas.
         setInstances((lama) => {
             const asal = lama.find((i) => i.uid === drag.uid);
             if (!asal) return lama;
@@ -1042,8 +1040,9 @@ export default function CircuitCanvas() {
 
     function selesaiGeser() {
         const drag = dragRef.current;
+        const benarDigeser = draggedRef.current;
         dragRef.current = null;
-        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
+        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-') && benarDigeser) {
             const instSkun = byUid[drag.uid];
             const off = offsetTerminal(drag.uid, instSkun.typeId, 'fork');
             setInstances((lama) => {
@@ -1067,6 +1066,11 @@ export default function CircuitCanvas() {
                     : i));
             });
         }
+        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
+            setSkunDiangkat(null);
+            if (!benarDigeser) cabutTempelan(drag.uid);
+        }
+        draggedRef.current = false;
         requestAnimationFrame(ukurTerminal);
     }
 
