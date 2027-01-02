@@ -20,7 +20,7 @@
  */
 class MultiKabelWire extends HTMLElement {
     static get observedAttributes() {
-        return ['color', 'x1', 'y1', 'x2', 'y2', 'brand', 'label', 'points', 'live', 'interactive'];
+        return ['color', 'x1', 'y1', 'x2', 'y2', 'brand', 'label', 'points', 'live', 'interactive', 'hide-copper-start', 'hide-copper-end'];
     }
 
     constructor() {
@@ -97,6 +97,8 @@ class MultiKabelWire extends HTMLElement {
         } else if (name === 'live') {
             const svg = this.shadowRoot.querySelector('svg');
             if (svg) svg.classList.toggle('live', this._isLive());
+        } else if (name === 'hide-copper-start' || name === 'hide-copper-end') {
+            this._syncCopperVisibility();
         } else if (name === 'interactive') {
             if (this._interactive()) {
                 this._bindWindow();
@@ -106,6 +108,13 @@ class MultiKabelWire extends HTMLElement {
                 this._unbindWindow();
             }
         }
+    }
+
+    _syncCopperVisibility() {
+        const start = this.shadowRoot.getElementById('endHandle1');
+        const end = this.shadowRoot.getElementById('endHandle2');
+        if (start) start.style.display = this.hasAttribute('hide-copper-start') ? 'none' : '';
+        if (end) end.style.display = this.hasAttribute('hide-copper-end') ? 'none' : '';
     }
 
     _interactive() {
@@ -755,6 +764,7 @@ class MultiKabelWire extends HTMLElement {
             </g>
         </svg>
         `;
+        this._syncCopperVisibility();
     }
 }
 
