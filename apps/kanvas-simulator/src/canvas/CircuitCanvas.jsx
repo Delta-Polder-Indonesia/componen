@@ -644,10 +644,15 @@ export default function CircuitCanvas() {
         const elP = wrapRefs.current[pemilik.uid];
         const cx = kotak ? kotak.x + kotak.w / 2 : pemilik.x + (elP?.offsetWidth || 0) / 2;
         const cy = kotak ? kotak.y + kotak.h / 2 : pemilik.y + (elP?.offsetHeight || 0) / 2;
+        // Pilot lamp memiliki terminal X1/X2 di sisi bawah bodi, berjajar
+        // kiri-kanan. Arahkan skun keluar ke samping agar tidak menimpa lensa
+        // maupun rumah fisik lampu pilot.
+        if (katalogById[pemilik.typeId]?.komponen === PilotLamp) {
+            const dx = tBaut.x - cx;
+            return dx <= 0 ? 270 : 90; // kiri / kanan
+        }
         const dy = tBaut.y - cy;
-        // Baut pada separuh atas selalu mengarahkan mulut skun ke atas (0°);
-        // baut pada separuh bawah selalu ke bawah (180°), tanpa dipengaruhi
-        // jarak horizontal terminal terhadap pusat komponen.
+        // Komponen lain tetap mengikuti sisi terminal: atas (0°) / bawah (180°).
         return dy <= 0 ? 0 : 180;
     }
 
