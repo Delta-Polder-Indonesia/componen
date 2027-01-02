@@ -1527,6 +1527,15 @@ export default function CircuitCanvas() {
                         {instances.map((inst) => {
                             const katalog = katalogById[inst.typeId];
                             const Tag = katalog.komponen;
+                            // Skun yang menempel di baut atas kontaktor (13 NO /
+                            // 21 NC / A1) tetap di atas badan kontaktor — bila
+                            // diturunkan seperti skun lain ia tenggelam di
+                            // belakang blok atasnya yang putih.
+                            const pemilikSkun = skunMenempelDi(inst);
+                            const bautSkun = pemilikSkun ? bautDiFork(inst) : null;
+                            const diKontaktorAtas = bautSkun
+                                && byUid[bautSkun.uid]?.typeId === 'kontaktor'
+                                && ['13-NO', '21-NC', 'A1'].includes(bautSkun.terminal);
                             return (
                                 <div
                                     key={inst.uid}
@@ -1535,7 +1544,7 @@ export default function CircuitCanvas() {
                                         else delete wrapRefs.current[inst.uid];
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
-                                    style={{ left: inst.x, top: inst.y, zIndex: skunMenempelDi(inst) ? 1 : undefined }}
+                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAtas ? 4 : pemilikSkun ? 1 : undefined }}
                                     onPointerDown={(e) => {
                                         setTerpilih(inst.uid);
                                         const term = terminalDariEvent(e, inst);
