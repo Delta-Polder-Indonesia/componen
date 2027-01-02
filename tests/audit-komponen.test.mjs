@@ -733,11 +733,14 @@ function klikSel(el, sel) {
   const lcdMain = () => met.shadowRoot.getElementById('lcdMain')?.textContent;
   const ledPowerNyala = () => met.shadowRoot.getElementById('ledPower')?.classList.contains('on');
 
-  jalankan(kabelBenar); await tick();
+  const oBenar = jalankan(kabelBenar); await tick();
   check('trafo->meter benar: meter hidup, baca 220V/50Hz, LED beban menyala',
     met.isPowered === true && met.supplyVoltage === 220 && met.supplyHz === 50
     && led.isLit === true && met.loadWatt === 9 && ledPowerNyala() === true,
     `powered=${met.isPowered} V=${met.supplyVoltage} Hz=${met.supplyHz} lit=${led.isLit} W=${met.loadWatt}`);
+  check('efek merah: pemasangan BENAR -> kabel live tanpa kabelBermasalah',
+    oBenar.kabelLive.has('m1') && oBenar.kabelBermasalah.size === 0,
+    `bermasalah=${[...oBenar.kabelBermasalah].join(',')}`);
 
   tr.state = 'off'; await tick();
   jalankan(kabelBenar); await tick();
@@ -750,9 +753,13 @@ function klikSel(el, sel) {
     W('m1', 'trafo', 'N', 'meter', '1'), W('m2', 'trafo', 'R', 'meter', '3'),
     W('m3', 'meter', '2', 'led', 'center'), W('m4', 'meter', '4', 'led', 'thread'),
   ];
-  jalankan(kabelSalah); await tick();
+  const oSalah = jalankan(kabelSalah); await tick();
   check('polaritas tertukar (N di L-IN): meter padam, beban mati',
     met.isPowered === false && led.isLit === false, `powered=${met.isPowered} lit=${led.isLit}`);
+  check('efek merah: salah pasang -> kabel input meter (m1,m2) bermasalah, kabel beban tidak',
+    oSalah.kabelBermasalah.has('m1') && oSalah.kabelBermasalah.has('m2')
+    && !oSalah.kabelBermasalah.has('m3') && !oSalah.kabelBermasalah.has('m4'),
+    `bermasalah=${[...oSalah.kabelBermasalah].join(',')}`);
 
   const kabelFasaSaja = [
     W('m1', 'trafo', 'R', 'meter', '1'),
@@ -843,6 +850,23 @@ function klikSel(el, sel) {
   check('pesan meter: salah pasang -> pesan pemasangan salah', /salah/.test(oP.pesan || ''), oP.pesan);
 }
 {
+  // Short: kabel langsung R-S -> kabel itu bermasalah (efek merah) + pesan korslet.
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const trS = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
+  await tick();
+  const oS = solver.solve({
+    instances: [{ uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] }],
+    wires: [{ id: 'ws1', from: { uid: 'trafo', terminal: 'R' }, to: { uid: 'trafo', terminal: 'S' } }],
+    elemenByUid: { trafo: trS },
+    resolveKunci: (s) => `${s.uid}|${s.terminal}`,
+    now: 3900000,
+  });
+  check('efek merah: kabel short langsung (R-S) masuk kabelBermasalah + pesan korslet',
+    oS.kabelBermasalah.has('ws1') && /Hubung singkat/.test(oS.pesan || ''),
+    `bermasalah=${[...oS.kabelBermasalah].join(',')} pesan=${oS.pesan}`);
+}
+{
   // Arus kabel vs kapasitas ukuran + trip beban lebih MCB (trafo->meter->MCB->soket).
   const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
   const solver = buatSolverKanvas(A, window.NetlistSolver);
@@ -880,6 +904,9 @@ function klikSel(el, sel) {
     o.kabelPanas.has('a3') && o.kabelPanas.has('a4') && r.els.mcb.isConducting === true
     && Math.abs(o.infoKabel.a4.arus - 20) < 0.01,
     `panas=${[...o.kabelPanas].join(',')} arus a4=${o.infoKabel.a4?.arus}`);
+  check('efek merah: kabel terlalu kecil (panas) ikut kabelBermasalah',
+    o.kabelBermasalah.has('a3') && o.kabelBermasalah.has('a4'),
+    `bermasalah=${[...o.kabelBermasalah].join(',')}`);
   check('tahanan kabel 0.75mm2 x 10m = 0.233 ohm, jatuh 4.67V pada 20A',
     Math.abs(o.infoKabel.a4.tahanan - 0.2333) < 0.001 && Math.abs(o.infoKabel.a4.jatuhV - 4.667) < 0.01,
     `R=${o.infoKabel.a4.tahanan} jatuh=${o.infoKabel.a4.jatuhV}`);
@@ -897,7 +924,7 @@ function klikSel(el, sel) {
   r.wires = r.wires.map((w) => (w.id === 'a3' ? { ...w, ukuran: 2.5 } : w));
   o = jalankan(r, 4100500);
   check('ukuran diganti 2.5mm2 (25A): kabel a3 tidak panas lagi pada 20A',
-    !o.kabelPanas.has('a3') && o.infoKabel.a3.kapasitas === 25,
+    !o.kabelPanas.has('a3') && !o.kabelBermasalah.has('a3') && o.infoKabel.a3.kapasitas === 25,
     `kha=${o.infoKabel.a3?.kapasitas}`);
 
   // C: >5x rating -> trip magnetik seketika pada solve yang sama.

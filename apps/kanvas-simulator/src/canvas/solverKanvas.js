@@ -40,6 +40,12 @@
  *    MCB/MCCB/RCBO yang arusnya melebihi ratingnya di-trip-kan
  *    (magnetik seketika >5x rating, termal 1 detik selebihnya),
  *    lalu rangkaian di-solve ulang sekali.
+ *  - Penanda masalah kabel (efek merah di kanvas) HANYA untuk:
+ *    kabel panas (arus melebihi kapasitas ukuran kabelnya), kabel
+ *    yang terlibat hubung singkat, dan kabel input meter yang salah
+ *    pasang (`kabelBermasalah`). Kabel bertegangan pada pemasangan
+ *    yang benar TIDAK ditandai — tampilannya biasa saja seperti
+ *    kabel tak bertegangan (warna kabelnya sendiri).
  *  - TOR beban lebih otomatis: bila motor hidup dan estimasi arusnya
  *    melewati setting TOR selama ≥ 2,5 detik (jeda termal), TOR trip
  *    dan rangkaian di-solve ulang (koil kontaktor lepas, motor berhenti).
@@ -291,12 +297,37 @@ export function buatSolverKanvas(A, NS) {
                     : `Meter ${nama} belum terhubung ke trafo: tempelkan garpu skun pada baut bushing trafo dan terminal meter 1:L-IN (fasa) & 3:N-IN (netral) sampai menempel (snap).`;
         });
 
+        // Kabel input meter yang salah pasang (penyebab #1 efek merah):
+        // setiap kabel yang menempel pada terminal 1/3 meter yang
+        // sebabnya 'salah-pasangan' (polaritas tertukar / fasa-fasa).
+        // Sebab lain (tanpa trafo / trafo OFF) bukan salah pasang -> tanpa efek.
+        const kabelSalahPasang = new Set();
+        meterInfo.forEach((info, uid) => {
+            if (!info || info.powered || info.sebab !== 'salah-pasangan') return;
+            const kunciMasalah = new Set([`${uid}|1`, `${uid}|3`]);
+            (wires || []).forEach((w) => {
+                if (kunciMasalah.has(kunciDari(w.from)) || kunciMasalah.has(kunciDari(w.to))) {
+                    kabelSalahPasang.add(w.id);
+                }
+            });
+        });
+
         const nl = NS.createNetlist({ nets, sources, links, coils, loads });
         let hasil = NS.solve(nl);
         let pesan = pesanMeter;
 
         // 3) Kebijakan hubung singkat: trip pengaman yang terlibat, solve ulang sekali.
+        // Kabel pengguna yang link-nya ada di kelompok korslet dicatat
+        // SEBELUM solve ulang (sesudah trip korsletnya hilang dari hasil)
+        // — inilah penyebab #2 efek merah.
+        const kabelShort = new Set();
         if (hasil.shorts && hasil.shorts.length) {
+            const idKabelUser = new Set((wires || []).map((w) => w.id));
+            hasil.shorts.forEach((g) => {
+                (g.links || []).forEach((lid) => {
+                    if (idKabelUser.has(lid)) kabelShort.add(lid);
+                });
+            });
             const terkena = new Set();
             hasil.shorts.forEach((g) => {
                 (g.links || []).forEach((lid) => {
@@ -530,7 +561,12 @@ export function buatSolverKanvas(A, NS) {
             ? `${out.bagian.join(' • ')} • beban ≈ ${Math.round(out.totalWatt).toLocaleString('id-ID')} W`
             : (hasil.shorts && hasil.shorts.length ? 'Hubung singkat terdeteksi.' : 'Rangkaian siaga — tidak ada beban yang hidup.');
 
-        return { hasil, kabelLive, pesan, ringkasan, totalWatt: out.totalWatt, motorWatt: out.motorWatt, infoKabel, kabelPanas };
+        // Efek merah HANYA untuk kabel bermasalah: panas (ukuran
+        // kekecilan, penyebab #3) + terlibat short (#2) + salah pasang
+        // input meter (#1). Kabel live yang benar tidak masuk sini.
+        const kabelBermasalah = new Set([...kabelPanas, ...kabelShort, ...kabelSalahPasang]);
+
+        return { hasil, kabelLive, pesan, ringkasan, totalWatt: out.totalWatt, motorWatt: out.motorWatt, infoKabel, kabelPanas, kabelBermasalah };
     }
 
     return { solve };

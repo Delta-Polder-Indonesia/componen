@@ -446,7 +446,7 @@ export default function CircuitCanvas() {
     const [jalan, setJalan] = useState(false);
     const [propCiut, setPropCiut] = useState(false);
     const [pesanSim, setPesanSim] = useState(null);
-    const [kabelLive, setKabelLive] = useState(() => new Set());
+    const [kabelBermasalah, setKabelBermasalah] = useState(() => new Set());
     const [infoKabel, setInfoKabel] = useState(() => ({}));
     const [kabelPanas, setKabelPanas] = useState(() => new Set());
 
@@ -621,7 +621,7 @@ export default function CircuitCanvas() {
             resolveKunci: (s) => kunciListrikRef.current(s),
             now: Date.now(),
         });
-        setKabelLive(out.kabelLive);
+        setKabelBermasalah(out.kabelBermasalah || new Set());
         setInfoKabel(out.infoKabel || {});
         setKabelPanas(out.kabelPanas || new Set());
         const pesanBaru = out.pesan || out.ringkasan;
@@ -1829,7 +1829,7 @@ export default function CircuitCanvas() {
                             return (
                                 <div
                                     key={wire.id}
-                                    className={`rakit-kabel-multi${dipilih ? ' dipilih' : ''}${kabelPanas.has(wire.id) ? ' panas' : ''}`}
+                                    className={`rakit-kabel-multi${dipilih ? ' dipilih' : ''}${kabelBermasalah.has(wire.id) ? ' bermasalah' : ''}`}
                                     style={{ left: minX, top: minY, width: lebar, height: tinggi }}
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -1851,10 +1851,9 @@ export default function CircuitCanvas() {
                                     }}
                                 >
                                     <MultiKabelWire
-                                        color={kabelPanas.has(wire.id) ? '#dc2626' : (wire.color || 'black')}
+                                        color={kabelBermasalah.has(wire.id) ? '#dc2626' : (wire.color || 'black')}
                                         label={wire.label || 'MULTI KABEL'}
                                         points={JSON.stringify(ptsRel)}
-                                        live={kabelLive.has(wire.id) ? '1' : undefined}
                                         hide-copper-start={byUid[wire.from.uid]?.typeId.startsWith('skun-') ? 'true' : undefined}
                                         hide-copper-end={byUid[wire.to.uid]?.typeId.startsWith('skun-') ? 'true' : undefined}
                                         interactive="false"
@@ -2261,7 +2260,7 @@ export default function CircuitCanvas() {
                             setJalan(berikutnya);
                             if (!berikutnya) {
                                 matikanOutputSim();
-                                setKabelLive(new Set());
+                                setKabelBermasalah(new Set());
                                 setInfoKabel({});
                                 setKabelPanas(new Set());
                             }

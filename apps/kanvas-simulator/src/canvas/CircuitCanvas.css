@@ -866,7 +866,8 @@
     font-weight: 700;
 }
 
-.rakit-kabel-multi.panas multi-kabel-wire {
+.rakit-kabel-multi.panas multi-kabel-wire,
+.rakit-kabel-multi.bermasalah multi-kabel-wire {
     filter: drop-shadow(0 0 7px rgba(220, 38, 38, 0.95));
 }
 

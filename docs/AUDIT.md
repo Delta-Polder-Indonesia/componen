@@ -199,8 +199,11 @@ Tombol **Simulation** di kanvas kini menjalankan mesin netlist yang sama
 dengan halaman statis atas rangkaian rakitan pengguna: kabel = link,
 kontak dibaca dari komponen asli via adapter, koil kontaktor/timer
 di-energize iteratif (seal-in & rantai seri muncul alami), motor/lampu
-digerakkan solver, kabel bertegangan berwarna aksen, hubung singkat
-men-trip pengaman terlibat, TOR trip otomatis saat beban lebih.
+digerakkan solver. Kabel bertegangan tampil biasa (warna kabelnya
+sendiri, tanpa efek) — efek merah hanya menandai kabel bermasalah:
+salah pasang input meter, terlibat hubung singkat, atau terlalu
+kecil/panas. Hubung singkat men-trip pengaman terlibat, TOR trip
+otomatis saat beban lebih.
 Ujung kabel pada skun diselesaikan ke baut pemiliknya. Mematikan
 Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
 
