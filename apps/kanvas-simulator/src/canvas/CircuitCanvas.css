@@ -885,6 +885,124 @@
 }
 
 /* =========================================================
+   Dial arah skun — memakai bahasa visual panel kanvas yang sudah ada.
+   Posisi mengikuti komponen skun terpilih, bukan area global tetap.
+   ========================================================= */
+.rakit-skun-dial {
+    position: fixed;
+    width: 156px;
+    height: 174px;
+    z-index: 10000;
+    user-select: none;
+    touch-action: none;
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .48));
+}
+.rakit-skun-dial-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 144px;
+    height: 144px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #171b21 0 35%, #252b34 36% 100%);
+    border: 1px solid #414852;
+    box-shadow: inset 0 1px 3px rgba(255,255,255,.06), 0 5px 14px rgba(0,0,0,.35);
+}
+.rakit-skun-dial-orbit {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    transition: transform .18s cubic-bezier(.22,1,.36,1);
+}
+.rakit-skun-dial-pointer {
+    position: absolute;
+    left: 50%;
+    top: -9px;
+    width: 28px;
+    height: 28px;
+    transform: translateX(-50%);
+    border: 1px solid #6b7280;
+    border-radius: 50%;
+    background: #facc15;
+    display: grid;
+    place-items: center;
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+}
+.rakit-skun-dial-pointer:active { cursor: grabbing; }
+.rakit-skun-dial-pointer span {
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-bottom: 10px solid #252a32;
+}
+.rakit-skun-dial-arrow {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #9ca3af;
+    font: 600 24px/1 inherit;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: color .15s ease, background .15s ease;
+}
+.rakit-skun-dial-arrow:hover { color: #fff; background: #3b424c; }
+.rakit-skun-dial-arrow.aktif { color: #facc15; }
+.rakit-skun-dial-arrow.atas { left: 55px; top: 7px; }
+.rakit-skun-dial-arrow.kanan { right: 7px; top: 55px; }
+.rakit-skun-dial-arrow.bawah { left: 55px; bottom: 7px; }
+.rakit-skun-dial-arrow.kiri { left: 7px; top: 55px; }
+.rakit-skun-dial-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 52px;
+    height: 52px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #11151b;
+    border: 1px solid #3b424c;
+    display: grid;
+    place-items: center;
+    color: #9ca3af;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .7px;
+    pointer-events: none;
+}
+.rakit-skun-dial-step {
+    position: absolute;
+    top: 120px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid #414852;
+    border-radius: 50%;
+    background: #252b34;
+    color: #d1d5db;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+.rakit-skun-dial-step:hover { background: #3b424c; color: #fff; }
+.rakit-skun-dial-step.minus { left: 28px; }
+.rakit-skun-dial-step.plus { right: 28px; }
+
+@media (max-width: 900px) {
+    .rakit-skun-dial {
+        transform: scale(.86);
+        transform-origin: top left;
+    }
+}
+
+/* =========================================================
    Bottom bar simulasi (pengganti panel bawah lama)
    ========================================================= */
 .rakit-bar-bawah {
