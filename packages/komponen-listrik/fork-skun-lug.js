@@ -3,12 +3,10 @@
 // Kabel kanvas berjangkar di bibir barrel (data-anchor="kabel") — skun
 // menjadi jembatan: kabel masuk barrel, garpu logam menjepit ke baut.
 // Atribut: color ("yellow"|"black"|"blue"|"red" atau hex), size
-// ("large"|"medium"|"small"), angle (derajat), width, attached
-// (mode menempel di baut: besi garpu disembunyikan di bawah baut —
-// hanya isolasi barrel yang terlihat, memanjang sampai titik baut).
+// ("large"|"medium"|"small"), angle (derajat), width.
 class ForkSkunLug extends HTMLElement {
     static get observedAttributes() {
-        return ['color', 'size', 'angle', 'width', 'attached'];
+        return ['color', 'size', 'angle', 'width'];
     }
 
     constructor() {
@@ -104,7 +102,6 @@ class ForkSkunLug extends HTMLElement {
     render() {
         const pal = this.getPalette(this._color);
         const dim = this.getDimensions(this._size);
-        const attached = this.hasAttribute('attached');
         const uid = Math.random().toString(36).substring(2, 8);
 
         const cx = 60;
@@ -176,7 +173,6 @@ class ForkSkunLug extends HTMLElement {
                 </defs>
 
                 <!-- 1. LIDAH GARPU LOGAM (U-SHAPED FORK / SPADE) -->
-                <g class="skun-besi"${attached ? ' style="visibility:hidden"' : ''}>
                 <!-- Ketebalan sisi samping 3D garpu logam -->
                 <path d="M ${cx - 12} 106
                          L ${cx + 12} 106
@@ -223,7 +219,6 @@ class ForkSkunLug extends HTMLElement {
                          L ${cx + 13} 112
                          Q ${cx} 116 ${cx - 13} 112 Z"
                       fill="url(#barrelMetal_${uid})" stroke="#334155" stroke-width="1" />
-                </g>
 
                 <!-- 3. SELONGSONG INSULASI VINIL (INSULATED VINYL SLEEVE) -->
                 <!-- Badan silinder berpinggang (flared entry -> crimp waist -> collar) -->
@@ -235,12 +230,6 @@ class ForkSkunLug extends HTMLElement {
                          C ${cx - botHalfW} ${sleeveBotY - 12} ${cx - waistHalfW} ${midY + 10} ${cx - waistHalfW} ${midY}
                          C ${cx - waistHalfW} ${midY - 8} ${cx - topHalfW} ${sleeveTopY + 18} ${cx - topHalfW} ${sleeveTopY} Z"
                       fill="url(#sleeveGrad_${uid})" stroke="${pal.rim}" stroke-width="1" />
-                ${attached ? `<!-- Perpanjangan isolasi saat menempel di baut: besi garpu
-                     tersembunyi di bawah baut, hanya warna skun yang terlihat -->
-                <path class="skun-ext" d="M ${cx - botHalfW + 3} ${sleeveBotY - 8}
-                         L ${cx + botHalfW - 3} ${sleeveBotY - 8}
-                         L ${cx + 9} 152 L ${cx - 9} 152 Z"
-                      fill="url(#sleeveGrad_${uid})" stroke="${pal.rim}" stroke-width="1" />` : ''}
 
                 <!-- Bibir lubang masuk kabel di bagian atas selongsong (3D Rim & Inner Cavity) -->
                 <g data-anchor="kabel">

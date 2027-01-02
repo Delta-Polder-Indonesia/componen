@@ -276,14 +276,6 @@ function klikSel(el, sel) {
   check('Fork skun terminal DOM fork', A.listDomTerminals(f).includes('fork'));
   check('Fork skun jangkar kabel [data-anchor] ada', !!f.shadowRoot?.querySelector('[data-anchor="kabel"]'));
   check('adapter TERMINALS fork-skun terdaftar', !!A.TERMINALS['fork-skun-lug']);
-  f.setAttribute('attached', 'true'); await tick();
-  const besiSkun = f.shadowRoot.querySelector('.skun-besi');
-  check('Fork skun attached: besi garpu tersembunyi di bawah baut', !!besiSkun && besiSkun.style.visibility === 'hidden');
-  check('Fork skun attached: perpanjangan barrel isolasi sampai titik baut', !!f.shadowRoot.querySelector('.skun-ext'));
-  check('Fork skun attached: titik fork tetap ada untuk snap kanvas', !!f.shadowRoot.querySelector('[data-terminal="fork"]'));
-  f.removeAttribute('attached'); await tick();
-  check('Fork skun lepas attached: besi tampil lagi', f.shadowRoot.querySelector('.skun-besi')?.style.visibility !== 'hidden'
-    && !f.shadowRoot.querySelector('.skun-ext'));
   const kw = buat('skun-wire', {}); await tick();
   check('skun-wire endpoints ada', !!kw.endpoints && typeof kw.endpoints === 'object');
 }
@@ -536,8 +528,6 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('tengahBentuk'));
   check('skun di terminal atas kontaktor (13-NO/21-NC/A1) tidak tenggelam (z-index 4 di atas kontaktor)',
     sumberKanvas.includes('diKontaktorAtas') && sumberKanvas.includes("'13-NO', '21-NC', 'A1'"));
-  check('kanvas menandai skun menempel dengan attached (besi di bawah baut)',
-    sumberKanvas.includes('attached={bautSkun'));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
