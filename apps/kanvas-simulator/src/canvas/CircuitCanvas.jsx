@@ -20,6 +20,9 @@ import {
     ForkSkunLug,
     ThreePhaseTransformer,
 } from '../components/KomponenListrik.jsx';
+import '../../../simulasi-statis/adapter.js';
+import '../../../simulasi-statis/netlist.js';
+import { buatSolverKanvas } from './solverKanvas.js';
 import './CircuitCanvas.css';
 
 const LEBAR_PAPAN = 12000;
@@ -367,6 +370,7 @@ export default function CircuitCanvas() {
     const [propCiut, setPropCiut] = useState(false);
     const [pengali, setPengali] = useState(1);
     const [pesanSim, setPesanSim] = useState(null);
+    const [kabelLive, setKabelLive] = useState(() => new Set());
 
     const boardRef = useRef(null);
     const boardWrapRef = useRef(null);
@@ -382,6 +386,8 @@ export default function CircuitCanvas() {
     const counterRef = useRef({});
     const dragRef = useRef(null);
     const draggedRef = useRef(false);
+    const solverKanvasRef = useRef(null);
+    const schedulerKanvasRef = useRef(null);
 
     const byUid = useMemo(() => Object.fromEntries(instances.map((i) => [i.uid, i])), [instances]);
     const terminalTerpakai = useMemo(() => {
@@ -447,6 +453,82 @@ export default function CircuitCanvas() {
             window.removeEventListener('resize', ukurTerminal);
         };
     }, [ukurTerminal]);
+
+    // ---- Solver netlist kanvas bebas (tombol Simulation) ----
+    const instancesRef = useRef(instances);
+    instancesRef.current = instances;
+    const wiresRef = useRef(wires);
+    wiresRef.current = wires;
+    const jalanRef = useRef(jalan);
+    jalanRef.current = jalan;
+    const kunciListrikRef = useRef(kunciListrik);
+    kunciListrikRef.current = kunciListrik;
+
+    const solveKanvas = useCallback(() => {
+        if (!jalanRef.current) return;
+        const A = window.SimAdapter;
+        const NS = window.NetlistSolver;
+        if (!A || !NS) return;
+        if (!solverKanvasRef.current) solverKanvasRef.current = buatSolverKanvas(A, NS);
+        const elemenByUid = {};
+        instancesRef.current.forEach((inst) => {
+            const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
+            if (host) elemenByUid[inst.uid] = host;
+        });
+        const instSiap = instancesRef.current.map((inst) => ({
+            uid: inst.uid,
+            label: inst.label,
+            terminals: katalogById[inst.typeId].terminal,
+        }));
+        const out = solverKanvasRef.current.solve({
+            instances: instSiap,
+            wires: wiresRef.current,
+            elemenByUid,
+            resolveKunci: (s) => kunciListrikRef.current(s),
+            now: Date.now(),
+        });
+        setKabelLive(out.kabelLive);
+        const pesanBaru = out.pesan || out.ringkasan;
+        setPesanSim((lama) => (lama === pesanBaru ? lama : pesanBaru));
+    }, []);
+
+    // Output yang digerakkan solver dibersihkan saat simulasi dimatikan,
+    // supaya motor/lampu tidak tetap "hidup" di mode penyuntingan.
+    function matikanOutputSim() {
+        const A = window.SimAdapter;
+        if (!A) return;
+        instancesRef.current.forEach((inst) => {
+            const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
+            if (!host) return;
+            const tag = host.tagName.toLowerCase();
+            if (tag === 'schneider-contactor') A.syncContactorEnergize(host, false);
+            else if (tag === 'omron-timer-h3y2') A.syncTimerEnergize(host, false);
+            else if (tag === 'three-phase-motor') A.driveMotor(host, 'stop');
+            else if (tag === 'industrial-pilot-lamp' || tag === 'load-lamp') A.driveLamp(host, false);
+            else if (tag === 'led-bulb-fitting' && host.isLit) host.state = 'off';
+        });
+    }
+
+    useEffect(() => {
+        if (!jalan) return undefined;
+        const A = window.SimAdapter;
+        if (A && !schedulerKanvasRef.current) schedulerKanvasRef.current = A.createScheduler(solveKanvas);
+        solveKanvas();
+        const iv = setInterval(solveKanvas, 700);
+        const board = boardRef.current;
+        const pemicu = () => { if (schedulerKanvasRef.current) schedulerKanvasRef.current.schedule(); };
+        const namaEvent = ['breaker-change', 'contactor-change', 'tor-change', 'timer-change', 'meter-change', 'button-change', 'switch-change', 'elcb-change', 'estop-change', 'psu-change', 'lamp-change', 'lamp-load-change', 'socket-change', 'motor-change', 'transformer-change'];
+        namaEvent.forEach((n) => board?.addEventListener(n, pemicu));
+        return () => {
+            clearInterval(iv);
+            namaEvent.forEach((n) => board?.removeEventListener(n, pemicu));
+        };
+    }, [jalan, solveKanvas]);
+
+    // Kabel/komponen berubah saat simulasi hidup -> hitung ulang segera.
+    useEffect(() => {
+        if (jalan) solveKanvas();
+    }, [jalan, instances, wires, solveKanvas]);
 
     useEffect(() => {
         instances.forEach((inst) => {
@@ -538,6 +620,34 @@ export default function CircuitCanvas() {
         if (byUid[uid]?.typeId.startsWith('skun-')) return { uid, terminal };
         const skun = skunDiTerminal(uid, terminal);
         return skun ? { uid: skun.uid, terminal: 'fork' } : { uid, terminal };
+    }
+
+    // Baut pemilik sebuah skun berdasarkan titik garpu yang menempel (<3px,
+    // logika yang sama dengan skunMenempelDi) — versi lengkap dengan terminal.
+    function bautDiFork(inst) {
+        if (!inst.typeId.startsWith('skun-')) return null;
+        const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
+        const p = { x: inst.x + off.x, y: inst.y + off.y };
+        for (const lain of instances) {
+            if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
+            for (const terminal of katalogById[lain.typeId].terminal) {
+                const t = titikDari({ uid: lain.uid, terminal });
+                if (t && Math.abs(t.x - p.x) < 3 && Math.abs(t.y - p.y) < 3) return { uid: lain.uid, terminal };
+            }
+        }
+        return null;
+    }
+
+    // Kunci net listrik sebuah ujung kabel: ujung pada skun diteruskan ke baut
+    // pemiliknya (skun = jembatan listrik ke baut); skun yang belum menempel
+    // adalah net mati tersendiri.
+    function kunciListrik(sambungan) {
+        const inst = byUid[sambungan.uid];
+        if (inst && inst.typeId.startsWith('skun-') && sambungan.terminal === 'fork') {
+            const baut = bautDiFork(inst);
+            return baut ? `${baut.uid}|${baut.terminal}` : `${sambungan.uid}|fork`;
+        }
+        return `${sambungan.uid}|${sambungan.terminal}`;
     }
 
     const namaSambungan = useCallback((sambungan) => {
@@ -1336,7 +1446,7 @@ export default function CircuitCanvas() {
                                         {dipilih ? (
                                             <path d={d} fill="none" stroke="rgba(194, 65, 12, 0.3)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
                                         ) : null}
-                                        <path d={d} fill="none" stroke="#8b929c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                                        <path d={d} fill="none" stroke={kabelLive.has(wire.id) ? '#c2410c' : '#8b929c'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                                     </g>
                                 );
                             })}
@@ -1666,7 +1776,11 @@ export default function CircuitCanvas() {
                         onClick={() => {
                             const berikutnya = !jalan;
                             setJalan(berikutnya);
-                            setPesanSim(berikutnya ? 'Simulasi AKTIF' : 'Simulasi BERHENTI');
+                            if (!berikutnya) {
+                                matikanOutputSim();
+                                setKabelLive(new Set());
+                            }
+                            setPesanSim(berikutnya ? 'Simulasi AKTIF — rangkaian dihitung dari kabel Anda' : 'Simulasi BERHENTI');
                         }}
                     >
                         <span>Simulation</span>

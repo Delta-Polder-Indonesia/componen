@@ -5,7 +5,7 @@
   "description": "Komponen material listrik (Web Components) + simulasi instalasi listrik (mesin netlist Phase 2)",
   "type": "module",
   "scripts": {
-    "test": "node tests/jsdom-phase2.test.mjs"
+    "test": "node tests/jsdom-phase2.test.mjs && node tests/audit-komponen.test.mjs"
   },
   "devDependencies": {
     "jsdom": "^31.3.0"

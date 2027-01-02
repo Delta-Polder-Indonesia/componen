@@ -72,7 +72,8 @@
             }
 
             set state(val) {
-                const valid = ['stop', 'forward', 'reverse'].includes(val) ? val : 'stop';
+                if (!['stop', 'forward', 'reverse'].includes(val)) return; // abaikan nilai tak valid, pertahankan keadaan
+                const valid = val;
                 if (this._state === valid) return;
                 this._state = valid;
                 this.setAttribute('state', valid);

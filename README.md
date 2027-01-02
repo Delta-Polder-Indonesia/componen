@@ -53,8 +53,10 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
    lalu klik skun tujuan.
 5. Klik satu komponen untuk mengatur propertinya di panel kiri bawah;
    putar dial di kanan layar untuk mengubah nilai numeriknya.
-6. Tombol **Simulation** di bottom bar menyalakan/mematikan mode simulasi;
-   ikon kamera mengunduh gambar rangkaian.
+6. Tombol **Simulation** di bottom bar menjalankan solver netlist atas
+   rangkaian rakitan Anda — motor dan lampu mengikuti kabel yang terpasang,
+   hubung singkat men-trip pengaman, dan TOR trip otomatis saat beban lebih.
+   Ikon kamera mengunduh gambar rangkaian.
 
 ## Komponen yang tersedia
 
