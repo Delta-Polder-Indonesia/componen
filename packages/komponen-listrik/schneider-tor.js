@@ -631,9 +631,9 @@
                 <div class="tor-unit">
                     <!-- 1. 3 Pin Tembaga Atas (1 L1, 3 L2, 5 L3) -->
                     <div class="copper-pins-row" title="Pin Tembaga TOR (Pasangkan ke terminal 2-4-6 Kontaktor)">
-                        <div class="copper-pin" id="pin-1"></div>
-                        <div class="copper-pin" id="pin-3"></div>
-                        <div class="copper-pin" id="pin-5"></div>
+                        <div class="copper-pin" id="pin-1" data-terminal="1L1" title="Terminal 1 L1 (pin tembaga atas - dari 2 T1 kontaktor)"></div>
+                        <div class="copper-pin" id="pin-3" data-terminal="3L2" title="Terminal 3 L2 (pin tembaga atas - dari 4 T2 kontaktor)"></div>
+                        <div class="copper-pin" id="pin-5" data-terminal="5L3" title="Terminal 5 L3 (pin tembaga atas - dari 6 T3 kontaktor)"></div>
                     </div>
 
                     <!-- 2. Bodi Utama TOR Schneider LRD -->

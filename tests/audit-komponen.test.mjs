@@ -254,6 +254,35 @@ function klikSel(el, sel) {
     takTerimport.length === 0, takTerimport.join(','));
   r.remove(); await tick();
 }
+// ---- Konsistensi fisik: terminal gambar == terminal katalog (semua entri palet) ----
+{
+  const srcKat = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  const srcKl = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/components/KomponenListrik.jsx'), 'utf8');
+  const tagOf = {};
+  for (const m of srcKl.matchAll(/export const (\w+) = buatElemen\('([^']+)'\)/g)) tagOf[m[1]] = m[2];
+  const entriKat = [];
+  for (const m of srcKat.matchAll(/id: '([^']+)', nama: '[^']*', komponen: (\w+), lebar: \d+,?\s*\n\s+atribut: \{([^}]*)\},\s*\n\s+terminal: \[([^\]]*)\]/g)) {
+    entriKat.push({ id: m[1], komponen: m[2], atribut: m[3], terminal: [...m[4].matchAll(/'([^']+)'/g)].map((x) => x[1]) });
+  }
+  const gagalKat = [];
+  for (const e of entriKat) {
+    const tag = tagOf[e.komponen];
+    if (!tag || !window.customElements.get(tag)) { gagalKat.push(e.id + ':tag-hilang'); continue; }
+    const el = document.createElement(tag);
+    for (const mm of e.atribut.matchAll(/'([^']+)':\s*'([^']*)'|([A-Za-z0-9_-]+):\s*'([^']*)'|([A-Za-z0-9_-]+):\s*(true|false)/g)) {
+      const k = mm[1] || mm[3] || mm[5];
+      if (k) el.setAttribute(k, String(mm[2] ?? mm[4] ?? mm[6]));
+    }
+    document.body.appendChild(el);
+    await tick();
+    const domT = el.shadowRoot ? [...el.shadowRoot.querySelectorAll('[data-terminal]')].map((n) => n.getAttribute('data-terminal')) : [];
+    const kurang = e.terminal.filter((t) => !domT.includes(t));
+    const lebih = domT.filter((t) => !e.terminal.includes(t));
+    if (kurang.length || lebih.length) gagalKat.push(`${e.id}: kurang[${kurang.join(',')}] lebih[${lebih.join(',')}]`);
+    el.remove(); await tick();
+  }
+  check(`semua ${entriKat.length} komponen katalog: terminal di gambar = terminal katalog`, gagalKat.length === 0, gagalKat.join(' | '));
+}
 // ---- Skala katalog konsisten (modul DIN, tinggi baris ~290) ----
 {
   const srcUkuran = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');

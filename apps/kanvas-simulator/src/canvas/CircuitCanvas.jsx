@@ -158,7 +158,7 @@ const KATALOG = [
         id: 'stopkontak', nama: 'Stopkontak', komponen: WallSocket, lebar: 150,
         atribut: { label: 'STOPKONTAK', 'load-watt': '0' },
         terminal: ['L', 'N', 'PE'],
-        titik: baris(['L', 'N', 'PE'], 0.94),
+        titik: baris(['L', 'PE', 'N'], 0.94),
     },
     {
         id: 'elcb-1p', nama: 'ELCB 1P', komponen: ELCB1P, lebar: 74,

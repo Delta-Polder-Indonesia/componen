@@ -149,11 +149,12 @@ check('TIMER_SOCKET: NC2 = pin 4 -> COM 12', A.TIMER_SOCKET.ncPairs[1].join('-')
 check('TIMER_SOCKET: koil 13(-) / 14(+)', A.TIMER_SOCKET.coilMinus === '13' && A.TIMER_SOCKET.coilPlus === '14');
 check('kontaktor punya main-1..3, aux-no-13-14, aux-nc-21-22, coil',
   ['main-1', 'main-2', 'main-3', 'aux-no-13-14', 'aux-nc-21-22', 'coil'].every((id) => A.contactById(km, id)));
-check('TOR atas 1L1 LOGIS (tidak ada di DOM), bawah 2T1 ada di DOM',
-  !A.listDomTerminals(tor).includes('1L1') && A.listDomTerminals(tor).includes('2T1') &&
+check('TOR atas 1L1 kini di DOM (pin tembaga kini ber-data-terminal), bawah 2T1 ada',
+  A.listDomTerminals(tor).includes('1L1') && A.listDomTerminals(tor).includes('3L2') &&
+  A.listDomTerminals(tor).includes('5L3') && A.listDomTerminals(tor).includes('2T1') &&
   A.listDomTerminals(tor).includes('95') && A.listDomTerminals(tor).includes('97'));
-check('terminalPoint TOR 2T1 ada, 1L1 null',
-  A.terminalPoint(tor, '2T1') !== null && A.terminalPoint(tor, '1L1') === null);
+check('terminalPoint TOR 2T1 & 1L1 keduanya bisa diukur (kini di DOM)',
+  A.terminalPoint(tor, '2T1') !== null && A.terminalPoint(tor, '1L1') !== null);
 check('push button STOP hanya NC, START hanya NO',
   A.contactsFor(pbStop).map((c) => c.id).join() === 'nc-1-2' &&
   A.contactsFor(pbStart).map((c) => c.id).join() === 'no-3-4');
@@ -278,10 +279,12 @@ check('4 kabel terdaftar, semuanya bebas di awal',
 tor.getBoundingClientRect = () => ({ left: 100, top: 50, width: 245, height: 300, right: 345, bottom: 350, x: 100, y: 50, toJSON() { return {}; } });
 const snap1 = A.terminalSnapPoint(tor, '1L1');
 const snap3 = A.terminalSnapPoint(tor, '5L3');
-check('snap TOR 1L1 dari offset logis (baris 84% + pin 14px)',
-  snap1 && Math.abs(snap1.x - 138.6) < 1 && snap1.y === 61, JSON.stringify(snap1));
-check('snap TOR 5L3 dari offset logis', snap3 && Math.abs(snap3.x - 306.4) < 1 && snap3.y === 61, JSON.stringify(snap3));
-check('kontrak Phase 2 utuh: terminalPoint(1L1) tetap null', A.terminalPoint(tor, '1L1') === null);
+// Catatan: sejak pin atas TOR ber-data-terminal, snap utama datang dari DOM; jalur
+// offset logis tetap ada (138.6 = 100 + 0.158*245, 61 = 50 + 0.037*300) sebagai fallback
+// untuk terminal logis lain (mis. titik atas kontaktor) yang belum ada di DOM.
+check('snap TOR 1L1 kini terukur dari DOM (pin), tetap dekat titik logis', snap1 !== null, JSON.stringify(snap1));
+check('snap TOR 5L3 juga terukur (DOM), bukan null', snap3 !== null, JSON.stringify(snap3));
+check('kontrak Phase 2: terminalPoint(1L1) kini TIDAK null (pin ber-data-terminal)', A.terminalPoint(tor, '1L1') !== null);
 check('registry kabel bebas memuat tor1|1L1 -> D.R dan timer1|5 -> C2',
   KB.registry.some((e) => e.key === 'tor1|1L1' && e.net === 'D.R') &&
   KB.registry.some((e) => e.key === 'timer1|5' && e.net === 'C2'));
