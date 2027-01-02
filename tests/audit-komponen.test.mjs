@@ -478,6 +478,17 @@ function klikSel(el, sel) {
   check('Multi kabel ganti warna via atribut -> stroke merah',
     m1.shadowRoot.getElementById('jacketBasePath').getAttribute('stroke') === '#b51d22');
 
+  m1.setAttribute('hide-copper-start', 'true');
+  m1.setAttribute('hide-copper-end', 'true'); await tick();
+  check('Multi kabel ujung terhubung skun: tembaga awal dan akhir disembunyikan',
+    m1.shadowRoot.getElementById('endHandle1').style.display === 'none'
+    && m1.shadowRoot.getElementById('endHandle2').style.display === 'none');
+  m1.removeAttribute('hide-copper-start');
+  m1.removeAttribute('hide-copper-end'); await tick();
+  check('Multi kabel ujung bebas: kupasan tembaga tampil kembali',
+    m1.shadowRoot.getElementById('endHandle1').style.display === ''
+    && m1.shadowRoot.getElementById('endHandle2').style.display === '');
+
   m1.setAttribute('label', 'KABEL SUMBER'); await tick();
   check('Multi kabel label via atribut -> teks selongsong berubah',
     m1.shadowRoot.querySelector('textPath').textContent === 'KABEL SUMBER');
@@ -559,6 +570,8 @@ function klikSel(el, sel) {
     sumberKanvas.includes("querySelector('.power-top')") && sumberKanvas.includes('powerBawah'));
   check('poros pivot mulut dari geometri SVG asli (mulut y=103, pusat y=95)',
     sumberKanvas.includes('(lebar * 8) / 120'));
+  check('skun baut atas selalu mengarah ke atas dan baut bawah ke bawah',
+    sumberKanvas.includes('return dy <= 0 ? 0 : 180'));
   check('skun auto-orient mengikuti arah terminal saat pertama menempel',
     sumberKanvas.includes('bautTetapRef'));
   check('efek auto-orient skun dideklarasikan SESUDAH titikDari (cegah-galak TDZ)',
