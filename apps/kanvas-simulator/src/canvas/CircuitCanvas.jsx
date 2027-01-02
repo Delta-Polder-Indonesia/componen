@@ -1289,6 +1289,7 @@ export default function CircuitCanvas() {
         const katalog = katalogById[typeId];
         if (!katalog) return;
         let aktif = false;
+        let selesai = false;
         let skalaTerakhir = 1;
         const skalaDi = (ev) => {
             const r = boardWrapRef.current && boardWrapRef.current.getBoundingClientRect();
@@ -1305,10 +1306,42 @@ export default function CircuitCanvas() {
             skalaTerakhir = skalaDi(ev);
             setSeretPalet({ typeId, x: ev.clientX, y: ev.clientY, skala: skalaTerakhir });
         };
-        const lepas = (ev) => {
+        // Klik kanan saat drag = batal: ghost hilang, komponen tidak
+        // jadi ditaruh. Listener pointerup/contextmenu dipertahankan
+        // sesudah batal agar lepas tombol kiri tidak menaruh komponen
+        // dan menu konteks browser tetap tertekan sampai genggaman lepas.
+        const bersihkanListener = () => {
             window.removeEventListener('pointermove', pindah);
             window.removeEventListener('pointerup', lepas);
             window.removeEventListener('pointercancel', lepas);
+            window.removeEventListener('pointerdown', tahanKanan);
+            window.removeEventListener('contextmenu', tahanMenu);
+        };
+        const batalkan = (ev) => {
+            if (selesai) return;
+            selesai = true;
+            if (ev && ev.preventDefault) ev.preventDefault();
+            window.removeEventListener('pointermove', pindah);
+            window.removeEventListener('pointerdown', tahanKanan);
+            paletDragAckRef.current = { typeId, waktu: Date.now() };
+            setSeretPalet(null);
+            setPesan(`Drag ${item.nama} dibatalkan.`);
+        };
+        const tahanKanan = (ev) => {
+            if (ev.button === 2) batalkan(ev);
+        };
+        const tahanMenu = (ev) => {
+            ev.preventDefault();
+            batalkan(ev);
+        };
+        const lepas = (ev) => {
+            bersihkanListener();
+            if (selesai) {
+                // Segarkan ack agar klik lepas ini tetap ditekan walau
+                // tombol kiri ditahan lama sesudah pembatalan.
+                paletDragAckRef.current = { typeId, waktu: Date.now() };
+                return;
+            }
             if (!aktif) return; // klik biasa: diteruskan ke klikPalet
             paletDragAckRef.current = { typeId, waktu: Date.now() };
             setSeretPalet(null);
@@ -1326,6 +1359,8 @@ export default function CircuitCanvas() {
         window.addEventListener('pointermove', pindah);
         window.addEventListener('pointerup', lepas);
         window.addEventListener('pointercancel', lepas);
+        window.addEventListener('pointerdown', tahanKanan);
+        window.addEventListener('contextmenu', tahanMenu);
     }
 
     useEffect(() => {

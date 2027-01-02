@@ -1051,6 +1051,10 @@ function klikSel(el, sel) {
   check('mode menempatkan: preview komponen asli terpusat di kursor (bukan label teks)',
     sumberKanvas.includes('placingGhostRef') && sumberKanvas.includes('rakit-ghost')
     && css.includes('.rakit-pal-ghost'));
+  check('klik kanan saat drag palet membatalkan drag (menu konteks ditekan)',
+    sumberKanvas.includes("window.addEventListener('contextmenu', tahanMenu)")
+    && sumberKanvas.includes("window.addEventListener('pointerdown', tahanKanan)")
+    && sumberKanvas.includes('dibatalkan.'));
   check('kanvas menggambar kabel dengan <multi-kabel-wire> mode tampilan',
     sumberKanvas.includes('<MultiKabelWire') && sumberKanvas.includes('interactive="false"')
     && sumberKanvas.includes('titikPointsKabel'));
