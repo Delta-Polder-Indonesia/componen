@@ -597,6 +597,21 @@ function klikSel(el, sel) {
     sumberKanvas.includes('bautTetapRef'));
   check('efek auto-orient skun dideklarasikan SESUDAH titikDari (cegah-galak TDZ)',
     sumberKanvas.indexOf('const bautTetapRef') > sumberKanvas.indexOf('const titikDari'));
+  check('dial arah hanya aktif untuk skun terpilih yang menempel pada baut',
+    sumberKanvas.includes('const skunDialAktif = Boolean(skunTerpilih && bautSkunTerpilih')
+    && sumberKanvas.includes('skunDialAktif && skunDialPos'));
+  check('dial arah menyediakan empat arah diskret dan tombol putar +/-',
+    ['ubahArahSkun(0)', 'ubahArahSkun(90)', 'ubahArahSkun(180)', 'ubahArahSkun(270)',
+      'skunDialAngle - 90', 'skunDialAngle + 90'].every((s) => sumberKanvas.includes(s)));
+  check('dial arah dapat diputar dengan drag pointer dan snap ke kelipatan 90 derajat',
+    sumberKanvas.includes('mulaiPutarDialSkun')
+    && sumberKanvas.includes('Math.round(sudut / 90) % 4')
+    && sumberKanvas.includes("window.addEventListener('pointermove', gerak)"));
+  check('rotasi skun mempertahankan poros mulut tepat pada baut',
+    sumberKanvas.includes('posisiDariPivotMulut(target, sudut + sudutAtribut, lebar)')
+    && sumberKanvas.includes('rotasi: sudut'));
+  check('dial arah memakai kelas CSS khusus kanvas dan tidak mengganti dial nilai',
+    sumberKanvas.includes('rakit-skun-dial') && sumberKanvas.includes('RotaryValueDial'));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
