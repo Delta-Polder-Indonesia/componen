@@ -549,6 +549,8 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('kotakPemilik') && sumberKanvas.includes('mouth-shift={mouthShiftSkun}'));
   check('skun auto-orient mengikuti arah terminal saat pertama menempel',
     sumberKanvas.includes('bautTetapRef'));
+  check('efek auto-orient skun dideklarasikan SESUDAH titikDari (cegah-galak TDZ)',
+    sumberKanvas.indexOf('const bautTetapRef') > sumberKanvas.indexOf('const titikDari'));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);

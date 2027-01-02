@@ -492,50 +492,6 @@ export default function CircuitCanvas() {
         };
     }, [ukurTerminal]);
 
-    // Perilaku skun mengikuti arah terminal saat pertama menempel (seperti
-    // contoh): baut di separuh atas pemilik -> selongsong ke atas (0°),
-    // separuh bawah -> 180°, kiri -> 270°, kanan -> 90°. Titik garpu dijaga
-    // tetap di baut dengan mengoreksi posisi instans; putaran manual
-    // sesudahnya tidak ditimpa (hanya transisi lepas->menempel yang dipicu).
-    const bautTetapRef = useRef({});
-    useEffect(() => {
-        const baru = {};
-        instances.forEach((inst) => {
-            if (!inst.typeId.startsWith('skun-')) return;
-            const baut = bautDiFork(inst);
-            const kunci = baut ? `${baut.uid}|${baut.terminal}` : null;
-            baru[inst.uid] = kunci;
-            if (!baut || kunci === bautTetapRef.current[inst.uid]) return;
-            if ((inst.balik || 0) === -1) return;
-            const pemilik = byUid[baut.uid];
-            const elP = wrapRefs.current[pemilik?.uid];
-            const elS = wrapRefs.current[inst.uid];
-            const fFork = katalogById[inst.typeId]?.titik?.fork;
-            const titikBaut = titikDari(baut);
-            if (!pemilik || !elP || !elS || !fFork || !titikBaut) return;
-            const dx = titikBaut.x - (pemilik.x + elP.offsetWidth / 2);
-            const dy = titikBaut.y - (pemilik.y + elP.offsetHeight / 2);
-            const diinginkan = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 0 : 180) : (dx < 0 ? 270 : 90);
-            const kini = (((inst.rotasi || 0) % 360) + 360) % 360;
-            if (diinginkan === kini) return;
-            const offLokal = { x: (fFork[0] - 0.5) * elS.offsetWidth, y: (fFork[1] - 0.5) * elS.offsetHeight };
-            const putarV = (v, deg) => {
-                const r = (deg * Math.PI) / 180;
-                return { x: v.x * Math.cos(r) - v.y * Math.sin(r), y: v.x * Math.sin(r) + v.y * Math.cos(r) };
-            };
-            const vLama = putarV(offLokal, kini);
-            const vBaru = putarV(offLokal, diinginkan);
-            const geser = { x: vLama.x - vBaru.x, y: vLama.y - vBaru.y };
-            setInstances((lama) => lama.map((i) => (i.uid === inst.uid
-                ? { ...i, x: i.x + geser.x, y: i.y + geser.y, rotasi: diinginkan }
-                : i)));
-            if (dragRef.current?.uid === inst.uid) {
-                dragRef.current.awalX += geser.x;
-                dragRef.current.awalY += geser.y;
-            }
-        });
-        bautTetapRef.current = baru;
-    }, [instances, titikDari, byUid]);
 
     // ---- Solver netlist kanvas bebas (tombol Simulation) ----
     const instancesRef = useRef(instances);
@@ -651,6 +607,51 @@ export default function CircuitCanvas() {
         if (!off) return null;
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
+
+    // Perilaku skun mengikuti arah terminal saat pertama menempel (seperti
+    // contoh): baut di separuh atas pemilik -> selongsong ke atas (0°),
+    // separuh bawah -> 180°, kiri -> 270°, kanan -> 90°. Titik garpu dijaga
+    // tetap di baut dengan mengoreksi posisi instans; putaran manual
+    // sesudahnya tidak ditimpa (hanya transisi lepas->menempel yang dipicu).
+    const bautTetapRef = useRef({});
+    useEffect(() => {
+        const baru = {};
+        instances.forEach((inst) => {
+            if (!inst.typeId.startsWith('skun-')) return;
+            const baut = bautDiFork(inst);
+            const kunci = baut ? `${baut.uid}|${baut.terminal}` : null;
+            baru[inst.uid] = kunci;
+            if (!baut || kunci === bautTetapRef.current[inst.uid]) return;
+            if ((inst.balik || 0) === -1) return;
+            const pemilik = byUid[baut.uid];
+            const elP = wrapRefs.current[pemilik?.uid];
+            const elS = wrapRefs.current[inst.uid];
+            const fFork = katalogById[inst.typeId]?.titik?.fork;
+            const titikBaut = titikDari(baut);
+            if (!pemilik || !elP || !elS || !fFork || !titikBaut) return;
+            const dx = titikBaut.x - (pemilik.x + elP.offsetWidth / 2);
+            const dy = titikBaut.y - (pemilik.y + elP.offsetHeight / 2);
+            const diinginkan = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 0 : 180) : (dx < 0 ? 270 : 90);
+            const kini = (((inst.rotasi || 0) % 360) + 360) % 360;
+            if (diinginkan === kini) return;
+            const offLokal = { x: (fFork[0] - 0.5) * elS.offsetWidth, y: (fFork[1] - 0.5) * elS.offsetHeight };
+            const putarV = (v, deg) => {
+                const r = (deg * Math.PI) / 180;
+                return { x: v.x * Math.cos(r) - v.y * Math.sin(r), y: v.x * Math.sin(r) + v.y * Math.cos(r) };
+            };
+            const vLama = putarV(offLokal, kini);
+            const vBaru = putarV(offLokal, diinginkan);
+            const geser = { x: vLama.x - vBaru.x, y: vLama.y - vBaru.y };
+            setInstances((lama) => lama.map((i) => (i.uid === inst.uid
+                ? { ...i, x: i.x + geser.x, y: i.y + geser.y, rotasi: diinginkan }
+                : i)));
+            if (dragRef.current?.uid === inst.uid) {
+                dragRef.current.awalX += geser.x;
+                dragRef.current.awalY += geser.y;
+            }
+        });
+        bautTetapRef.current = baru;
+    }, [instances, titikDari, byUid]);
 
     function offsetTerminal(uid, typeId, terminal) {
         const off = titikTerminal[kunciTitik(uid, terminal)];
