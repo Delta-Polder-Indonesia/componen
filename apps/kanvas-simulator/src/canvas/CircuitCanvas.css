@@ -948,7 +948,10 @@
     border-radius: 50%;
     background: transparent;
     color: #9ca3af;
-    font: 600 24px/1 inherit;
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1;
     cursor: pointer;
     display: grid;
     place-items: center;

@@ -1421,6 +1421,7 @@ export default function CircuitCanvas() {
             const el = wrapRefs.current[skunTerpilih.uid];
             if (!el) return;
             const rect = el.getBoundingClientRect();
+            setSkunDialAngle((((skunTerpilih.rotasi || 0) % 360) + 360) % 360);
             const size = 156;
             setSkunDialPos({
                 left: Math.max(10, Math.min(window.innerWidth - size - 10, rect.right + 12)),
