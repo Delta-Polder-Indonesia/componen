@@ -1243,6 +1243,12 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('tengahBentuk'));
   check('skun di terminal bantu kontaktor tidak tenggelam (z-index 4 di atas kontaktor)',
     sumberKanvas.includes('diKontaktorAux') && sumberKanvas.includes("'13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'"));
+  check('skun motor tampil di atas bodi dan kotak terminal (z-index 7)',
+    sumberKanvas.includes("const diMotor = bautSkun && byUid[bautSkun.uid]?.typeId === 'motor'")
+    && sumberKanvas.includes('diKontaktorAux ? 4 : diMotor ? 7 : bautSkun ? 1'));
+  check('skun motor sejajar dengan strip label putih terminal atas/bawah',
+    sumberKanvas.includes("pemilik.typeId === 'motor' ? Math.min(t, 33)")
+    && sumberKanvas.includes('sejajar dengan strip label putih U1/V1/W1 atau W2/U2/V2'));
   check('kanvas menandai skun menempel dengan attached (besi di bawah baut)',
     sumberKanvas.includes('attached={bautSkun'));
   check('mulut skun dipatok di garis batas pemilik lewat posisi poros (model contoh, tanpa mouth-shift)',
