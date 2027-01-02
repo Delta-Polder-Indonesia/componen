@@ -290,6 +290,11 @@ function klikSel(el, sel) {
   f.removeAttribute('mouth-shift'); await tick();
   check('Fork skun tanpa mouth-shift: selongsong tanpa transform',
     !f.shadowRoot.querySelector('.skun-sleeve-part')?.hasAttribute('transform'));
+  f.setAttribute('attached', ''); f.setAttribute('mouth-shift', '-20'); await tick();
+  check('Fork skun attached+mouth-shift: besi tersembunyi, hanya selongsong bergeser yang tampil',
+    f.shadowRoot.querySelector('.skun-besi')?.style.visibility === 'hidden'
+    && f.shadowRoot.querySelector('.skun-sleeve-part')?.getAttribute('transform') === 'translate(0 -20)');
+  f.removeAttribute('attached'); f.removeAttribute('mouth-shift'); await tick();
   const kw = buat('skun-wire', {}); await tick();
   check('skun-wire endpoints ada', !!kw.endpoints && typeof kw.endpoints === 'object');
 }
@@ -547,6 +552,12 @@ function klikSel(el, sel) {
   check('mulut selongsong skun dipatok di tepi/garis batas pemilik (mouth-shift + batas kontaktor)',
     sumberKanvas.includes('mouthShiftSkun') && sumberKanvas.includes('batasKontaktor')
     && sumberKanvas.includes('kotakPemilik') && sumberKanvas.includes('mouth-shift={mouthShiftSkun}'));
+  check('auto-orient skun memakai offsetTerminal terukur (titik garpu tetap di baut)',
+    sumberKanvas.includes('offFork.x - elS.offsetWidth / 2'));
+  check('toleransi tempel skun <8px (besi tetap tersembunyi meski ada drift pengukuran)',
+    sumberKanvas.includes('Math.abs(t.x - p.x) < 8'));
+  check('fraksi titik fork katalog selaras pusat garpu terukur (0.747)',
+    sumberKanvas.includes('titik: { fork: [0.5, 0.747] }'));
   check('skun auto-orient mengikuti arah terminal saat pertama menempel',
     sumberKanvas.includes('bautTetapRef'));
   check('efek auto-orient skun dideklarasikan SESUDAH titikDari (cegah-galak TDZ)',
