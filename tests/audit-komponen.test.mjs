@@ -284,6 +284,12 @@ function klikSel(el, sel) {
   check('Fork skun attached: titik fork tetap ada untuk snap kanvas', !!f.shadowRoot.querySelector('[data-terminal="fork"]'));
   f.removeAttribute('attached'); await tick();
   check('Fork skun lepas attached: besi tampil lagi', f.shadowRoot.querySelector('.skun-besi')?.style.visibility !== 'hidden');
+  f.setAttribute('mouth-shift', '-12.5'); await tick();
+  check('Fork skun mouth-shift: kelompok selongsong bergeser sebesar atribut',
+    f.shadowRoot.querySelector('.skun-sleeve-part')?.getAttribute('transform') === 'translate(0 -12.5)');
+  f.removeAttribute('mouth-shift'); await tick();
+  check('Fork skun tanpa mouth-shift: selongsong tanpa transform',
+    !f.shadowRoot.querySelector('.skun-sleeve-part')?.hasAttribute('transform'));
   const kw = buat('skun-wire', {}); await tick();
   check('skun-wire endpoints ada', !!kw.endpoints && typeof kw.endpoints === 'object');
 }
@@ -538,6 +544,11 @@ function klikSel(el, sel) {
     sumberKanvas.includes('diKontaktorAux') && sumberKanvas.includes("'13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'"));
   check('kanvas menandai skun menempel dengan attached (besi di bawah baut)',
     sumberKanvas.includes('attached={bautSkun'));
+  check('mulut selongsong skun dipatok di tepi/garis batas pemilik (mouth-shift + batas kontaktor)',
+    sumberKanvas.includes('mouthShiftSkun') && sumberKanvas.includes('batasKontaktor')
+    && sumberKanvas.includes('kotakPemilik') && sumberKanvas.includes('mouth-shift={mouthShiftSkun}'));
+  check('skun auto-orient mengikuti arah terminal saat pertama menempel',
+    sumberKanvas.includes('bautTetapRef'));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
