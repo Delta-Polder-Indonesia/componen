@@ -1,0 +1,7 @@
+{
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "framework": "vite",
+    "installCommand": "npm install --prefix apps/kanvas-simulator",
+    "buildCommand": "npm run build --prefix apps/kanvas-simulator",
+    "outputDirectory": "apps/kanvas-simulator/dist"
+}
