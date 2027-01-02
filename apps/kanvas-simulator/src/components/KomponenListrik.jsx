@@ -79,6 +79,7 @@ export const ELCB2P = buatElemen('elcb-2p');
 export const ELCB3P = buatElemen('elcb-3p');
 export const ELCB4P = buatElemen('elcb-4p');
 export const RCBO = buatElemen('huyu-rcbo');
+export const BusbarTerminal = buatElemen('busbar-terminal');
 export const EmergencyStop = buatElemen('emergency-stop');
 export const ControlPSU = buatElemen('control-psu');
 export const ForkSkunLug = buatElemen('fork-skun-lug');

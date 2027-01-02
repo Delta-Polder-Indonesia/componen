@@ -69,6 +69,7 @@
         'elcb-3p':                { daya: [['in-R', 'out-R'], ['in-S', 'out-S'], ['in-T', 'out-T']] },
         'elcb-4p':                { daya: [['in-R', 'out-R'], ['in-S', 'out-S'], ['in-T', 'out-T'], ['in-N', 'out-N']] },
         'huyu-rcbo':              { daya: [['1', '2'], ['N1', 'N2']] },
+        'busbar-terminal':        { terminal: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'] },
         'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
         'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
     };
@@ -201,6 +202,17 @@
                 id: 'main-' + p[0].split('-')[1], kind: 'daya', from: p[0], to: p[1],
                 closed: () => !!el.isConducting
             }));
+
+            case 'busbar-terminal': {
+                // Satu batang tembaga = semua baut satu simpul listrik:
+                // rantai kontak daya yang selalu tertutup dari b1..b11.
+                const daftar = TERMINALS['busbar-terminal'].terminal;
+                const rantai = [];
+                for (let i = 0; i < daftar.length - 1; i++) {
+                    rantai.push({ id: 'bus-' + (i + 1), kind: 'daya', from: daftar[i], to: daftar[i + 1], closed: () => true });
+                }
+                return rantai;
+            }
 
             case 'huyu-rcbo': return TERMINALS['huyu-rcbo'].daya.map((p, i) => ({
                 id: 'main-' + (i === 0 ? 'L' : 'N'), kind: 'daya', from: p[0], to: p[1],

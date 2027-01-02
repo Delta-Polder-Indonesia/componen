@@ -56,6 +56,7 @@ pastikanDefinisi('elcb-1p', 'elcb-1p.js');
 pastikanDefinisi('elcb-2p', 'elcb-2p.js');
 pastikanDefinisi('elcb-3p', 'elcb-3p.js');
 pastikanDefinisi('elcb-4p', 'elcb-4p.js');
+pastikanDefinisi('busbar-terminal', 'busbar-terminal.js');
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = '') {
@@ -252,6 +253,21 @@ function klikSel(el, sel) {
   check('semua komponen katalog ter-import di CircuitCanvas (cegah blank boot)',
     takTerimport.length === 0, takTerimport.join(','));
   r.remove(); await tick();
+}
+// ---- Busbar Terminal ----
+{
+  const b = buat('busbar-terminal', { color: 'red' }); await tick();
+  check('Busbar 11 terminal b1..b11 ada di DOM',
+    ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'].every((t) => !!b.shadowRoot.querySelector(`[data-terminal="${t}"]`)));
+  check('Busbar adapter: rantai bus-1..bus-10 selalu tertutup (satu simpul)',
+    !!A.contactById(b, 'bus-1') && !!A.contactById(b, 'bus-10')
+    && A.contactsFor(b).length === 10 && A.contactsFor(b).every((c) => c.closed() === true));
+  b.setAttribute('color', 'blue'); await tick();
+  check('Busbar ganti warna via atribut -> selongsong biru', !!b.shadowRoot.querySelector('.color-sleeve.sleeve-blue'));
+  const kanvasSrcBus = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('katalog kanvas memuat busbar + pemilih warnanya di panel',
+    kanvasSrcBus.includes("id: 'busbar'") && kanvasSrcBus.includes('Warna busbar'));
+  b.remove(); await tick();
 }
 // ---- ELCB ----
 {

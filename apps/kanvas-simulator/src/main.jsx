@@ -22,6 +22,7 @@ import '../../../packages/komponen-listrik/elcb-2p.js';
 import '../../../packages/komponen-listrik/elcb-3p.js';
 import '../../../packages/komponen-listrik/elcb-4p.js';
 import '../../../packages/komponen-listrik/huyu-rcbo.js';
+import '../../../packages/komponen-listrik/busbar-terminal.js';
 import '../../../packages/komponen-listrik/emergency-stop.js';
 import '../../../packages/komponen-listrik/control-psu.js';
 import '../../../packages/komponen-listrik/fork-skun-lug.js';
