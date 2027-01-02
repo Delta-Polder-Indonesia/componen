@@ -176,3 +176,17 @@ materialnya.
 
 > ⚠️ Simulasi edukasi tanpa tegangan asli. Instalasi listrik nyata hanya
 > boleh dikerjakan oleh orang yang berkompeten dan berizin.
+
+## Deploy & preview Vercel
+
+Repo ini terhubung ke Vercel (integrasi GitHub) dengan konfigurasi di
+`vercel.json` (root): yang dibangun adalah aplikasi kanvas
+(`apps/kanvas-simulator/`, Vite + React). Alurnya:
+
+- **Push ke `main`** → production deployment otomatis.
+- **Push ke branch / buka PR** → preview deployment otomatis; URL preview
+  muncul sebagai check/comment di PR untuk review cepat tanpa menjalankan
+  dev server lokal.
+
+Tidak ada environment variable yang dibutuhkan. Halaman simulasi statis
+lama (`apps/simulasi-statis/`) tetap dilayani GitHub Pages seperti biasa.
