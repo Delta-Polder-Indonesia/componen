@@ -6,7 +6,9 @@
 // Pelat besar menempel di tengah tangki yang isinya langsung saklar
 // fisik ON/OFF berukuran besar: tombol HIJAU "I ON" dan tombol MERAH
 // "O OFF" + LED status di atasnya (tanpa tulisan pamflet contoh).
-// Klik tombol hijau/merah (atau klik tangki) untuk ON/OFF suplai;
+// Klik tombol hijau/merah (atau klik tangki) untuk ON/OFF suplai —
+// klik dibedakan dari drag: genggaman yang bergeser > 6px sebelum
+// lepas dianggap drag kanvas dan tidak men-toggle ON/OFF;
 // memancarkan event 'transformer-change'
 // (bubbles + composed, detail { id, state, isEnergized, kva, voltage }).
 
@@ -22,6 +24,7 @@ class ThreePhaseTransformer extends HTMLElement {
         this._voltage = this.getAttribute('voltage') || '380/220';
         this._state = (this.getAttribute('state') || 'on').toLowerCase();
         this._width = this.getAttribute('width') || '240px';
+        this._tekan = null; // posisi pointerdown terakhir (deteksi drag vs klik)
     }
 
     connectedCallback() {
@@ -96,12 +99,32 @@ class ThreePhaseTransformer extends HTMLElement {
         return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    // Jarak (px) antara pointerdown terakhir dan sebuah event klik.
+    // Tanpa pointerdown sebelumnya (klik programatis/keyboard) = 0.
+    _geserKlik(e) {
+        if (!this._tekan || typeof e.clientX !== 'number' || typeof e.clientY !== 'number') return 0;
+        return Math.hypot(e.clientX - this._tekan.x, e.clientY - this._tekan.y);
+    }
+
     setupEvents() {
         const tankBody = this.shadowRoot.getElementById('trafoTankHitbox');
         if (!tankBody) return;
 
+        // Catat titik genggaman: bila pengguna menggeser trafo untuk
+        // drag kanvas, klik lepasnya bergeser jauh dari titik ini dan
+        // toggle ON/OFF dibatalkan (state tidak berubah saat drag).
+        const catatTekan = (e) => {
+            this._tekan = { x: e.clientX || 0, y: e.clientY || 0 };
+        };
+        tankBody.addEventListener('pointerdown', catatTekan);
+        tankBody.addEventListener('mousedown', catatTekan);
+        tankBody.addEventListener('pointercancel', () => { this._tekan = null; });
+
         tankBody.addEventListener('click', (e) => {
             e.stopPropagation();
+            const geser = this._geserKlik(e);
+            this._tekan = null;
+            if (geser > 6) return; // ini drag, bukan klik
             this.state = this.isEnergized ? 'off' : 'on';
         });
 
@@ -112,6 +135,9 @@ class ThreePhaseTransformer extends HTMLElement {
         if (btnOn) {
             btnOn.addEventListener('click', (e) => {
                 e.stopPropagation();
+                const geser = this._geserKlik(e);
+                this._tekan = null;
+                if (geser > 6) return; // drag trafo, bukan klik tombol
                 this.state = 'on';
             });
             btnOn.addEventListener('keydown', (e) => {
@@ -125,6 +151,9 @@ class ThreePhaseTransformer extends HTMLElement {
         if (btnOff) {
             btnOff.addEventListener('click', (e) => {
                 e.stopPropagation();
+                const geser = this._geserKlik(e);
+                this._tekan = null;
+                if (geser > 6) return; // drag trafo, bukan klik tombol
                 this.state = 'off';
             });
             btnOff.addEventListener('keydown', (e) => {
@@ -140,7 +169,6 @@ class ThreePhaseTransformer extends HTMLElement {
     updateVisualState() {
         const on = this.isEnergized;
         const led = this.shadowRoot.getElementById('statusLed');
-        const statusText = this.shadowRoot.getElementById('statusLabel');
         const pinDots = this.shadowRoot.querySelectorAll('.terminal-live-ring');
         const btnOn = this.shadowRoot.getElementById('saklarOn');
         const btnOff = this.shadowRoot.getElementById('saklarOff');

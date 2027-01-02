@@ -536,6 +536,20 @@ function klikSel(el, sel) {
   check('Trafo klik saklar HIJAU -> on', tr.state === 'on' && tr.isEnergized === true);
   klikSaklar('saklarOn'); await tick();
   check('Trafo klik saklar HIJAU lagi tetap on', tr.state === 'on');
+  // Drag vs klik: genggaman yang bergeser jauh sebelum lepas = drag
+  // kanvas, ON/OFF tidak boleh ikut berubah; klik tanpa geser tetap jalan.
+  const tekanDi = (sel, x, y) => tr.shadowRoot.querySelector(sel)
+    ?.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  const klikDi = (sel, x, y) => tr.shadowRoot.querySelector(sel)
+    ?.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+  tekanDi('#trafoTankHitbox', 100, 100); klikDi('#trafoTankHitbox', 220, 160); await tick();
+  check('Trafo di-drag dari tangki (geser >6px) -> state tidak berubah', tr.state === 'on');
+  tekanDi('#saklarOff', 100, 100); klikDi('#saklarOff', 220, 160); await tick();
+  check('Trafo di-drag dari tombol MERAH -> tetap on (tidak ikut off)', tr.state === 'on');
+  tekanDi('#saklarOff', 100, 100); klikDi('#saklarOff', 103, 102); await tick();
+  check('Trafo klik tombol MERAH tanpa geser -> off', tr.state === 'off');
+  tekanDi('#trafoTankHitbox', 100, 100); klikDi('#trafoTankHitbox', 101, 101); await tick();
+  check('Trafo klik tangki tanpa geser -> on lagi', tr.state === 'on');
 }
 // ---- Rotary value dial (kanvas kanan bawah) ----
 {

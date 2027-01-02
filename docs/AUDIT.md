@@ -190,8 +190,9 @@ bersama `tests/jsdom-phase2.test.mjs` (170 asersi).
   yang menempel di tengah tangki, isinya langsung tombol hijau besar
   `I ON` / merah besar `O OFF` + LED status (tombol aktif terang,
   satunya redup; klik tombol = ON/OFF pasti, klik tangki tetap
-  toggle) dengan terminal R/S/T/N; meter membaca total watt beban
-  hidup.
+  toggle — ketiganya dibedakan dari drag: genggaman yang bergeser
+  > 6px saat trafo di-drag tidak mengubah ON/OFF) dengan terminal
+  R/S/T/N; meter membaca total watt beban hidup.
 
 ### Solver kanvas bebas (`solverKanvas.js`)
 
