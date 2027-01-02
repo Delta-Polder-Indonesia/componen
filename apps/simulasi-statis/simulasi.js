@@ -187,7 +187,7 @@
         'timer1|14': 'C1', 'timer1|13': 'B.N', 'timer1|5': 'C2', 'timer1|9': 'C3',
         'timer1|1': 'X.T1', 'timer1|4': 'X.T4', 'timer1|8': 'X.T8', 'timer1|12': 'X.T12',
         // Phase 5: terminal komponen dasar rumah & kontrol (panel 4) -> net H.*/DC.*
-        'demoSak|in': 'H.L', 'demoSak|out': 'H.SW',
+        'demoSak|L': 'H.L', 'demoSak|L1': 'H.SW',
         'demoLampu|X1': 'H.SW', 'demoLampu|X2': 'H.N',
         'demoStopkontak|L': 'H.L', 'demoStopkontak|N': 'H.N', 'demoStopkontak|PE': 'H.PE',
         'demoElcb|in-L': 'H.EINL', 'demoElcb|in-N': 'H.EINN', 'demoElcb|out-L': 'H.L', 'demoElcb|out-N': 'H.N',

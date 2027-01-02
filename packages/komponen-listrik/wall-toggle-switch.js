@@ -1,9 +1,11 @@
-// <wall-toggle-switch> — diekstrak otomatis dari file demo "Saklar Tunggal"
-// Jangan edit manual: ubah file sumbernya, lalu jalankan
-//   python3 tools/extract-components.py
+// <wall-toggle-switch> — Saklar Tunggal in-wall.
+// Terminal tercetak di bodi: L (masuk, dari sumber/fasa) dan L1 (keluar,
+// ke beban). Sifatnya hanya memutus/menyambung aliran pada jalur fasa
+// itu (satu kutub) — bukan sumber tegangan dan tidak menyambung netral.
+// Penanda status fisik di bodi: jendela LED + teks ON hijau / OFF merah.
         /**
          * Definisi Custom Web Component: <wall-toggle-switch>
-         * Saklar tunggal in-wall: satu pasang kontak daya in -> out.
+         * Saklar tunggal in-wall: satu pasang kontak daya L -> L1.
          */
         class WallToggleSwitch extends HTMLElement {
             static get observedAttributes() { return ['state', 'label', 'width']; }
@@ -36,7 +38,7 @@
                 this.playClick();
                 this.emitChange();
             }
-            get isConducting() { return this._state === 'on'; } // kontak in-out tertutup
+            get isConducting() { return this._state === 'on'; } // kontak L-L1 tertutup (fasa tersambung ke beban)
             get label() { return this._label; }
 
             toggle() { this.state = this._state === 'on' ? 'off' : 'on'; }
@@ -68,9 +70,14 @@
                 const rocker = this.shadowRoot.querySelector('.rocker');
                 const plate = this.shadowRoot.querySelector('.plate');
                 const lab = this.shadowRoot.querySelector('.ws-label');
+                const status = this.shadowRoot.querySelector('.ws-status');
+                const statusText = this.shadowRoot.querySelector('.ws-state');
                 if (rocker) rocker.classList.toggle('on', this._state === 'on');
                 if (plate) plate.classList.toggle('on', this._state === 'on');
                 if (lab) lab.textContent = this._label;
+                // Penanda fisik ON (hijau) / OFF (merah) di bodi mengikuti state.
+                if (status) status.classList.toggle('on', this._state === 'on');
+                if (statusText) statusText.textContent = this._state === 'on' ? 'ON' : 'OFF';
             }
 
             setupEvents() {
@@ -103,6 +110,15 @@
                     }
                     .plate.on .rocker { transform: translateY(2px); background: linear-gradient(180deg, #d7dbe1 0%, #eef0f3 48%, #fdfdfd 52%, #dfe2e7 100%); }
                     .ws-label { text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #5b626d; margin-bottom: 6px; }
+                    .ws-status {
+                        display: flex; align-items: center; justify-content: center; gap: 5px;
+                        width: max-content; margin: 0 auto 5px; padding: 2.5px 9px; border-radius: 999px;
+                        background: #111827; border: 1px solid #374151;
+                        font-size: 9px; font-weight: 800; letter-spacing: .12em; color: #f87171;
+                    }
+                    .ws-status .ws-led { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 5px #ef4444; }
+                    .ws-status.on { color: #4ade80; }
+                    .ws-status.on .ws-led { background: #22c55e; box-shadow: 0 0 5px #22c55e; }
                     .terms { display: flex; justify-content: space-between; padding: 0 6px; }
                     .term { display: flex; flex-direction: column; align-items: center; gap: 2px; }
                     .term-screw {
@@ -116,11 +132,12 @@
                 </style>
                 <div class="plate">
                     <div class="screw-dec tl"></div><div class="screw-dec br"></div>
+                    <div class="ws-status" title="Penanda ON/OFF saklar"><span class="ws-led"></span><span class="ws-state">OFF</span></div>
                     <div class="rocker" title="Klik untuk on/off"></div>
                     <div class="ws-label"></div>
                     <div class="terms">
-                        <div class="term"><div class="term-screw" data-terminal="in" title="Terminal in (dari fasa)"></div><span>IN</span></div>
-                        <div class="term"><div class="term-screw" data-terminal="out" title="Terminal out (ke beban)"></div><span>OUT</span></div>
+                        <div class="term"><div class="term-screw" data-terminal="L" title="Terminal L (masuk, dari sumber/fasa)"></div><span>L</span></div>
+                        <div class="term"><div class="term-screw" data-terminal="L1" title="Terminal L1 (keluar, ke beban) — saklar hanya memutus jalur ini"></div><span>L1</span></div>
                     </div>
                 </div>`;
             }

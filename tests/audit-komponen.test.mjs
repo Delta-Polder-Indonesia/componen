@@ -212,8 +212,22 @@ function klikSel(el, sel) {
 {
   const s = buat('wall-toggle-switch', { state: 'off', label: 'SAKLAR' }); await tick();
   check('Saklar awal off', s.isConducting === false);
+  // Terminal tercetak di bodi: L (masuk) & L1 (keluar) — hanya memutus fasa.
+  const labelTermSaklar = [...s.shadowRoot.querySelectorAll('.term span')].map((n) => n.textContent.trim());
+  check('Saklar terminal fisik L/L1 (data-terminal + cetakan bodi)',
+    !!s.shadowRoot.querySelector('[data-terminal="L"]') && !!s.shadowRoot.querySelector('[data-terminal="L1"]')
+    && labelTermSaklar.join() === 'L,L1'
+    && A.contactById(s, 'main-1')?.from === 'L' && A.contactById(s, 'main-1')?.to === 'L1',
+    `label=${labelTermSaklar.join(',')}`);
+  // Penanda ON/OFF fisik: OFF merah saat off, ON hijau saat on.
+  const penandaSaklar = () => {
+    const w = s.shadowRoot.querySelector('.ws-status');
+    return { ada: !!w, on: w?.classList.contains('on'), teks: s.shadowRoot.querySelector('.ws-state')?.textContent };
+  };
+  check('Saklar penanda fisik OFF merah saat off', penandaSaklar().ada && !penandaSaklar().on && penandaSaklar().teks === 'OFF');
   klikSel(s, '.rocker'); await tick();
   check('Saklar klik .rocker -> on', s.isConducting === true, `state=${s.state}`);
+  check('Saklar penanda fisik ON hijau saat on', penandaSaklar().on && penandaSaklar().teks === 'ON');
   klikSel(s, '.rocker'); await tick();
   check('Saklar klik lagi -> off', s.isConducting === false);
 }

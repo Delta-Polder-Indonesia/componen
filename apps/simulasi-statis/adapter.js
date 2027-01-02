@@ -57,7 +57,7 @@
         },
         'pln-kwh-meter':          { terminal: ['1', '2', '3', '4'] },
         // Phase 5: komponen dasar instalasi rumah & kontrol
-        'wall-toggle-switch':     { daya: [['in', 'out']] },
+        'wall-toggle-switch':     { daya: [['L', 'L1']] },
         'load-lamp':              { terminal: ['X1', 'X2'] },
         'wall-socket':            { terminal: ['L', 'N', 'PE'] },
         // Kanvas bebas: trafo = sumber 3P+N (seed solver skenario), LED = beban (center/thread), skun = titik sambung.

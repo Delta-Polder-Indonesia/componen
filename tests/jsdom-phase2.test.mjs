@@ -402,7 +402,7 @@ check('keenam komponen baru terdaftar & terpasang',
   ['wall-toggle-switch', 'load-lamp', 'wall-socket', 'elcb-2p', 'emergency-stop', 'control-psu']
     .every((t) => !!window.customElements.get(t)) &&
   [demoSak, demoLampu, demoStop, demoElcb, demoEstop, demoPsu].every((elx) => !!elx && !!elx.shadowRoot));
-check('data-terminal saklar = in/out', A.listDomTerminals(demoSak).join() === 'out,in' || A.listDomTerminals(demoSak).sort().join() === 'in,out', A.listDomTerminals(demoSak).join());
+check('data-terminal saklar = L/L1 (hanya memutus fasa)', A.listDomTerminals(demoSak).sort().join() === 'L,L1', A.listDomTerminals(demoSak).join());
 check('data-terminal lampu = X1/X2', A.listDomTerminals(demoLampu).sort().join() === 'X1,X2');
 check('data-terminal stopkontak = L/N/PE', A.listDomTerminals(demoStop).sort().join() === 'L,N,PE');
 check('data-terminal ELCB = in-L/in-N/out-L/out-N',
@@ -451,8 +451,8 @@ demoPsu.shadowRoot.querySelector('.psu-switch').click(); await tick();
 check('PSU: klik saklar internal menyalakan lagi', demoPsu.state === 'on' && demoPsu.isConducting === true);
 
 // Kontrak adapter untuk komponen baru.
-check('adapter: saklar punya kontak main-1 in->out',
-  A.contactById(demoSak, 'main-1')?.from === 'in' && A.contactById(demoSak, 'main-1')?.to === 'out');
+check('adapter: saklar punya kontak main-1 L->L1',
+  A.contactById(demoSak, 'main-1')?.from === 'L' && A.contactById(demoSak, 'main-1')?.to === 'L1');
 check('adapter: ELCB punya main-L & main-N',
   A.contactById(demoElcb, 'main-L')?.from === 'in-L' && A.contactById(demoElcb, 'main-N')?.to === 'out-N');
 check('adapter: E-stop punya aux-nc-11-12 & aux-no-13-14',

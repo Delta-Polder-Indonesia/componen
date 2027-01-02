@@ -145,8 +145,8 @@ const KATALOG = [
     {
         id: 'saklar', nama: 'Saklar Tunggal', komponen: WallToggleSwitch, lebar: 125,
         atribut: { state: 'off', label: 'SAKLAR' },
-        terminal: ['in', 'out'],
-        titik: { in: [0.12, 0.88], out: [0.88, 0.88] },
+        terminal: ['L', 'L1'],
+        titik: { L: [0.12, 0.88], L1: [0.88, 0.88] },
     },
     {
         id: 'lampu-beban', nama: 'Lampu LED', komponen: LedBulbFitting, lebar: 205,
@@ -373,7 +373,7 @@ function buatPreset(jenis) {
         : [
             ['trafo', 'R', 'meter', '1'], ['trafo', 'N', 'meter', '3'],
             ['meter', '2', 'elcb-2p', 'in-L'], ['meter', '4', 'elcb-2p', 'in-N'],
-            ['elcb-2p', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
+            ['elcb-2p', 'out-L', 'saklar', 'L'], ['saklar', 'L1', 'lampu', 'center'],
             ['lampu', 'thread', 'elcb-2p', 'out-N'], ['elcb-2p', 'out-L', 'stopkontak', 'L'],
             ['elcb-2p', 'out-N', 'stopkontak', 'N'], ['elcb-2p', 'out-L', 'psu', 'L'],
             ['elcb-2p', 'out-N', 'psu', 'N'], ['psu', 'DC+', 'estop', '11'],
