@@ -561,6 +561,11 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('batasKontaktor') && !sumberKanvas.includes('mouthShiftSkun'));
   check('skun pertama menempel diarahkan + diposisikan poros mulutnya di garis batas',
     sumberKanvas.includes('sudutArahanSkun') && sumberKanvas.includes('posisiDariPivotMulut(target, diinginkan'));
+  check('pilot lamp mengarahkan skun kiri/kanan berdasarkan posisi terminal, bukan atas/bawah',
+    sumberKanvas.includes('katalogById[pemilik.typeId]?.komponen === PilotLamp')
+    && sumberKanvas.includes('return dx <= 0 ? 270 : 90'));
+  check('orientasi atas/bawah tetap dipakai untuk komponen selain pilot lamp',
+    sumberKanvas.includes('return dy <= 0 ? 0 : 180'));
   check('toleransi tempel skun <16px (besi tetap tersembunyi meski ada drift pengukuran)',
     sumberKanvas.includes('Math.abs(t.x - p.x) < 16'));
   check('tempelan skun dicatat dari peristiwa snap (model connected contoh)',
