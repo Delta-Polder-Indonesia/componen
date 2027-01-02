@@ -1712,9 +1712,6 @@ export default function CircuitCanvas() {
                                     ))}
                                 </span>
                             </div>
-                            <div className="rakit-prop-row">
-                                <button type="button" className="rakit-prop-hapus" onClick={() => hapusKabel(kabelTerpilih.id)}>Hapus Kabel</button>
-                            </div>
                         </div>
                     </div>
                 ) : null}
