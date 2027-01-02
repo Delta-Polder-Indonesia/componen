@@ -254,6 +254,34 @@ function klikSel(el, sel) {
     takTerimport.length === 0, takTerimport.join(','));
   r.remove(); await tick();
 }
+// ---- Skala katalog konsisten (modul DIN, tinggi baris ~290) ----
+{
+  const srcUkuran = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  const lebarDari = (id) => {
+    const i = srcUkuran.indexOf(`id: '${id}'`);
+    if (i < 0) return NaN;
+    const m = srcUkuran.slice(i, i + 400).match(/lebar: (\d+)/);
+    return m ? parseInt(m[1], 10) : NaN;
+  };
+  const aspekDari = (file) => {
+    const t = readFileSync(resolve(ROOT, 'packages/komponen-listrik', file), 'utf8');
+    const m = t.match(/aspect-ratio:\s*([\d.]+)\s*\/\s*([\d.]+)/);
+    return m ? parseFloat(m[2]) / parseFloat(m[1]) : NaN;
+  };
+  const h = (id, file) => lebarDari(id) * aspekDari(file);
+  check('MCB 1P<2P<3P proporsional dan tingginya sejajar keluarga ELCB (290±25)',
+    lebarDari('mcb1') < lebarDari('mcb2') && lebarDari('mcb2') < lebarDari('mcb3')
+    && Math.abs(h('mcb1', 'abb-mcb.js') - 290) < 25
+    && Math.abs(h('mcb2', 'abb-mcb-2p.js') - 290) < 25
+    && Math.abs(h('mcb3', 'abb-mcb-3p.js') - 290) < 25
+    && Math.abs(lebarDari('rcbo') * 416 / 312 - 290) < 10,
+    `h1=${h('mcb1', 'abb-mcb.js').toFixed(0)} h2=${h('mcb2', 'abb-mcb-2p.js').toFixed(0)} h3=${h('mcb3', 'abb-mcb-3p.js').toFixed(0)}`);
+  check('MCCB lebih besar dari baris MCB (frame 75A) dan meter/timer sejajar DIN',
+    h('mccb', 'mitsubishi-mccb.js') > 330
+    && Math.abs(h('meter', 'pln-kwh-meter.js') - 290) < 25
+    && Math.abs(h('timer', 'omron-timer-h3y2.js') - 269) < 25,
+    `mccb=${h('mccb', 'mitsubishi-mccb.js').toFixed(0)} meter=${h('meter', 'pln-kwh-meter.js').toFixed(0)} timer=${h('timer', 'omron-timer-h3y2.js').toFixed(0)}`);
+}
 // ---- Busbar Terminal ----
 {
   const b = buat('busbar-terminal', { color: 'red' }); await tick();
