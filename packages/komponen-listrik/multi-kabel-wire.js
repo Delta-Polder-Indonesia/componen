@@ -99,6 +99,9 @@ class MultiKabelWire extends HTMLElement {
             if (svg) svg.classList.toggle('live', this._isLive());
         } else if (name === 'hide-copper-start' || name === 'hide-copper-end') {
             this._syncCopperVisibility();
+            // Panjang selongsong harus dihitung ulang: saat skun menutup
+            // kupasan, isolasi memanjang sampai tepat ke titik sambungan.
+            if (sudahRender) this._redrawGeometry();
         } else if (name === 'interactive') {
             if (this._interactive()) {
                 this._bindWindow();
