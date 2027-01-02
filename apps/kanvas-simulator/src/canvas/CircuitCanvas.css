@@ -340,7 +340,8 @@
 
 /* Scrollbar panel kiri: tipis, transparan, melayang di atas konten. */
 .rakit-palet-scroll,
-.rakit-contoh-list {
+.rakit-contoh-list,
+.rakit-prop-body {
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, .28) transparent;
 }
@@ -350,13 +351,20 @@
     width: 8px;
 }
 
+.rakit-prop-body::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
 .rakit-palet-scroll::-webkit-scrollbar-track,
-.rakit-contoh-list::-webkit-scrollbar-track {
+.rakit-contoh-list::-webkit-scrollbar-track,
+.rakit-prop-body::-webkit-scrollbar-track {
     background: transparent;
 }
 
 .rakit-palet-scroll::-webkit-scrollbar-thumb,
-.rakit-contoh-list::-webkit-scrollbar-thumb {
+.rakit-contoh-list::-webkit-scrollbar-thumb,
+.rakit-prop-body::-webkit-scrollbar-thumb {
     background-color: rgba(255, 255, 255, .22);
     border: 2px solid transparent;
     border-radius: 8px;
@@ -364,7 +372,8 @@
 }
 
 .rakit-palet-scroll::-webkit-scrollbar-thumb:hover,
-.rakit-contoh-list::-webkit-scrollbar-thumb:hover {
+.rakit-contoh-list::-webkit-scrollbar-thumb:hover,
+.rakit-prop-body::-webkit-scrollbar-thumb:hover {
     background-color: rgba(255, 255, 255, .42);
 }
 
@@ -615,7 +624,7 @@
     position: absolute;
     left: 0;
     bottom: 0;
-    width: 196px;
+    width: 252px;
     max-width: 62vw;
     background-color: #21252b;
     border-top: 1px solid #353b42;
@@ -671,6 +680,7 @@
     flex-direction: column;
     max-height: 46vh;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .rakit-prop-row {
@@ -814,6 +824,7 @@
 }
 
 .rakit-kabel-warna-btn {
+    flex-shrink: 0;
     width: 22px;
     height: 22px;
     padding: 0;
@@ -827,22 +838,7 @@
     box-shadow: 0 0 0 2px #3b82f6;
 }
 
-.rakit-prop-hapus {
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #f87171;
-    background: #181b20;
-    border: 1px solid #7f1d1d;
-    border-radius: 3px;
-    padding: 4px 10px;
-    cursor: pointer;
-}
 
-.rakit-prop-hapus:hover {
-    background: #450a0a;
-    color: #fecaca;
-}
 
 .rakit-waveform-group {
     display: flex;
@@ -896,7 +892,7 @@
     bottom: 0;
     /* Bar mulai dari tepi kanan panel kiri — panel kiri full sampai
        bawah layar, bar hanya sampai di sebelahnya. */
-    left: 200px;
+    left: 256px;
     right: 0;
     height: 36px;
     background-color: #262b31;

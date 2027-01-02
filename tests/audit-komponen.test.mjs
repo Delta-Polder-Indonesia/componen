@@ -510,7 +510,8 @@ function klikSel(el, sel) {
   const sumberKanvas = readFileSync(
     resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
   const sisaTerlarang = ['setPengali', 'DIGIT_DIAL', 'dialPointer', 'digitAktif',
-    'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget', 'rakit-kabel-hit'];
+    'rakit-zoom-control', 'rakit-dial-ring', 'rakit-dial-widget', 'rakit-kabel-hit',
+    'rakit-prop-hapus'];
   const ditemukan = sisaTerlarang.filter((nama) => sumberKanvas.includes(nama));
   check('kanvas bebas sisa dial lama/zoom control (penyebab blank klik)', ditemukan.length === 0,
     'ditemukan: ' + ditemukan.join(', '));
