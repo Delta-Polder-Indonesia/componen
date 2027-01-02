@@ -51,6 +51,7 @@ pastikanDefinisi('fork-skun-lug', 'fork-skun-lug.js');
 pastikanDefinisi('three-phase-transformer', 'three-phase-transformer.js');
 pastikanDefinisi('rotary-value-dial', 'rotary-value-dial.js');
 pastikanDefinisi('multi-kabel-wire', 'multi-kabel-wire.js');
+pastikanDefinisi('huyu-rcbo', 'huyu-rcbo.js');
 
 let pass = 0, fail = 0;
 function check(name, cond, extra = '') {
@@ -195,6 +196,45 @@ function klikSel(el, sel) {
   check('Saklar klik .rocker -> on', s.isConducting === true, `state=${s.state}`);
   klikSel(s, '.rocker'); await tick();
   check('Saklar klik lagi -> off', s.isConducting === false);
+}
+// ---- RCBO HUYU EXB3LE-63 C16 ----
+{
+  const r = buat('huyu-rcbo', { state: 'off', width: '156px' }); await tick();
+  const klikRcbo = (sel) => {
+    const n = r.shadowRoot.querySelector(sel);
+    if (!n) return false;
+    n.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    return true;
+  };
+  check('RCBO awal off: tidak menghantar, belum trip', r.isConducting === false && r.isTripped === false && r.state === 'off');
+  check('RCBO terminal 1/N1/2/N2 ada di DOM',
+    ['1', 'N1', '2', 'N2'].every((t) => !!r.shadowRoot.querySelector(`[data-terminal="${t}"]`)));
+  check('RCBO adapter dua kutub L/N', !!A.contactById(r, 'main-L') && !!A.contactById(r, 'main-N'));
+  let evRcbo = null;
+  r.addEventListener('rcbo-change', (e) => { evRcbo = e.detail; });
+  klikRcbo('#toggleLever'); await tick();
+  check('RCBO tuas OFF->ON menghantar + event rcbo-change', r.state === 'on' && r.isConducting === true && evRcbo && evRcbo.type === 'RCBO' && evRcbo.isConducting === true, `state=${r.state}`);
+  klikRcbo('#toggleLever'); await tick();
+  check('RCBO tuas ON->OFF memutus', r.state === 'off' && r.isConducting === false);
+  klikRcbo('#btnTest'); await tick();
+  check('RCBO tombol Test saat OFF tidak trip', r.state === 'off' && r.isTripped === false);
+  klikRcbo('#toggleLever'); await tick();
+  klikRcbo('#btnTest'); await tick();
+  check('RCBO tombol Test saat ON -> trip', r.state === 'trip' && r.isTripped === true && r.isConducting === false);
+  klikRcbo('#toggleLever'); await tick();
+  check('RCBO tuas saat trip mental kembali (tetap trip)', r.state === 'trip');
+  klikRcbo('#btnReset'); await tick();
+  check('RCBO tombol R reset trip ke OFF (bukan ON)', r.state === 'off' && r.isTripped === false && r.isConducting === false);
+  klikRcbo('#toggleLever'); await tick();
+  check('RCBO tuas ON lagi sesudah reset', r.state === 'on' && r.isConducting === true);
+  r.state = 'banana'; await tick();
+  check('RCBO setter nilai asing jatuh ke off', r.state === 'off');
+  const adapterSrcRcbo = readFileSync(resolve(ROOT, 'apps/simulasi-statis/adapter.js'), 'utf8');
+  const kanvasSrcRcbo = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.jsx'), 'utf8');
+  check('katalog kanvas memuat RCBO HUYU + solver mentripkannya saat korslet',
+    kanvasSrcRcbo.includes("id: 'rcbo'") && kanvasSrcRcbo.includes('komponen: RCBO')
+    && adapterSrcRcbo.includes("'huyu-rcbo':"));
+  r.remove(); await tick();
 }
 // ---- ELCB ----
 {

@@ -18,6 +18,7 @@ import '../../../packages/komponen-listrik/wall-toggle-switch.js';
 import '../../../packages/komponen-listrik/led-bulb-fitting.js';
 import '../../../packages/komponen-listrik/wall-socket.js';
 import '../../../packages/komponen-listrik/elcb-rcb.js';
+import '../../../packages/komponen-listrik/huyu-rcbo.js';
 import '../../../packages/komponen-listrik/emergency-stop.js';
 import '../../../packages/komponen-listrik/control-psu.js';
 import '../../../packages/komponen-listrik/fork-skun-lug.js';

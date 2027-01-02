@@ -75,6 +75,7 @@ export const WallToggleSwitch = buatElemen('wall-toggle-switch');
 export const LedBulbFitting = buatElemen('led-bulb-fitting');
 export const WallSocket = buatElemen('wall-socket');
 export const ELCB = buatElemen('elcb-rcb');
+export const RCBO = buatElemen('huyu-rcbo');
 export const EmergencyStop = buatElemen('emergency-stop');
 export const ControlPSU = buatElemen('control-psu');
 export const ForkSkunLug = buatElemen('fork-skun-lug');
