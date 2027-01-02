@@ -385,19 +385,16 @@
 .rakit-canvas-wrap {
     flex: 1;
     min-width: 0;
-    overflow: auto;
+    overflow: hidden;
     position: relative;
+    touch-action: none;
 }
 
 .rakit-canvas-wrap.menempatkan {
     cursor: crosshair;
 }
 
-.rakit-board-sizer {
-    position: relative;
-}
-
-/* Papan diskala dengan transform; area scroll diatur sizer di luarnya. */
+/* Papan digambar dengan transform viewport: translate(pan) lalu scale(zoom). */
 .rakit-board {
     position: absolute;
     left: 0;
