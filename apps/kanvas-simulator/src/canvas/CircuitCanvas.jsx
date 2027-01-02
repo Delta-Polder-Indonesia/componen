@@ -1560,6 +1560,13 @@ export default function CircuitCanvas() {
                 <div
                     ref={boardWrapRef}
                     className={`rakit-canvas-wrap${placingType && !isMobile ? ' menempatkan' : ''}`}
+                    onContextMenu={(e) => {
+                        e.preventDefault();
+                        if (pending) {
+                            setPending(null);
+                            setPesan('Penyambungan kabel dibatalkan.');
+                        }
+                    }}
                     onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
                     onDrop={(e) => {
                         e.preventDefault();
@@ -1656,6 +1663,7 @@ export default function CircuitCanvas() {
                             }
                         }}
                         onPointerDown={(e) => {
+                            if (e.button !== 0) return;
                             draggedRef.current = false;
                             pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
                             if (pointersRef.current.size === 2) {
@@ -1799,6 +1807,7 @@ export default function CircuitCanvas() {
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
                                     style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : bautSkun ? 1 : undefined }}
                                     onPointerDown={(e) => {
+                                        if (e.button !== 0) return;
                                         setTerpilih(inst.uid);
                                         const term = terminalDariEvent(e, inst);
                                         if (term) {
@@ -1885,7 +1894,9 @@ export default function CircuitCanvas() {
                                         style={{ left: titik.x, top: titik.y }}
                                         title={`${inst.label} — sekrup ${terminal}`}
                                         aria-label={`Sekrup ${terminal} pada ${inst.label}`}
-                                        onPointerDown={() => tekanSekrup(inst.uid, terminal)}
+                                        onPointerDown={(e) => {
+                                            if (e.button === 0) tekanSekrup(inst.uid, terminal);
+                                        }}
                                         onPointerUp={(e) => {
                                             e.stopPropagation();
                                             lepasSekrup(inst.uid, terminal);
