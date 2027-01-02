@@ -644,9 +644,11 @@ export default function CircuitCanvas() {
         const elP = wrapRefs.current[pemilik.uid];
         const cx = kotak ? kotak.x + kotak.w / 2 : pemilik.x + (elP?.offsetWidth || 0) / 2;
         const cy = kotak ? kotak.y + kotak.h / 2 : pemilik.y + (elP?.offsetHeight || 0) / 2;
-        const dx = tBaut.x - cx;
         const dy = tBaut.y - cy;
-        return Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 0 : 180) : (dx < 0 ? 270 : 90);
+        // Baut pada separuh atas selalu mengarahkan mulut skun ke atas (0°);
+        // baut pada separuh bawah selalu ke bawah (180°), tanpa dipengaruhi
+        // jarak horizontal terminal terhadap pusat komponen.
+        return dy <= 0 ? 0 : 180;
     }
 
     function targetMulutSkun(baut, thetaDeg) {
@@ -1682,6 +1684,8 @@ export default function CircuitCanvas() {
                                         label={wire.label || 'MULTI KABEL'}
                                         points={JSON.stringify(ptsRel)}
                                         live={kabelLive.has(wire.id) ? '1' : undefined}
+                                        hide-copper-start={byUid[wire.from.uid]?.typeId.startsWith('skun-') ? 'true' : undefined}
+                                        hide-copper-end={byUid[wire.to.uid]?.typeId.startsWith('skun-') ? 'true' : undefined}
                                         interactive="false"
                                     />
                                 </div>
