@@ -1009,7 +1009,6 @@ export default function CircuitCanvas() {
         if (dx !== 0 || dy !== 0) draggedRef.current = true;
         let nx = snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)));
         let ny = snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)));
-        const instDrag = byUid[drag.uid];
         // Selama digenggam skun bergerak bebas tanpa magnet yang menariknya
         // kembali ke baut. Proses snap hanya dijalankan saat pointer dilepas.
         setInstances((lama) => {
