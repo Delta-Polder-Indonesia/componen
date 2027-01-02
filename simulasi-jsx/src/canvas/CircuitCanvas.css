@@ -391,10 +391,6 @@
     background: #ffffff;
 }
 
-.rakit-canvas-wrap.menempatkan {
-    cursor: crosshair;
-}
-
 /* Papan digambar dengan transform viewport: translate(pan) lalu scale(zoom). */
 .rakit-board {
     position: absolute;
@@ -411,11 +407,7 @@
         linear-gradient(90deg, #eceef1 1px, transparent 1px);
     background-size: 20px 20px, 100px 100px, 100px 100px;
     touch-action: none;
-    cursor: grab;
-}
-
-.rakit-canvas-wrap.menempatkan .rakit-board {
-    cursor: crosshair;
+    cursor: default;
 }
 
 .rakit-ghost {
@@ -495,7 +487,7 @@
 
 .rakit-kabel-hit {
     pointer-events: stroke;
-    cursor: pointer;
+    cursor: default;
 }
 
 .rakit-komponen {
@@ -504,13 +496,9 @@
     padding: 2px;
     border-radius: 14px;
     border: 1px solid transparent;
-    cursor: grab;
+    cursor: default;
     user-select: none;
     touch-action: none;
-}
-
-.rakit-komponen:active {
-    cursor: grabbing;
 }
 
 .rakit-komponen.terpilih {
@@ -530,7 +518,7 @@
     background: radial-gradient(circle at 35% 32%, #f8fafc 0 18%, #cbd5e1 34%, #64748b 72%, #334155 100%);
     box-shadow: 0 2px 7px rgba(0,0,0,.55), inset 0 0 0 2px rgba(15,23,42,.35);
     transform: translate(-50%, -50%);
-    cursor: crosshair;
+    cursor: default;
     color: #111827;
     font-size: 8px;
     font-weight: 900;
