@@ -2128,9 +2128,13 @@ export default function CircuitCanvas() {
                                 && byUid[bautSkun.uid]?.typeId === 'kontaktor'
                                 && ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(bautSkun.terminal);
                             const diMotor = bautSkun && byUid[bautSkun.uid]?.typeId === 'motor';
+                            const diPsu = bautSkun && byUid[bautSkun.uid]?.typeId === 'psu';
                             // Skun motor harus berada di atas bodi dan kotak terminal.
                             // Target mulutnya tetap diarahkan 33px ke luar dari baut,
                             // sejajar dengan strip label putih U1/V1/W1 atau W2/U2/V2.
+                            // Skun PSU juga di atas bodi dan blok terminalnya — wrapper
+                            // umum .rakit-komponen ber-z-index 2 (CSS), jadi skun
+                            // menempel perlu 7 agar tidak tertimpa bodi PSU.
                             // BautSkun juga menentukan mode attached (garpu tersembunyi).
 
                             return (
@@ -2141,7 +2145,7 @@ export default function CircuitCanvas() {
                                         else delete wrapRefs.current[inst.uid];
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
-                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : diMotor ? 7 : bautSkun ? 1 : undefined }}
+                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : diMotor || diPsu ? 7 : bautSkun ? 1 : undefined }}
                                     onPointerDown={(e) => {
                                         if (e.button !== 0) return;
                                         setTerpilih(inst.uid);
