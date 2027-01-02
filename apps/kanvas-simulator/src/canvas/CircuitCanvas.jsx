@@ -15,6 +15,7 @@ import {
     LedBulbFitting,
     WallSocket,
     ELCB1P, ELCB2P, ELCB3P, ELCB4P,
+    RCBO,
     EmergencyStop,
     ControlPSU,
     ForkSkunLug,
