@@ -14,7 +14,7 @@ import {
     WallToggleSwitch,
     LedBulbFitting,
     WallSocket,
-    ELCB,
+    ELCB1P, ELCB2P, ELCB3P, ELCB4P,
     EmergencyStop,
     ControlPSU,
     ForkSkunLug,
@@ -159,10 +159,28 @@ const KATALOG = [
         titik: baris(['L', 'N', 'PE'], 0.94),
     },
     {
-        id: 'elcb', nama: 'ELCB 30mA', komponen: ELCB, lebar: 175,
+        id: 'elcb-1p', nama: 'ELCB 1P', komponen: ELCB1P, lebar: 74,
+        atribut: { state: 'on', 'sensitivity-ma': '30' },
+        terminal: ['in-L', 'out-L'],
+        titik: gabungTitik(baris(['in-L'], 0.117), baris(['out-L'], 0.883)),
+    },
+    {
+        id: 'elcb-2p', nama: 'ELCB 2P', komponen: ELCB2P, lebar: 136,
         atribut: { state: 'on', 'sensitivity-ma': '30' },
         terminal: ['in-L', 'in-N', 'out-L', 'out-N'],
-        titik: gabungTitik(baris(['in-L', 'in-N'], 0.08), baris(['out-L', 'out-N'], 0.94)),
+        titik: gabungTitik(baris(['in-L', 'in-N'], 0.117), baris(['out-L', 'out-N'], 0.883)),
+    },
+    {
+        id: 'elcb-3p', nama: 'ELCB 3P', komponen: ELCB3P, lebar: 198,
+        atribut: { state: 'on', 'sensitivity-ma': '30' },
+        terminal: ['in-R', 'in-S', 'in-T', 'out-R', 'out-S', 'out-T'],
+        titik: gabungTitik(baris(['in-R', 'in-S', 'in-T'], 0.117), baris(['out-R', 'out-S', 'out-T'], 0.883)),
+    },
+    {
+        id: 'elcb-4p', nama: 'ELCB 4P', komponen: ELCB4P, lebar: 260,
+        atribut: { state: 'on', 'sensitivity-ma': '30' },
+        terminal: ['in-R', 'in-S', 'in-T', 'in-N', 'out-R', 'out-S', 'out-T', 'out-N'],
+        titik: gabungTitik(baris(['in-R', 'in-S', 'in-T', 'in-N'], 0.117), baris(['out-R', 'out-S', 'out-T', 'out-N'], 0.883)),
     },
     {
         id: 'rcbo', nama: 'RCBO HUYU C16', komponen: RCBO, lebar: 156,
@@ -226,7 +244,10 @@ const PARAM_KHUSUS = {
     motor: ['rpm', 'rpm', ''],
     timer: ['set-sec', 's', ''],
     'lampu-beban': ['watt', 'W', 'W'],
-    elcb: ['sensitivity-ma', 'mA', ''],
+    'elcb-1p': ['sensitivity-ma', 'mA', ''],
+    'elcb-2p': ['sensitivity-ma', 'mA', ''],
+    'elcb-3p': ['sensitivity-ma', 'mA', ''],
+    'elcb-4p': ['sensitivity-ma', 'mA', ''],
     stopkontak: ['load-watt', 'W', ''],
 };
 
@@ -268,7 +289,7 @@ function simpanNilaiParam(angka, asal, akhiran) {
 
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
-    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb', 'rcbo'] },
+    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb-1p', 'elcb-2p', 'elcb-3p', 'elcb-4p', 'rcbo'] },
     { nama: 'Daya & Motor', ids: ['kontaktor', 'tor', 'motor'] },
     { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
     { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
@@ -299,7 +320,7 @@ function buatPreset(jenis) {
             ['run', 'lampu-run', 1090, 620], ['trip', 'lampu-trip', 1240, 620],
         ]
         : [
-            ['meter', 'meter', 50, 70], ['elcb', 'elcb', 430, 64], ['saklar', 'saklar', 790, 80],
+            ['meter', 'meter', 50, 70], ['elcb-2p', 'elcb-2p', 430, 64], ['saklar', 'saklar', 790, 80],
             ['lampu', 'lampu-beban', 1120, 70], ['stopkontak', 'stopkontak', 790, 390],
             ['psu', 'psu', 430, 380], ['estop', 'estop', 790, 660], ['lcd', 'lampu-dc', 1120, 600],
         ];
@@ -338,11 +359,11 @@ function buatPreset(jenis) {
             ['stop', '1', 'tor', '97'], ['tor', '98', 'trip', 'X1'], ['trip', 'X2', 'stop', '2'],
         ]
         : [
-            ['meter', '2', 'elcb', 'in-L'], ['meter', '1', 'elcb', 'in-N'],
-            ['elcb', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
-            ['lampu', 'thread', 'elcb', 'out-N'], ['elcb', 'out-L', 'stopkontak', 'L'],
-            ['elcb', 'out-N', 'stopkontak', 'N'], ['elcb', 'out-L', 'psu', 'L'],
-            ['elcb', 'out-N', 'psu', 'N'], ['psu', 'DC+', 'estop', '11'],
+            ['meter', '2', 'elcb-2p', 'in-L'], ['meter', '1', 'elcb-2p', 'in-N'],
+            ['elcb-2p', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
+            ['lampu', 'thread', 'elcb-2p', 'out-N'], ['elcb-2p', 'out-L', 'stopkontak', 'L'],
+            ['elcb-2p', 'out-N', 'stopkontak', 'N'], ['elcb-2p', 'out-L', 'psu', 'L'],
+            ['elcb-2p', 'out-N', 'psu', 'N'], ['psu', 'DC+', 'estop', '11'],
             ['estop', '12', 'lcd', 'X1'], ['lcd', 'X2', 'psu', 'DC-'],
         ];
 

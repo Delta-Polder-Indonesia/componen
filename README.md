@@ -80,7 +80,10 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
 | `<wall-toggle-switch>` | Saklar tunggal rumah (Phase 5) | `Saklar Tunggal` | `packages/komponen-listrik/wall-toggle-switch.js` |
 | `<load-lamp>` | Lampu beban (Phase 5) | `Lampu Beban` | `packages/komponen-listrik/load-lamp.js` |
 | `<wall-socket>` | Stopkontak (Phase 5) | `Stopkontak` | `packages/komponen-listrik/wall-socket.js` |
-| `<elcb-rcb>` | ELCB/RCD 30 mA (Phase 5) | `ELCB` | `packages/komponen-listrik/elcb-rcb.js` |
+| `<elcb-1p>` | ELCB/RCD 1P 30 mA | `ELCB1P` | `packages/komponen-listrik/elcb-1p.js` |
+| `<elcb-2p>` | ELCB/RCD 2P 30 mA | `ELCB2P` | `packages/komponen-listrik/elcb-2p.js` |
+| `<elcb-3p>` | ELCB/RCD 3P 30 mA | `ELCB3P` | `packages/komponen-listrik/elcb-3p.js` |
+| `<elcb-4p>` | ELCB/RCD 4P 30 mA | `ELCB4P` | `packages/komponen-listrik/elcb-4p.js` |
 | `<huyu-rcbo>` | RCBO HUYU EXB3LE-63 C16 (MCB + RCD 30 mA) | `RCBO` | `packages/komponen-listrik/huyu-rcbo.js` |
 | `<emergency-stop>` | E-Stop jamur latching (Phase 5) | `E-Stop` | `packages/komponen-listrik/emergency-stop.js` |
 | `<control-psu>` | PSU kontrol AC→DC (Phase 5) | `PSU Kontrol DC` | `packages/komponen-listrik/control-psu.js` |

@@ -4,7 +4,7 @@
 // Terminal daya: atas 1 / N1 (masuk), bawah 2 / N2 (keluar ke beban).
 // Kedua kutub menghantar hanya saat state 'on' (isConducting).
 // State: 'on' | 'off' | 'trip' (setter menerima ketiganya; nilai lain
-// jatuh ke 'off', sama seperti <elcb-rcb>).
+// jatuh ke 'off', sama seperti <elcb-2p>).
 //
 // Perilaku tuas (dari kode demo pengguna):
 // - Klik tuas saat OFF & belum trip  -> ON
@@ -12,7 +12,7 @@
 // - Klik tuas saat TRIP              -> mental kembali (wiggle), tetap trip
 // - Tombol Test oranye saat ON       -> trip (OFF + tombol R menyembul)
 // - Tombol Reset R saat trip         -> trip ter-reset ke OFF (tuas tetap
-//   harus di-ON-kan manual; berbeda dari reset <elcb-rcb> yang langsung ON)
+//   harus di-ON-kan manual; berbeda dari reset <elcb-2p> yang langsung ON)
 //
 // Trip otomatis arus bocor TIDAK dimodelkan solver (tidak ada jalur
 // gangguan ke tanah/PE) — tombol Test adalah jalan trip manualnya,
