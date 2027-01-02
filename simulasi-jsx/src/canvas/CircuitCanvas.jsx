@@ -350,6 +350,17 @@ export default function CircuitCanvas() {
                     next[kunciTitik(inst.uid, terminal)] = { x: x / zoom, y: y / zoom };
                 }
             });
+
+            // Jangkar kabel skun: bibir barrel diukur dari DOM komponennya.
+            // Kabel berlabuh di sini — skun jadi jembatan ke baut lewat garpunya.
+            const jangkar = host.shadowRoot?.querySelector('[data-anchor="kabel"]');
+            if (jangkar) {
+                const r = jangkar.getBoundingClientRect();
+                next[kunciTitik(inst.uid, '__kabel')] = {
+                    x: (r.left + r.width / 2 - wrapRect.left) / zoom,
+                    y: (r.top + r.height / 2 - wrapRect.top) / zoom,
+                };
+            }
         });
         setTitikTerminal(next);
         setTerminalAsli(asli);
@@ -387,8 +398,19 @@ export default function CircuitCanvas() {
 
     const titikDari = useCallback((sambungan) => {
         const inst = byUid[sambungan.uid];
+        if (!inst) return null;
+        // Skun adalah jembatan ke baut: kabel berlabuh di bibir barrel skun,
+        // BUKAN di garpu logamnya. Garpu tetap titik tempel/magnet ke baut
+        // (offsetTerminal 'fork' di logika snap tidak berubah).
+        if (inst.typeId.startsWith('skun-') && sambungan.terminal === 'fork') {
+            const jangkar = titikTerminal[kunciTitik(sambungan.uid, '__kabel')];
+            if (jangkar) return { x: inst.x + jangkar.x, y: inst.y + jangkar.y };
+            const el = wrapRefs.current[sambungan.uid];
+            if (el) return { x: inst.x + 0.5 * el.offsetWidth, y: inst.y + 0.126 * el.offsetHeight };
+            return null;
+        }
         const off = titikTerminal[kunciTitik(sambungan.uid, sambungan.terminal)];
-        if (!inst || !off) return null;
+        if (!off) return null;
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
 
@@ -848,6 +870,14 @@ export default function CircuitCanvas() {
 
     const jalurKabel = (a, b, belok) => `M ${a.x} ${a.y} ${segmenKabel(a, b, belok)}`;
 
+    // Kabel antar-skun: keluar dari bibir barrel secara vertikal, menyeberang,
+    // lalu turun vertikal masuk bibir barrel skun tujuan — kabel tidak pernah
+    // menyentuh baut/garpu; skunnya yang menjembatani ke baut.
+    const jalurSkun = (a, b) => {
+        const naik = Math.min(48, Math.max(16, Math.abs(b.y - a.y) / 2));
+        return `M ${a.x} ${a.y} V ${a.y - naik} H ${b.x} V ${b.y}`;
+    };
+
     const jalurDraft = (awal, titikTengah, akhir, bend) => {
         let d = `M ${awal.x} ${awal.y}`;
         let prev = awal;
@@ -1123,7 +1153,9 @@ export default function CircuitCanvas() {
                             {pending && titikDari(pending) ? (() => {
                                 const awal = titikDari(pending);
                                 const instAsal = byUid[pending.uid];
-                                const bendAwal = instAsal && Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
+                                const bendAwal = instAsal?.typeId.startsWith('skun-')
+                                    ? 'vh'
+                                    : instAsal && Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
                                 const akhir = { x: snapGrid(mouse.x), y: snapGrid(mouse.y) };
                                 return (
                                     <>
@@ -1138,7 +1170,9 @@ export default function CircuitCanvas() {
                                 const a = titikDari(wire.from);
                                 const b = titikDari(wire.to);
                                 if (!a || !b) return null;
-                                const d = jalurKabel(a, b, wire.belok);
+                                const ujungSkun = byUid[wire.from.uid]?.typeId.startsWith('skun-')
+                                    || byUid[wire.to.uid]?.typeId.startsWith('skun-');
+                                const d = !wire.belok && ujungSkun ? jalurSkun(a, b) : jalurKabel(a, b, wire.belok);
                                 const dipilih = terpilih === wire.id;
                                 return (
                                     <g key={wire.id}>
