@@ -2095,9 +2095,12 @@ export default function CircuitCanvas() {
                             const diKontaktorAux = bautSkun
                                 && byUid[bautSkun.uid]?.typeId === 'kontaktor'
                                 && ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(bautSkun.terminal);
-                            // Mulut selongsong dipatok di garis batas/tepi pemilik
-                            // lewat posisi elemen saat snap (model poros contoh);
-                            // bautSkun di sini hanya untuk attached/z-index.
+                            const diMotor = bautSkun && byUid[bautSkun.uid]?.typeId === 'motor';
+                            // Skun motor harus berada di atas bodi dan kotak terminal.
+                            // Target mulutnya tetap diarahkan 33px ke luar dari baut,
+                            // sejajar dengan strip label putih U1/V1/W1 atau W2/U2/V2.
+                            // BautSkun juga menentukan mode attached (garpu tersembunyi).
+
                             return (
                                 <div
                                     key={inst.uid}
@@ -2106,7 +2109,7 @@ export default function CircuitCanvas() {
                                         else delete wrapRefs.current[inst.uid];
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
-                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : bautSkun ? 1 : undefined }}
+                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : diMotor ? 7 : bautSkun ? 1 : undefined }}
                                     onPointerDown={(e) => {
                                         if (e.button !== 0) return;
                                         setTerpilih(inst.uid);
