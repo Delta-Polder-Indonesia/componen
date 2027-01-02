@@ -276,6 +276,9 @@ function klikSel(el, sel) {
     const v = buat(tag, { state: 'on' }); await tick();
     check(`ELCB ${tag} semua terminal ada di DOM`,
       terms.every((t) => !!v.shadowRoot.querySelector(`[data-terminal="${t}"]`)));
+    const labelUji = (t) => { const f = t.split('-')[1]; return f === 'N' ? 'N' : f === 'L' ? 'L1' : 'L' + ({ R: '1', S: '2', T: '3' }[f] || ''); };
+    check(`ELCB ${tag} label cetak L1/L2/L3/N di bodi`,
+      [...v.shadowRoot.querySelectorAll('.term-print')].map((x) => x.textContent).join() === terms.map(labelUji).join());
     check(`ELCB ${tag} adapter kontak ${kontak.join('/')}`,
       kontak.every((id) => !!A.contactById(v, id)));
     check(`ELCB ${tag} on menghantar, poles=${kontak.length}`,
