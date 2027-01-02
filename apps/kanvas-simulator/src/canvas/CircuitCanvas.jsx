@@ -697,7 +697,7 @@ export default function CircuitCanvas() {
 
     // Perilaku skun mengikuti arah terminal saat pertama menempel (seperti
     // contoh): baut di separuh atas pemilik -> selongsong ke atas (0°),
-    // separuh bawah -> 180°, kiri -> 270°, kanan -> 90°. Titik garpu dijaga
+    // separuh bawah -> 180°. Titik garpu dijaga
     // tetap di baut dengan mengoreksi posisi instans; putaran manual
     // sesudahnya tidak ditimpa (hanya transisi lepas->menempel yang dipicu).
     const bautTetapRef = useRef({});
