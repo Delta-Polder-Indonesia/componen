@@ -843,6 +843,14 @@ export default function CircuitCanvas() {
             const lab = titikTerminal[kunciTitik(pemilik.uid, thetaDeg === 0 ? '__labelAtas' : '__labelBawah')];
             if (lab) return { x: tBaut.x, y: pemilik.y + lab.y };
         }
+        if (pemilik.typeId === 'psu' && (thetaDeg === 0 || thetaDeg === 180)) {
+            // PSU: mulut berhenti tepat 29px dari pusat baut — ke atas
+            // untuk sekrup DC (baris atas), ke bawah untuk L/N/PE (baris
+            // bawah) — jarak selongsong dari baut sama dua arah.
+            const jarakPsu = 29;
+            const rp = (thetaDeg * Math.PI) / 180;
+            return { x: tBaut.x + Math.sin(rp) * jarakPsu, y: tBaut.y - Math.cos(rp) * jarakPsu };
+        }
         const kotak = kotakPemilik[pemilik.uid];
         if (!kotak) return null;
         const r = (thetaDeg * Math.PI) / 180;

@@ -533,6 +533,8 @@ function klikSel(el, sel) {
   // border+padding wrapper (3px) dikoreksi di posisiDariPivotMulut.
   const cssMulut = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.css'), 'utf8');
   check('rakit-host tanpa strut line-box (posisi poros skun tepat)', cssMulut.includes('.rakit-host') && cssMulut.includes('line-height: 0'));
+  check('PSU: mulut skun tepat 29px dari baut ke atas (DC) dan ke bawah (L/N/PE)',
+    srcMulut.includes("pemilik.typeId === 'psu'") && srcMulut.includes('jarakPsu = 29'));
   check('posisiDariPivotMulut mengoreksi offset wrapper 3px', srcMulut.includes('rot.y - 3'));
 }
 // ---- Pilot lamp, load lamp, LED fitting, stopkontak ----
