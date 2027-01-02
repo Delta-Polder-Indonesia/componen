@@ -16,7 +16,8 @@
  *  - Fork skun (terminal+jangkar), trafo 3P (terminal, klik tangki, TERMINALS)
  *  - Integrasi: DOL halaman statis (START/seal-in/STOP) + TOR overload otomatis
  *  - Solver kanvas bebas (solverKanvas.js): DOL rakitan, seal-in, overload TOR,
- *    korslet R-N -> pengaman trip, trafo sebagai sumber, meter disuplai trafo
+ *    korslet R-N -> pengaman trip, trafo sebagai sumber, meter disuplai trafo,
+ *    arus kabel vs kapasitas ukuran (panas) + trip arus lebih MCB
  *
  * Jalankan: node tests/audit-komponen.test.mjs  (exit 1 bila ada FAIL)
  */
@@ -701,6 +702,72 @@ function klikSel(el, sel) {
   check('meter mandiri (tanpa trafo): tetap menyuplai beban + bacaan 220V/50Hz',
     led.isLit === true && met.isPowered === true && met.supplyVoltage === 220 && met.supplyHz === 50,
     `lit=${led.isLit} W=${met.loadWatt}`);
+}
+{
+  // Arus kabel vs kapasitas ukuran + trip beban lebih MCB (trafo->meter->MCB->soket).
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const rk = (s) => `${s.uid}|${s.terminal}`;
+  const W = (id, f, ft, t, tt, extra) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt }, ...(extra || {}) });
+  const buatRangkaian = (ratingMcb, wattBeban) => {
+    const els = {
+      trafo: buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' }),
+      meter: buat('pln-kwh-meter', { kwh: '45.80', state: 'on', 'load-watt': '0' }),
+      mcb: buat('abb-mcb', { rating: ratingMcb, state: 'on' }),
+      soket: buat('wall-socket', { label: 'STOPKONTAK', 'load-watt': String(wattBeban) }),
+    };
+    const inst = [
+      { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
+      { uid: 'meter', terminals: ['1', '2', '3', '4'] },
+      { uid: 'mcb', terminals: ['line', 'load'] },
+      { uid: 'soket', terminals: ['L', 'N', 'PE'] },
+    ];
+    const wires = [
+      W('a1', 'trafo', 'R', 'meter', '1'),
+      W('a2', 'trafo', 'N', 'meter', '3'),
+      W('a3', 'meter', '2', 'mcb', 'line', { ukuran: 1.5 }),
+      W('a4', 'mcb', 'load', 'soket', 'L', { ukuran: 0.75, panjangM: 10 }),
+      W('a5', 'meter', '4', 'soket', 'N'),
+    ];
+    return { els, inst, wires };
+  };
+  const jalankan = (r, now) => solver.solve({ instances: r.inst, wires: r.wires, elemenByUid: r.els, resolveKunci: rk, now });
+
+  // A: beban 4400W = 20A. MCB C10 termal trip sesudah ~1dt; kabel 1.5mm2 & 0,75mm2 panas.
+  let r = buatRangkaian('C 10A', 4400);
+  await tick();
+  let o = jalankan(r, 4000000);
+  check('arus kabel: segmen 1.5mm2 & 0.75mm2 panas pada 20A, MCB C10 belum trip sesaat',
+    o.kabelPanas.has('a3') && o.kabelPanas.has('a4') && r.els.mcb.isConducting === true
+    && Math.abs(o.infoKabel.a4.arus - 20) < 0.01,
+    `panas=${[...o.kabelPanas].join(',')} arus a4=${o.infoKabel.a4?.arus}`);
+  check('tahanan kabel 0.75mm2 x 10m = 0.233 ohm, jatuh 4.67V pada 20A',
+    Math.abs(o.infoKabel.a4.tahanan - 0.2333) < 0.001 && Math.abs(o.infoKabel.a4.jatuhV - 4.667) < 0.01,
+    `R=${o.infoKabel.a4.tahanan} jatuh=${o.infoKabel.a4.jatuhV}`);
+  o = jalankan(r, 4001500); await tick();
+  check('MCB C10 trip termal (20A > 10A sesudah 1dt): beban mati + pesan',
+    r.els.mcb.isConducting === false && /trip arus lebih/.test(o.pesan || ''),
+    `mcb=${r.els.mcb.state} pesan=${o.pesan}`);
+
+  // B: MCB C32 menahan 20A; ganti ukuran a3 ke 2.5mm2 (25A) -> tidak panas lagi.
+  r = buatRangkaian('C 32A', 4400);
+  await tick();
+  o = jalankan(r, 4100000);
+  check('MCB C32 tahan 20A: tidak trip, kabel 1.5mm2 tetap panas',
+    r.els.mcb.isConducting === true && o.kabelPanas.has('a3'));
+  r.wires = r.wires.map((w) => (w.id === 'a3' ? { ...w, ukuran: 2.5 } : w));
+  o = jalankan(r, 4100500);
+  check('ukuran diganti 2.5mm2 (25A): kabel a3 tidak panas lagi pada 20A',
+    !o.kabelPanas.has('a3') && o.infoKabel.a3.kapasitas === 25,
+    `kha=${o.infoKabel.a3?.kapasitas}`);
+
+  // C: >5x rating -> trip magnetik seketika pada solve yang sama.
+  r = buatRangkaian('C 10A', 22000);
+  await tick();
+  o = jalankan(r, 4200000);
+  check('MCB C10 trip magnetik seketika pada 100A (>5x rating)',
+    r.els.mcb.isConducting === false && /trip arus lebih/.test(o.pesan || ''),
+    `mcb=${r.els.mcb.state}`);
 }
 
 // ---- Multi kabel wire (kabel berisolasi antar terminal/skun) ----

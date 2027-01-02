@@ -838,6 +838,61 @@
     box-shadow: 0 0 0 2px #3b82f6;
 }
 
+.rakit-kabel-ukuran {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.rakit-kabel-ukuran-btn {
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: #2f353c;
+    color: #d7dce2;
+    cursor: pointer;
+}
+
+.rakit-kabel-ukuran-btn.aktif {
+    background: #b91c1c;
+    border-color: #fecaca;
+    color: #ffffff;
+}
+
+.rakit-prop-ringkas.panas {
+    color: #f87171;
+    font-weight: 700;
+}
+
+.rakit-kabel-multi.panas multi-kabel-wire {
+    filter: drop-shadow(0 0 7px rgba(220, 38, 38, 0.95));
+}
+
+.rakit-notif-panas {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10001;
+    background: #b91c1c;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    max-width: 82vw;
+    text-align: center;
+    animation: rakit-panas-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes rakit-panas-pulse {
+    from { filter: brightness(1); }
+    to { filter: brightness(1.22); }
+}
+
 
 
 .rakit-waveform-group {

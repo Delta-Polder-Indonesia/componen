@@ -26,7 +26,7 @@ import {
 } from '../components/KomponenListrik.jsx';
 import '../../../simulasi-statis/adapter.js';
 import '../../../simulasi-statis/netlist.js';
-import { buatSolverKanvas } from './solverKanvas.js';
+import { buatSolverKanvas, KAPASITAS_KABEL } from './solverKanvas.js';
 import './CircuitCanvas.css';
 
 const LEBAR_PAPAN = 12000;
@@ -394,6 +394,9 @@ const WARNA_KABEL = [
 
 const kunciTitik = (uid, terminal) => `${uid}|${terminal}`;
 
+// Skala kanvas untuk panjang kabel: basis DIN tinggi baris 85mm = 290px.
+const PX_PER_METER = 290 / 0.085;
+
 export default function CircuitCanvas() {
     const [presetAwal] = useState(() => buatPreset('rumah'));
     const [instances, setInstances] = useState(presetAwal.instances);
@@ -439,6 +442,8 @@ export default function CircuitCanvas() {
     const [propCiut, setPropCiut] = useState(false);
     const [pesanSim, setPesanSim] = useState(null);
     const [kabelLive, setKabelLive] = useState(() => new Set());
+    const [infoKabel, setInfoKabel] = useState(() => ({}));
+    const [kabelPanas, setKabelPanas] = useState(() => new Set());
 
     const boardRef = useRef(null);
     const boardWrapRef = useRef(null);
@@ -567,6 +572,8 @@ export default function CircuitCanvas() {
     jalanRef.current = jalan;
     const kunciListrikRef = useRef(kunciListrik);
     kunciListrikRef.current = kunciListrik;
+    const titikTerminalRef = useRef({});
+    useEffect(() => { titikTerminalRef.current = titikTerminal; }, [titikTerminal]);
 
     const solveKanvas = useCallback(() => {
         if (!jalanRef.current) return;
@@ -584,14 +591,34 @@ export default function CircuitCanvas() {
             label: inst.label,
             terminals: katalogById[inst.typeId].terminal,
         }));
+        // Panjang kabel (meter) dari geometri rute gambarnya, untuk
+        // tahanan & jatuh tegangan di solver. Ukuran kabel (mm2) ikut
+        // dari properti kabelnya (default 1,5 di solver).
+        const panjangKabelM = (w) => {
+            const cara = (s) => titikTerminalRef.current[kunciTitik(s.uid, s.terminal)];
+            const a = cara(w.from); const b = cara(w.to);
+            if (!a || !b) return 0;
+            let pts;
+            if (w.titik?.length) {
+                const tengah = w.titik.filter((p) => !(p.x === a.x && p.y === a.y) && !(p.x === b.x && p.y === b.y));
+                pts = [a, ...tengah, b];
+            } else if (a.x === b.x || a.y === b.y) pts = [a, b];
+            else pts = w.belok === 'vh' ? [a, { x: a.x, y: b.y }, b] : [a, { x: b.x, y: a.y }, b];
+            let px = 0;
+            for (let i = 1; i < pts.length; i++) px += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            return px / PX_PER_METER;
+        };
+        const wiresSiap = wiresRef.current.map((w) => ({ ...w, panjangM: panjangKabelM(w) }));
         const out = solverKanvasRef.current.solve({
             instances: instSiap,
-            wires: wiresRef.current,
+            wires: wiresSiap,
             elemenByUid,
             resolveKunci: (s) => kunciListrikRef.current(s),
             now: Date.now(),
         });
         setKabelLive(out.kabelLive);
+        setInfoKabel(out.infoKabel || {});
+        setKabelPanas(out.kabelPanas || new Set());
         const pesanBaru = out.pesan || out.ringkasan;
         setPesanSim((lama) => (lama === pesanBaru ? lama : pesanBaru));
     }, []);
@@ -941,7 +968,7 @@ export default function CircuitCanvas() {
             const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
             if (sudahAda) return lama;
             return [...lama, {
-                id: `kabel-${Date.now()}`, from: pending, to: tujuan, color: 'black', label: 'MULTI KABEL',
+                id: `kabel-${Date.now()}`, from: pending, to: tujuan, color: 'black', label: 'MULTI KABEL', ukuran: 1.5,
                 ...(tengahBentuk.length ? { titik: tengahBentuk } : {}),
             }];
         });
@@ -1597,6 +1624,16 @@ export default function CircuitCanvas() {
             </aside>
 
             <main className="rakit-kanvas-area" aria-label="Kanvas perakit listrik">
+                {jalan && kabelPanas.size > 0 ? (
+                    <div className="rakit-notif-panas" role="alert">
+                        ⚠ KABEL PANAS: {[...kabelPanas].map((id) => {
+                            const w = wires.find((x) => x.id === id);
+                            const ik = infoKabel[id];
+                            const nama = w ? `${namaSambungan(w.from)} → ${namaSambungan(w.to)}` : id;
+                            return ik ? `${nama} (${ik.arus.toFixed(1)}A > ${ik.kapasitas}A, ${ik.ukuran}mm²)` : nama;
+                        }).join(' • ')}
+                    </div>
+                ) : null}
                 <div
                     ref={boardWrapRef}
                     className={`rakit-canvas-wrap${placingType && !isMobile ? ' menempatkan' : ''}`}
@@ -1753,7 +1790,7 @@ export default function CircuitCanvas() {
                             return (
                                 <div
                                     key={wire.id}
-                                    className={`rakit-kabel-multi${dipilih ? ' dipilih' : ''}`}
+                                    className={`rakit-kabel-multi${dipilih ? ' dipilih' : ''}${kabelPanas.has(wire.id) ? ' panas' : ''}`}
                                     style={{ left: minX, top: minY, width: lebar, height: tinggi }}
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -1775,7 +1812,7 @@ export default function CircuitCanvas() {
                                     }}
                                 >
                                     <MultiKabelWire
-                                        color={wire.color || 'black'}
+                                        color={kabelPanas.has(wire.id) ? '#dc2626' : (wire.color || 'black')}
                                         label={wire.label || 'MULTI KABEL'}
                                         points={JSON.stringify(ptsRel)}
                                         live={kabelLive.has(wire.id) ? '1' : undefined}
@@ -2074,6 +2111,32 @@ export default function CircuitCanvas() {
                                 />
                             </div>
                             <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Ukuran kabel</span>
+                                <span className="rakit-kabel-ukuran">
+                                    {KAPASITAS_KABEL.map((k) => (
+                                        <button
+                                            key={k.mm}
+                                            type="button"
+                                            className={`rakit-kabel-ukuran-btn${Math.abs((kabelTerpilih.ukuran || 1.5) - k.mm) < 1e-9 ? ' aktif' : ''}`}
+                                            title={`${k.mm} mm² — kapasitas ${k.kha} A`}
+                                            aria-label={`Ukuran kabel ${k.mm} mm persegi, kapasitas ${k.kha} ampere`}
+                                            onClick={() => ubahKabelTerpilih({ ukuran: k.mm })}
+                                        >{k.mm}</button>
+                                    ))}
+                                </span>
+                            </div>
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Kapasitas &amp; arus</span>
+                                <span className={`rakit-prop-ringkas${infoKabel[kabelTerpilih.id]?.panas ? ' panas' : ''}`}>
+                                    {(() => {
+                                        const ik = infoKabel[kabelTerpilih.id];
+                                        if (ik) return `${ik.arus.toFixed(1)} A / maks ${ik.kapasitas} A · ${ik.panjangM.toFixed(2)} m · ${ik.tahanan.toFixed(3)} Ω${ik.panas ? ' — PANAS!' : ''}`;
+                                        const kha = KAPASITAS_KABEL.find((k) => Math.abs(k.mm - (kabelTerpilih.ukuran || 1.5)) < 1e-9)?.kha ?? 16;
+                                        return `maks ${kha} A — jalankan Simulation untuk arus nyata`;
+                                    })()}
+                                </span>
+                            </div>
+                            <div className="rakit-prop-row">
                                 <span className="rakit-prop-nama">Warna kabel</span>
                                 <span className="rakit-kabel-warna">
                                     {WARNA_KABEL.map((warna) => (
@@ -2160,6 +2223,8 @@ export default function CircuitCanvas() {
                             if (!berikutnya) {
                                 matikanOutputSim();
                                 setKabelLive(new Set());
+                                setInfoKabel({});
+                                setKabelPanas(new Set());
                             }
                             setPesanSim(berikutnya ? 'Simulasi AKTIF — rangkaian dihitung dari kabel Anda' : 'Simulasi BERHENTI');
                         }}

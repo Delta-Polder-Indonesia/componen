@@ -215,6 +215,14 @@ Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
   terdeteksi sebagai pemutus suplai tampilan. Deteksi korslet hanya
   memakai potensial terminal sumber, sehingga tukar fasa sah (balik
   putaran) tidak disalahartikan sebagai korslet.
+- **Arus kabel & trip MCB**: arus per kabel/pengaman dihitung dari
+  penelusuran pohon BFS (bukan solusi mesh eksak), jadi jalur paralel
+  berbagi arus secara pendekatan jalan terpendek. Panas kabel hanya
+  ambang KHA per ukuran (0,75→10A … 16→76A); jatuh tegangan dari
+  tahanan hanya ditampilkan informatif di panel kabel, belum
+  mengecilkan nyala beban. Trip arus lebih MCB/MCCB/RCBO: magnetik
+  >5x rating seketika, termal 1 detik di atas rating (ELCB tidak
+  ikut — RCCB murni).
 - **E-stop** terlepas dengan klik kedua (bukan twist-release fisik);
   **push button 'both'** tetap diekspos logis dua pasangan di adapter
   padahal render komponen menggambar satu pasangan (kanvas memakai

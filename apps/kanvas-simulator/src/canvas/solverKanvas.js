@@ -32,6 +32,12 @@
  *  - Hubung singkat: pengaman (MCB/MCCB) yang kontak/net-nya terlibat
  *    dalam komponen korslet di-trip-kan, lalu rangkaian di-solve ulang
  *    sekali. Pengaman harus di-ON-kan manual oleh pengguna.
+ *  - Arus kabel & pengaman: sesudah konvergensi, arus tiap beban
+ *    ditelusuri pulang ke sumbernya (pohon BFS). Kabel yang arusnya
+ *    melebihi kapasitas ukuran kabelnya (KHA) ditandai panas;
+ *    MCB/MCCB/RCBO yang arusnya melebihi ratingnya di-trip-kan
+ *    (magnetik seketika >5x rating, termal 1 detik selebihnya),
+ *    lalu rangkaian di-solve ulang sekali.
  *  - TOR beban lebih otomatis: bila motor hidup dan estimasi arusnya
  *    melewati setting TOR selama ≥ 2,5 detik (jeda termal), TOR trip
  *    dan rangkaian di-solve ulang (koil kontaktor lepas, motor berhenti).
@@ -42,6 +48,27 @@
  */
 
 const POTENSI_METER = { 1: 'N', 2: 'R', 3: 'R', 4: 'N' };
+
+// Ukuran kabel tembaga (mm2) dan kapasitas hantar arus (KHA) perkiraan
+// instalasi dalam conduit (acuan umum PUIL). Ukuran hanya mengubah
+// sifat listrik kabel (kapasitas + tahanan), bukan tebal gambarnya.
+// Tahanan per meter dari resistivitas tembaga 0,0175 ohm.mm2/m.
+export const KAPASITAS_KABEL = [
+    { mm: 0.75, kha: 10 },
+    { mm: 1.5, kha: 16 },
+    { mm: 2.5, kha: 25 },
+    { mm: 4, kha: 32 },
+    { mm: 6, kha: 41 },
+    { mm: 10, kha: 57 },
+    { mm: 16, kha: 76 },
+];
+export const UKURAN_KABEL_DEFAULT = 1.5;
+const RHO_TEMBAGA = 0.0175;
+export function kapasitasKabel(mm) {
+    const baris = KAPASITAS_KABEL.find((k) => Math.abs(k.mm - mm) < 1e-9);
+    return baris ? baris.kha : null;
+}
+export function tahananPerMeter(mm) { return mm > 0 ? RHO_TEMBAGA / mm : 0; }
 const JEDA_TERMAL_MS = 2500;
 
 export function buatSolverKanvas(A, NS) {
@@ -50,6 +77,8 @@ export function buatSolverKanvas(A, NS) {
 
     // uid TOR -> timestamp (ms) saat kondisi overload mulai terdeteksi.
     const overloadSejak = new Map();
+    // uid pengaman -> timestamp overload arus mulai terdeteksi (trip termal).
+    const overloadMcbSejak = new Map();
 
     function solve({ instances, wires, elemenByUid, resolveKunci, now }) {
         const tNow = typeof now === 'number' ? now : Date.now();
@@ -301,6 +330,72 @@ export function buatSolverKanvas(A, NS) {
             return { totalWatt, motorWatt, bagian };
         }
 
+        // 4a) Arus per kabel & per kontak pengaman dari keadaan hasil
+        // solve: BFS multi-sumber pada graf setelah solve, arus tiap
+        // beban hidup ditelusuri pulang ke sumber terdekatnya.
+        function hitungArus(h) {
+            const arusKabel = new Map(); // wireId -> A
+            const arusKontak = new Map(); // `${uid}:${kontakId}` -> A
+            if (!h || !h.loads) return { arusKabel, arusKontak };
+            const kunciDari2 = (s) => (resolveKunci ? resolveKunci(s) : `${s.uid}|${s.terminal}`);
+            const adj = new Map();
+            const tambahSisi = (a, b, wireId, kontakKey) => {
+                if (!adj.has(a)) adj.set(a, []);
+                if (!adj.has(b)) adj.set(b, []);
+                adj.get(a).push({ to: b, wireId, kontakKey });
+                adj.get(b).push({ to: a, wireId, kontakKey });
+            };
+            (wires || []).forEach((w) => tambahSisi(kunciDari2(w.from), kunciDari2(w.to), w.id, null));
+            (instances || []).forEach((inst) => {
+                const el = elemenByUid && elemenByUid[inst.uid];
+                if (!el) return;
+                const amanClosed = (fn) => { try { return !!fn(); } catch (e) { return false; } };
+                A.contactsFor(el).forEach((c) => {
+                    if (c.kind === 'coil' || c.kind === 'gate') return;
+                    if (amanClosed(c.closed)) tambahSisi(inst.uid + '|' + c.from, inst.uid + '|' + c.to, null, inst.uid + ':' + c.id);
+                });
+                A.motorJumpers(el).forEach((j) => {
+                    if (amanClosed(j.closed)) tambahSisi(inst.uid + '|' + j.from, inst.uid + '|' + j.to, null, inst.uid + ':' + j.id);
+                });
+            });
+            const orangTua = new Map(); // key -> {prev, wireId, kontakKey} | null (akar sumber)
+            const antre = [];
+            Object.keys(nets).forEach((k) => {
+                if (nets[k].source) { orangTua.set(k, null); antre.push(k); }
+            });
+            for (let i = 0; i < antre.length; i++) {
+                const k = antre[i];
+                (adj.get(k) || []).forEach((s) => {
+                    if (!orangTua.has(s.to)) {
+                        orangTua.set(s.to, { prev: k, wireId: s.wireId, kontakKey: s.kontakKey });
+                        antre.push(s.to);
+                    }
+                });
+            }
+            const telusuri = (key, amp) => {
+                let cur = key;
+                const pernah = new Set();
+                while (orangTua.has(cur) && orangTua.get(cur) && !pernah.has(cur)) {
+                    pernah.add(cur);
+                    const p = orangTua.get(cur);
+                    if (p.wireId) arusKabel.set(p.wireId, (arusKabel.get(p.wireId) || 0) + amp);
+                    if (p.kontakKey) arusKontak.set(p.kontakKey, (arusKontak.get(p.kontakKey) || 0) + amp);
+                    cur = p.prev;
+                }
+            };
+            loads.forEach((ld) => {
+                const res = h.loads[ld.id];
+                if (!res || !res.energized) return;
+                let amp = 0;
+                if (ld.jenis === 'motor') amp = A.motorCurrentAmp ? A.motorCurrentAmp(A.motorPowerWatt ? A.motorPowerWatt(ld.el) : 0) : 0;
+                else if (ld.jenis === 'socket') amp = (parseFloat(ld.el.loadWatt) || 0) / 220;
+                else amp = (A.loadWattOf ? A.loadWattOf(ld.el) : 0) / 220;
+                if (!(amp > 0)) return;
+                ld.terminals.forEach((t) => telusuri(t, amp));
+            });
+            return { arusKabel, arusKontak };
+        }
+
         let out = terapkanOutput(hasil);
 
         // 5) TOR beban lebih otomatis (jeda termal 2,5 detik).
@@ -329,6 +424,66 @@ export function buatSolverKanvas(A, NS) {
             out = terapkanOutput(hasil);
         }
 
+        // 5b) MCB/MCCB/RCBO beban lebih: trip bila arus yang lewat
+        // melebihi rating pengamannya. >5x rating trip magnetik
+        // seketika; selebihnya trip termal sesudah 1 detik menerus.
+        // ELCB tidak ikut: ia RCCB murni tanpa proteksi arus lebih.
+        {
+            const { arusKontak } = hitungArus(hasil);
+            const namaTripArus = [];
+            (instances || []).forEach((inst) => {
+                const el = elemenByUid && elemenByUid[inst.uid];
+                if (!el) return;
+                const tag = A.typeOf(el);
+                const jenisPengaman = tag.startsWith('abb-mcb') || tag === 'mitsubishi-mccb' || tag === 'huyu-rcbo';
+                if (!jenisPengaman || !el.isConducting) { overloadMcbSejak.delete(inst.uid); return; }
+                const ratingTeks = tag === 'mitsubishi-mccb'
+                    ? el.getAttribute('ampere')
+                    : (el.getAttribute('rating') || (tag === 'huyu-rcbo' ? 'C16' : null));
+                const parsed = A.parseRating ? A.parseRating(ratingTeks) : null;
+                const rating = parsed && parsed.ampere > 0 ? parsed.ampere : 0;
+                const amp = Math.max(0, ...A.contactsFor(el).map((c) => arusKontak.get(inst.uid + ':' + c.id) || 0));
+                if (!(rating > 0) || !(amp > rating)) { overloadMcbSejak.delete(inst.uid); return; }
+                let tripSekarang = amp > rating * 5;
+                if (!tripSekarang) {
+                    if (!overloadMcbSejak.has(inst.uid)) overloadMcbSejak.set(inst.uid, tNow);
+                    tripSekarang = (tNow - overloadMcbSejak.get(inst.uid)) >= 1000;
+                }
+                if (tripSekarang) {
+                    if (A.tripBreaker) A.tripBreaker(el);
+                    else el.setAttribute('state', 'trip');
+                    if (el.isConducting) el.setAttribute('state', 'trip');
+                    overloadMcbSejak.delete(inst.uid);
+                    namaTripArus.push(`${inst.label || inst.uid} (${amp.toFixed(1)}A > ${rating}A)`);
+                }
+            });
+            if (namaTripArus.length) {
+                pesan = `Pengaman trip arus lebih: ${namaTripArus.join(', ')}. Turunkan beban, lalu ON-kan manual.`;
+                hasil = NS.solve(nl);
+                out = terapkanOutput(hasil);
+            }
+        }
+
+        // 6) Laporan arus kabel keadaan akhir: kapasitas vs arus nyata
+        // per kabel (untuk panel kabel, pewarnaan merah kabel panas).
+        const arusAkhir = hitungArus(hasil);
+        const infoKabel = {};
+        const kabelPanas = new Set();
+        (wires || []).forEach((w) => {
+            const mm = parseFloat(w.ukuran) > 0 ? parseFloat(w.ukuran) : UKURAN_KABEL_DEFAULT;
+            const kha = kapasitasKabel(mm) || 16;
+            const amp = arusAkhir.arusKabel.get(w.id) || 0;
+            const panjangM = Math.max(0, parseFloat(w.panjangM) || 0);
+            const tahanan = tahananPerMeter(mm) * panjangM;
+            const info = {
+                ukuran: mm, kapasitas: kha, arus: amp,
+                panjangM, tahanan, jatuhV: amp * tahanan,
+                panas: amp > kha,
+            };
+            infoKabel[w.id] = info;
+            if (info.panas) kabelPanas.add(w.id);
+        });
+
         const kabelLive = new Set();
         (wires || []).forEach((w) => {
             const a = resolveKunci ? resolveKunci(w.from) : `${w.from.uid}|${w.from.terminal}`;
@@ -340,7 +495,7 @@ export function buatSolverKanvas(A, NS) {
             ? `${out.bagian.join(' • ')} • beban ≈ ${Math.round(out.totalWatt).toLocaleString('id-ID')} W`
             : (hasil.shorts && hasil.shorts.length ? 'Hubung singkat terdeteksi.' : 'Rangkaian siaga — tidak ada beban yang hidup.');
 
-        return { hasil, kabelLive, pesan, ringkasan, totalWatt: out.totalWatt, motorWatt: out.motorWatt };
+        return { hasil, kabelLive, pesan, ringkasan, totalWatt: out.totalWatt, motorWatt: out.motorWatt, infoKabel, kabelPanas };
     }
 
     return { solve };
