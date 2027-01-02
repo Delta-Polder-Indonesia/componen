@@ -735,7 +735,7 @@ export default function CircuitCanvas() {
             }
         });
         bautTetapRef.current = baru;
-    }, [instances, titikDari, byUid, tempelan]);
+    }, [instances, titikDari, byUid, tempelan, skunDiangkat]);
 
     function offsetTerminal(uid, typeId, terminal) {
         const off = titikTerminal[kunciTitik(uid, terminal)];
