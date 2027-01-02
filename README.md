@@ -53,8 +53,10 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
    lalu klik skun tujuan.
 5. Klik satu komponen untuk mengatur propertinya di panel kiri bawah;
    putar dial di kanan layar untuk mengubah nilai numeriknya.
-6. Tombol **Simulation** di bottom bar menyalakan/mematikan mode simulasi;
-   ikon kamera mengunduh gambar rangkaian.
+6. Tombol **Simulation** di bottom bar menjalankan solver netlist atas
+   rangkaian rakitan Anda — motor dan lampu mengikuti kabel yang terpasang,
+   hubung singkat men-trip pengaman, dan TOR trip otomatis saat beban lebih.
+   Ikon kamera mengunduh gambar rangkaian.
 
 ## Komponen yang tersedia
 
@@ -62,6 +64,9 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
 |---|---|---|---|
 | `<skun-wire>` | Kabel skun lentur (drag, glow bertegangan) | `Kabel` | `packages/komponen-listrik/skun-wire.js` |
 | `<pln-kwh-meter>` | Meteran PLN (kWh, `load-watt`) | `Meteran listrik` | `packages/komponen-listrik/pln-kwh-meter.js` |
+| `<three-phase-transformer>` | Trafo distribusi 3-phase + netral R/S/T/N (klik tangki ON/OFF) | `Trafo Distribusi 3-Phase` | `packages/komponen-listrik/three-phase-transformer.js` |
+| `<rotary-value-dial>` | Dial putar penyetel nilai (kanvas kanan bawah) | HTML contoh pengguna | `packages/komponen-listrik/rotary-value-dial.js` |
+| `<multi-kabel-wire>` | Kabel berisolasi berwarna + label (ujung tembaga terbuka, belokan membulat) | HTML contoh pengguna | `packages/komponen-listrik/multi-kabel-wire.js` |
 | `<mitsubishi-mccb>` | MCCB Mitsubishi NF125-CV 75A | `MCCB Mitsubishi NF125-CV 75A` | `packages/komponen-listrik/mitsubishi-mccb.js` |
 | `<abb-mcb>` | MCB 1-phase ABB S201 | `MCB 1-Phase ABB S201 K16A` | `packages/komponen-listrik/abb-mcb.js` |
 | `<abb-mcb-2p>` | MCB 2-pole ABB S202M | `MCB 2-ABB S202M` | `packages/komponen-listrik/abb-mcb-2p.js` |
@@ -75,7 +80,12 @@ langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
 | `<wall-toggle-switch>` | Saklar tunggal rumah (Phase 5) | `Saklar Tunggal` | `packages/komponen-listrik/wall-toggle-switch.js` |
 | `<load-lamp>` | Lampu beban (Phase 5) | `Lampu Beban` | `packages/komponen-listrik/load-lamp.js` |
 | `<wall-socket>` | Stopkontak (Phase 5) | `Stopkontak` | `packages/komponen-listrik/wall-socket.js` |
-| `<elcb-rcb>` | ELCB/RCD 30 mA (Phase 5) | `ELCB` | `packages/komponen-listrik/elcb-rcb.js` |
+| `<elcb-1p>` | ELCB/RCD 1P 30 mA | `ELCB1P` | `packages/komponen-listrik/elcb-1p.js` |
+| `<elcb-2p>` | ELCB/RCD 2P 30 mA | `ELCB2P` | `packages/komponen-listrik/elcb-2p.js` |
+| `<elcb-3p>` | ELCB/RCD 3P 30 mA | `ELCB3P` | `packages/komponen-listrik/elcb-3p.js` |
+| `<elcb-4p>` | ELCB/RCD 4P 30 mA | `ELCB4P` | `packages/komponen-listrik/elcb-4p.js` |
+| `<huyu-rcbo>` | RCBO HUYU EXB3LE-63 C16 (MCB + RCD 30 mA) | `RCBO` | `packages/komponen-listrik/huyu-rcbo.js` |
+| `<busbar-terminal>` | Busbar terminal tembaga 1 batang, 11 baut (warna selongsong bisa diganti seperti kabel) | `BusbarTerminal` | `packages/komponen-listrik/busbar-terminal.js` |
 | `<emergency-stop>` | E-Stop jamur latching (Phase 5) | `E-Stop` | `packages/komponen-listrik/emergency-stop.js` |
 | `<control-psu>` | PSU kontrol AC→DC (Phase 5) | `PSU Kontrol DC` | `packages/komponen-listrik/control-psu.js` |
 | `<led-bulb-fitting>` | Lampu LED fiting ulir (L/N timbul di bodi) | `Lampu LED` | `packages/komponen-listrik/led-bulb-fitting.js` |
@@ -173,3 +183,17 @@ materialnya.
 
 > ⚠️ Simulasi edukasi tanpa tegangan asli. Instalasi listrik nyata hanya
 > boleh dikerjakan oleh orang yang berkompeten dan berizin.
+
+## Deploy & preview Vercel
+
+Repo ini terhubung ke Vercel (integrasi GitHub) dengan konfigurasi di
+`vercel.json` (root): yang dibangun adalah aplikasi kanvas
+(`apps/kanvas-simulator/`, Vite + React). Alurnya:
+
+- **Push ke `main`** → production deployment otomatis.
+- **Push ke branch / buka PR** → preview deployment otomatis; URL preview
+  muncul sebagai check/comment di PR untuk review cepat tanpa menjalankan
+  dev server lokal.
+
+Tidak ada environment variable yang dibutuhkan. Halaman simulasi statis
+lama (`apps/simulasi-statis/`) tetap dilayani GitHub Pages seperti biasa.

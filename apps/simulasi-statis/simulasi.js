@@ -53,6 +53,8 @@
     let lastStateKey = '';
     let lastResult = null;
     let faultActive = false;
+    let overloadSince = null;   // TOR: awal motor jalan dengan arus > setting
+    let overloadTicker = null;  // ticker solve berkala khusus trip otomatis TOR
     // Phase 6: jejak praktikum terpandu yang tak bisa dibaca dari keadaan sesaat.
     let pernahJalan = false;   // motor sempat berjalan (langkah D2 tercatat selesai)
     let pernahSealIn = false;  // motor sempat tetap jalan sesudah START dilepas (langkah D3)
@@ -190,7 +192,7 @@
         'demoStopkontak|L': 'H.L', 'demoStopkontak|N': 'H.N', 'demoStopkontak|PE': 'H.PE',
         'demoElcb|in-L': 'H.EINL', 'demoElcb|in-N': 'H.EINN', 'demoElcb|out-L': 'H.L', 'demoElcb|out-N': 'H.N',
         'demoEstop|11': 'DC.P', 'demoEstop|12': 'DC.CTL', 'demoEstop|13': 'DC.P', 'demoEstop|14': 'DC.CTL2',
-        'demoPsu|L': 'H.L', 'demoPsu|N': 'H.N', 'demoPsu|DC+': 'DC.P', 'demoPsu|DC-': 'DC.N',
+        'demoPsu|L': 'H.L', 'demoPsu|N': 'H.N', 'demoPsu|PE': 'H.PE', 'demoPsu|DC+': 'DC.P', 'demoPsu|DC-': 'DC.N',
         // Phase 6: indikator beban DC (panel 4) — terminalnya ikut registry kabel bebas.
         'demoDcLamp|X1': 'DC.CTL', 'demoDcLamp|X2': 'DC.N'
     };
@@ -348,6 +350,27 @@
         if (motorRun && !pbStart.isPressed) pernahSealIn = true;
         if (pbStop.isPressed && pernahJalan) pernahStop = true;
         A.driveMeterLoad(meter, (motorRun ? 5800 : 0) + houseWatt);
+
+        // TOR beban lebih otomatis: arus motor (estimasi dari daya terpasang) yang
+        // melewati setting TOR selama ~2,5 detik (jeda termal) men-trip-kan TOR.
+        // Ticker berkala memastikan trip terjadi meski tidak ada event lain.
+        const arusMotor = A.motorCurrentAmp ? A.motorCurrentAmp(motorRun ? A.motorPowerWatt(motor) : 0) : 0;
+        const settingTor = parseFloat(tor.getAttribute('current-amp')) || tor.settingAmpere || 0;
+        if (motorRun && !tor.isTripped && settingTor > 0 && arusMotor > settingTor) {
+            if (overloadSince == null) overloadSince = Date.now();
+            if (!overloadTicker) overloadTicker = setInterval(() => scheduler.schedule(), 400);
+            if (Date.now() - overloadSince >= 2500) {
+                A.tripTor(tor);
+                overloadSince = null;
+                clearInterval(overloadTicker); overloadTicker = null;
+                log('TOR trip otomatis: beban lebih (≈' + arusMotor.toFixed(1) + ' A melewati setting ' + settingTor + ' A).');
+                solveAndRenderOnceMore();
+                return;
+            }
+        } else {
+            overloadSince = null;
+            if (overloadTicker) { clearInterval(overloadTicker); overloadTicker = null; }
+        }
         if (kabelBebas) kabelBebas.perbaruiEnergized(res); // Phase 3: cahaya alir kabel bebas
 
         /* ---- tampilan panel ---- */

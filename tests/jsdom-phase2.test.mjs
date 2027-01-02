@@ -396,7 +396,7 @@ const demoElcb = window.document.getElementById('demoElcb');
 const demoEstop = window.document.getElementById('demoEstop');
 const demoPsu = window.document.getElementById('demoPsu');
 check('keenam komponen baru terdaftar & terpasang',
-  ['wall-toggle-switch', 'load-lamp', 'wall-socket', 'elcb-rcb', 'emergency-stop', 'control-psu']
+  ['wall-toggle-switch', 'load-lamp', 'wall-socket', 'elcb-2p', 'emergency-stop', 'control-psu']
     .every((t) => !!window.customElements.get(t)) &&
   [demoSak, demoLampu, demoStop, demoElcb, demoEstop, demoPsu].every((elx) => !!elx && !!elx.shadowRoot));
 check('data-terminal saklar = in/out', A.listDomTerminals(demoSak).join() === 'out,in' || A.listDomTerminals(demoSak).sort().join() === 'in,out', A.listDomTerminals(demoSak).join());
@@ -405,7 +405,7 @@ check('data-terminal stopkontak = L/N/PE', A.listDomTerminals(demoStop).sort().j
 check('data-terminal ELCB = in-L/in-N/out-L/out-N',
   A.listDomTerminals(demoElcb).sort().join() === 'in-L,in-N,out-L,out-N', A.listDomTerminals(demoElcb).join());
 check('data-terminal E-stop = 11/12/13/14', A.listDomTerminals(demoEstop).sort().join() === '11,12,13,14');
-check('data-terminal PSU = L/N/DC+/DC-', A.listDomTerminals(demoPsu).sort().join() === 'DC+,DC-,L,N', A.listDomTerminals(demoPsu).join());
+check('data-terminal PSU = DC+/DC-/L/N/PE', A.listDomTerminals(demoPsu).sort().join() === 'DC+,DC-,L,N,PE', A.listDomTerminals(demoPsu).join());
 
 // Perilaku dasar tiap komponen.
 demoSak.state = 'on';

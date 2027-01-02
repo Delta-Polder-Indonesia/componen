@@ -4,6 +4,9 @@ node_modules/
 # Hasil build
 apps/kanvas-simulator/dist/
 
+# Vercel (proyek terhubung via dashboard/konektor — jangan commit state lokal)
+.vercel/
+
 # Lingkungan & rahasia
 .env
 .env.*

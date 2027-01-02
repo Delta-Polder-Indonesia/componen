@@ -14,11 +14,19 @@ import {
     WallToggleSwitch,
     LedBulbFitting,
     WallSocket,
-    ELCB,
+    ELCB1P, ELCB2P, ELCB3P, ELCB4P,
+    RCBO,
+    BusbarTerminal,
     EmergencyStop,
     ControlPSU,
     ForkSkunLug,
+    ThreePhaseTransformer,
+    RotaryValueDial,
+    MultiKabelWire,
 } from '../components/KomponenListrik.jsx';
+import '../../../simulasi-statis/adapter.js';
+import '../../../simulasi-statis/netlist.js';
+import { buatSolverKanvas } from './solverKanvas.js';
 import './CircuitCanvas.css';
 
 const LEBAR_PAPAN = 12000;
@@ -42,31 +50,37 @@ function gabungTitik(...daftar) {
 
 const KATALOG = [
     {
-        id: 'meter', nama: 'Meter PLN', komponen: PlnMeter, lebar: 190,
+        id: 'trafo-distribusi', nama: 'Trafo Distribusi 3P', komponen: ThreePhaseTransformer, lebar: 260,
+        atribut: { kva: '160', voltage: '380/220', state: 'on' },
+        terminal: ['R', 'S', 'T', 'N'],
+        titik: { R: [0.285, 0.122], S: [0.438, 0.122], T: [0.592, 0.122], N: [0.746, 0.145] },
+    },
+    {
+        id: 'meter', nama: 'Meter PLN', komponen: PlnMeter, lebar: 196,
         atribut: { kwh: '45.80', state: 'on', 'load-watt': '0' },
         terminal: ['1', '2', '3', '4'],
         titik: baris(['1', '2', '3', '4'], 0.92),
     },
     {
-        id: 'mcb1', nama: 'MCB 1P', komponen: MCB1Phase, lebar: 125,
+        id: 'mcb1', nama: 'MCB 1P', komponen: MCB1Phase, lebar: 70,
         atribut: { rating: 'C 16A', state: 'off' },
         terminal: ['line', 'load'],
         titik: gabungTitik(baris(['line'], 0.08), baris(['load'], 0.92)),
     },
     {
-        id: 'mcb2', nama: 'MCB 2P', komponen: MCB2Phase, lebar: 155,
+        id: 'mcb2', nama: 'MCB 2P', komponen: MCB2Phase, lebar: 132,
         atribut: { rating: 'C 16A', state: 'off' },
         terminal: ['line-1', 'line-2', 'load-1', 'load-2'],
         titik: gabungTitik(baris(['line-1', 'line-2'], 0.08), baris(['load-1', 'load-2'], 0.92)),
     },
     {
-        id: 'mccb', nama: 'MCCB 75A', komponen: MCCB, lebar: 215,
+        id: 'mccb', nama: 'MCCB 75A', komponen: MCCB, lebar: 256,
         atribut: { ampere: '75', state: 'off' },
         terminal: ['line-1', 'line-2', 'line-3', 'load-1', 'load-2', 'load-3'],
         titik: gabungTitik(baris(['line-1', 'line-2', 'line-3'], 0.08), baris(['load-1', 'load-2', 'load-3'], 0.92)),
     },
     {
-        id: 'mcb3', nama: 'MCB 3P 50A', komponen: MCB3Phase, lebar: 195,
+        id: 'mcb3', nama: 'MCB 3P 50A', komponen: MCB3Phase, lebar: 194,
         atribut: { rating: 'K 50A', state: 'off' },
         terminal: ['line-1', 'line-2', 'line-3', 'load-1', 'load-2', 'load-3'],
         titik: gabungTitik(baris(['line-1', 'line-2', 'line-3'], 0.08), baris(['load-1', 'load-2', 'load-3'], 0.92)),
@@ -99,31 +113,31 @@ const KATALOG = [
         titik: gabungTitik(baris(['U1', 'V1', 'W1'], 0.30), baris(['U2', 'V2', 'W2'], 0.78)),
     },
     {
-        id: 'tombol-stop', nama: 'STOP (NC)', komponen: PushButton, lebar: 115,
+        id: 'tombol-stop', nama: 'STOP (NC)', komponen: PushButton, lebar: 85,
         atribut: { color: 'red', label: 'STOP', contact: 'nc' },
         terminal: ['1', '2'],
         titik: baris(['1', '2'], 0.92),
     },
     {
-        id: 'tombol-start', nama: 'START (NO)', komponen: PushButton, lebar: 115,
+        id: 'tombol-start', nama: 'START (NO)', komponen: PushButton, lebar: 85,
         atribut: { color: 'green', label: 'START', contact: 'no' },
         terminal: ['3', '4'],
         titik: baris(['3', '4'], 0.92),
     },
     {
-        id: 'timer', nama: 'Timer H3Y-2', komponen: TimerH3Y2, lebar: 175,
+        id: 'timer', nama: 'Timer H3Y-2', komponen: TimerH3Y2, lebar: 210,
         atribut: { voltage: '12V DC', 'max-sec': '10', 'set-sec': '3' },
         terminal: ['1', '4', '5', '8', '9', '12', '13', '14'],
         titik: gabungTitik(baris(['1', '4', '5', '8'], 0.08), baris(['9', '12', '13', '14'], 0.92)),
     },
     {
-        id: 'lampu-run', nama: 'Pilot RUN', komponen: PilotLamp, lebar: 105,
+        id: 'lampu-run', nama: 'Pilot RUN', komponen: PilotLamp, lebar: 75,
         atribut: { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' },
         terminal: ['X1', 'X2'],
         titik: baris(['X1', 'X2'], 0.94),
     },
     {
-        id: 'lampu-trip', nama: 'Pilot TRIP', komponen: PilotLamp, lebar: 105,
+        id: 'lampu-trip', nama: 'Pilot TRIP', komponen: PilotLamp, lebar: 75,
         atribut: { color: 'yellow', label: 'TRIP', voltage: '220V AC', lit: 'false' },
         terminal: ['X1', 'X2'],
         titik: baris(['X1', 'X2'], 0.94),
@@ -135,7 +149,7 @@ const KATALOG = [
         titik: { in: [0.12, 0.88], out: [0.88, 0.88] },
     },
     {
-        id: 'lampu-beban', nama: 'Lampu LED', komponen: LedBulbFitting, lebar: 190,
+        id: 'lampu-beban', nama: 'Lampu LED', komponen: LedBulbFitting, lebar: 205,
         atribut: { state: 'off', watt: '9W' },
         terminal: ['center', 'thread'],
         titik: { center: [0.382, 0.104], thread: [0.618, 0.104] },
@@ -147,25 +161,55 @@ const KATALOG = [
         titik: baris(['L', 'N', 'PE'], 0.94),
     },
     {
-        id: 'elcb', nama: 'ELCB 30mA', komponen: ELCB, lebar: 175,
+        id: 'elcb-1p', nama: 'ELCB 1P', komponen: ELCB1P, lebar: 74,
         atribut: { state: 'on', 'sensitivity-ma': '30' },
-        terminal: ['in-L', 'in-N', 'out-L', 'out-N'],
-        titik: gabungTitik(baris(['in-L', 'in-N'], 0.08), baris(['out-L', 'out-N'], 0.94)),
+        terminal: ['in-L', 'out-L'],
+        titik: gabungTitik(baris(['in-L'], 0.117), baris(['out-L'], 0.883)),
     },
     {
-        id: 'estop', nama: 'E-Stop', komponen: EmergencyStop, lebar: 150,
+        id: 'elcb-2p', nama: 'ELCB 2P', komponen: ELCB2P, lebar: 136,
+        atribut: { state: 'on', 'sensitivity-ma': '30' },
+        terminal: ['in-L', 'in-N', 'out-L', 'out-N'],
+        titik: gabungTitik(baris(['in-L', 'in-N'], 0.117), baris(['out-L', 'out-N'], 0.883)),
+    },
+    {
+        id: 'elcb-3p', nama: 'ELCB 3P', komponen: ELCB3P, lebar: 198,
+        atribut: { state: 'on', 'sensitivity-ma': '30' },
+        terminal: ['in-R', 'in-S', 'in-T', 'out-R', 'out-S', 'out-T'],
+        titik: gabungTitik(baris(['in-R', 'in-S', 'in-T'], 0.117), baris(['out-R', 'out-S', 'out-T'], 0.883)),
+    },
+    {
+        id: 'elcb-4p', nama: 'ELCB 4P', komponen: ELCB4P, lebar: 260,
+        atribut: { state: 'on', 'sensitivity-ma': '30' },
+        terminal: ['in-R', 'in-S', 'in-T', 'in-N', 'out-R', 'out-S', 'out-T', 'out-N'],
+        titik: gabungTitik(baris(['in-R', 'in-S', 'in-T', 'in-N'], 0.117), baris(['out-R', 'out-S', 'out-T', 'out-N'], 0.883)),
+    },
+    {
+        id: 'rcbo', nama: 'RCBO HUYU C16', komponen: RCBO, lebar: 217,
+        atribut: { state: 'off' },
+        terminal: ['1', 'N1', '2', 'N2'],
+        titik: { 1: [0.147, 0.091], N1: [0.442, 0.091], 2: [0.147, 0.791], N2: [0.442, 0.791] },
+    },
+    {
+        id: 'busbar', nama: 'Busbar Terminal', komponen: BusbarTerminal, lebar: 54,
+        atribut: { color: 'red' },
+        terminal: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'],
+        titik: { b1: [0.5, 0.06], b2: [0.5, 0.163], b3: [0.5, 0.247], b4: [0.5, 0.332], b5: [0.5, 0.416], b6: [0.5, 0.5], b7: [0.5, 0.584], b8: [0.5, 0.668], b9: [0.5, 0.753], b10: [0.5, 0.837], b11: [0.5, 0.941] },
+    },
+    {
+        id: 'estop', nama: 'E-Stop', komponen: EmergencyStop, lebar: 136,
         atribut: { label: 'E-STOP', pressed: 'false' },
         terminal: ['11', '12', '13', '14'],
         titik: gabungTitik(baris(['11', '12'], 0.92), baris(['13', '14'], 0.08)),
     },
     {
-        id: 'psu', nama: 'PSU Kontrol DC', komponen: ControlPSU, lebar: 190,
+        id: 'psu', nama: 'PSU Kontrol DC', komponen: ControlPSU, lebar: 152,
         atribut: { state: 'on', 'in-voltage': '220V AC', 'out-voltage': '12V DC' },
-        terminal: ['L', 'N', 'DC+', 'DC-'],
-        titik: gabungTitik(baris(['L', 'N'], 0.08), baris(['DC-', 'DC+'], 0.94)),
+        terminal: ['DC+', 'DC-', 'L', 'N', 'PE'],
+        titik: { 'DC+': [0.28, 0.09], 'DC-': [0.57, 0.09], L: [0.23, 0.89], N: [0.5, 0.89], PE: [0.77, 0.89] },
     },
     {
-        id: 'lampu-dc', nama: 'Pilot DC', komponen: PilotLamp, lebar: 105,
+        id: 'lampu-dc', nama: 'Pilot DC', komponen: PilotLamp, lebar: 75,
         atribut: { color: 'blue', label: 'DC', voltage: '12V DC', lit: 'false' },
         terminal: ['X1', 'X2'],
         titik: baris(['X1', 'X2'], 0.94),
@@ -174,25 +218,25 @@ const KATALOG = [
         id: 'skun-kuning', nama: 'Skun Kuning', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'yellow', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
     {
         id: 'skun-hitam', nama: 'Skun Hitam', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'black', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
     {
         id: 'skun-biru', nama: 'Skun Biru', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'blue', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
     {
         id: 'skun-merah', nama: 'Skun Merah', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'red', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
 ];
 
@@ -201,13 +245,17 @@ const katalogById = Object.fromEntries(KATALOG.map((k) => [k.id, k]));
 // Parameter numerik utama tiap komponen untuk dial putar & baris nilai panel
 // pengaturan: [kunci atribut, satuan tampil, akhiran tersimpan pada atribut].
 const PARAM_KHUSUS = {
+    'trafo-distribusi': ['kva', 'kVA', ''],
     meter: ['kwh', 'kWh', ''],
     mccb: ['ampere', 'A', ''],
     tor: ['current-amp', 'A', ''],
     motor: ['rpm', 'rpm', ''],
     timer: ['set-sec', 's', ''],
     'lampu-beban': ['watt', 'W', 'W'],
-    elcb: ['sensitivity-ma', 'mA', ''],
+    'elcb-1p': ['sensitivity-ma', 'mA', ''],
+    'elcb-2p': ['sensitivity-ma', 'mA', ''],
+    'elcb-3p': ['sensitivity-ma', 'mA', ''],
+    'elcb-4p': ['sensitivity-ma', 'mA', ''],
     stopkontak: ['load-watt', 'W', ''],
 };
 
@@ -247,21 +295,9 @@ function simpanNilaiParam(angka, asal, akhiran) {
     return `${formatAngkaParam(angka, asal)}${akhiran}`;
 }
 
-// Angka 1–9 melingkar pada dial: 9 di puncak (jam 12), lalu 1–8 searah jarum jam.
-const DIGIT_DIAL = [9, 1, 2, 3, 4, 5, 6, 7, 8].map((digit, idx) => {
-    const sudut = -90 + idx * 40;
-    const rad = (sudut * Math.PI) / 180;
-    return {
-        digit,
-        sudut,
-        x: 56 + 38 * Math.cos(rad),
-        y: 56 + 38 * Math.sin(rad),
-    };
-});
-
 // Pengelompokan palet meniru struktur repo referensi; isinya komponen listrik kita.
 const KATEGORI = [
-    { nama: 'Sumber & Proteksi', ids: ['meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb'] },
+    { nama: 'Sumber & Proteksi', ids: ['trafo-distribusi', 'meter', 'mcb1', 'mcb2', 'mccb', 'mcb3', 'elcb-1p', 'elcb-2p', 'elcb-3p', 'elcb-4p', 'rcbo', 'busbar'] },
     { nama: 'Daya & Motor', ids: ['kontaktor', 'tor', 'motor'] },
     { nama: 'Kontrol', ids: ['tombol-stop', 'tombol-start', 'timer'] },
     { nama: 'Rumah & Beban', ids: ['saklar', 'lampu-beban', 'stopkontak', 'lampu-run', 'lampu-trip'] },
@@ -292,7 +328,7 @@ function buatPreset(jenis) {
             ['run', 'lampu-run', 1090, 620], ['trip', 'lampu-trip', 1240, 620],
         ]
         : [
-            ['meter', 'meter', 50, 70], ['elcb', 'elcb', 430, 64], ['saklar', 'saklar', 790, 80],
+            ['meter', 'meter', 50, 70], ['elcb-2p', 'elcb-2p', 430, 64], ['saklar', 'saklar', 790, 80],
             ['lampu', 'lampu-beban', 1120, 70], ['stopkontak', 'stopkontak', 790, 390],
             ['psu', 'psu', 430, 380], ['estop', 'estop', 790, 660], ['lcd', 'lampu-dc', 1120, 600],
         ];
@@ -305,22 +341,37 @@ function buatPreset(jenis) {
         y,
         atribut: { ...katalogById[typeId].atribut },
     }));
+    if (jenis === 'dol') {
+        instances.forEach((inst) => {
+            if (inst.typeId === 'mccb' || inst.typeId === 'mcb3') inst.atribut.state = 'on';
+        });
+    }
     const uidDariKunci = Object.fromEntries(specs.map(([kunci, typeId]) => [kunci, `${typeId}-preset-${kunci}`]));
 
+    // Preset DOL lengkap secara listrik: daya 3 fasa meter->MCCB->MCB3P->KM->TOR->motor,
+    // rantai kontrol sadapan fasa -> STOP(NC) -> START(NO) -> timer NO (5-9) -> TOR NC
+    // 95-96 -> koil A1, koil timer 13-14 ke titik yang sama, seal-in 13-14 mem-bypass
+    // START+timer (bukan TOR), lampu RUN dari A1 dan TRIP dari 97-98 ke common kontrol.
     const kabelSpecs = jenis === 'dol'
         ? [
-            ['meter', '2', 'mccb', 'line-1'], ['mccb', 'load-1', 'mcb3', 'line-1'],
-            ['mcb3', 'load-1', 'kontaktor', '1-L1'], ['kontaktor', '2-T1', 'tor', '1L1'],
-            ['tor', '2T1', 'motor', 'U1'], ['stop', '1', 'start', '3'], ['start', '4', 'timer', '14'],
-            ['timer', '13', 'tor', '96'], ['tor', '95', 'kontaktor', 'A1'], ['kontaktor', 'A2', 'stop', '2'],
+            ['meter', '2', 'mccb', 'line-1'], ['meter', '3', 'mccb', 'line-2'], ['meter', '1', 'mccb', 'line-3'],
+            ['mccb', 'load-1', 'mcb3', 'line-1'], ['mccb', 'load-2', 'mcb3', 'line-2'], ['mccb', 'load-3', 'mcb3', 'line-3'],
+            ['mcb3', 'load-1', 'kontaktor', '1-L1'], ['mcb3', 'load-2', 'kontaktor', '3-L2'], ['mcb3', 'load-3', 'kontaktor', '5-L3'],
+            ['kontaktor', '2-T1', 'tor', '1L1'], ['kontaktor', '4-T2', 'tor', '3L2'], ['kontaktor', '6-T3', 'tor', '5L3'],
+            ['tor', '2T1', 'motor', 'U1'], ['tor', '4T2', 'motor', 'V1'], ['tor', '6T3', 'motor', 'W1'],
+            ['mcb3', 'load-1', 'stop', '1'], ['stop', '2', 'start', '3'],
+            ['start', '4', 'timer', '5'], ['start', '4', 'timer', '14'], ['timer', '13', 'stop', '2'],
+            ['timer', '9', 'tor', '95'], ['tor', '96', 'kontaktor', 'A1'], ['kontaktor', 'A2', 'stop', '2'],
+            ['stop', '2', 'kontaktor', '13-NO'], ['kontaktor', '14-NO', 'tor', '95'],
             ['kontaktor', 'A1', 'run', 'X1'], ['run', 'X2', 'stop', '2'],
+            ['stop', '1', 'tor', '97'], ['tor', '98', 'trip', 'X1'], ['trip', 'X2', 'stop', '2'],
         ]
         : [
-            ['meter', '2', 'elcb', 'in-L'], ['meter', '1', 'elcb', 'in-N'],
-            ['elcb', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
-            ['lampu', 'thread', 'elcb', 'out-N'], ['elcb', 'out-L', 'stopkontak', 'L'],
-            ['elcb', 'out-N', 'stopkontak', 'N'], ['elcb', 'out-L', 'psu', 'L'],
-            ['elcb', 'out-N', 'psu', 'N'], ['psu', 'DC+', 'estop', '11'],
+            ['meter', '2', 'elcb-2p', 'in-L'], ['meter', '1', 'elcb-2p', 'in-N'],
+            ['elcb-2p', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
+            ['lampu', 'thread', 'elcb-2p', 'out-N'], ['elcb-2p', 'out-L', 'stopkontak', 'L'],
+            ['elcb-2p', 'out-N', 'stopkontak', 'N'], ['elcb-2p', 'out-L', 'psu', 'L'],
+            ['elcb-2p', 'out-N', 'psu', 'N'], ['psu', 'DC+', 'estop', '11'],
             ['estop', '12', 'lcd', 'X1'], ['lcd', 'X2', 'psu', 'DC-'],
         ];
 
@@ -333,6 +384,14 @@ function buatPreset(jenis) {
     return { instances, wires };
 }
 
+const WARNA_KABEL = [
+    { id: 'black', nama: 'Hitam', swatch: '#1c1e22' },
+    { id: 'red', nama: 'Merah', swatch: '#b51d22' },
+    { id: 'blue', nama: 'Biru', swatch: '#145da8' },
+    { id: 'yellow', nama: 'Kuning', swatch: '#b4c421' },
+    { id: 'earth', nama: 'Earth (hijau-kuning)', swatch: 'linear-gradient(45deg, #488726 55%, #b6c926 55%)' },
+];
+
 const kunciTitik = (uid, terminal) => `${uid}|${terminal}`;
 
 export default function CircuitCanvas() {
@@ -340,6 +399,27 @@ export default function CircuitCanvas() {
     const [instances, setInstances] = useState(presetAwal.instances);
     const [wires, setWires] = useState(presetAwal.wires);
     const [titikTerminal, setTitikTerminal] = useState({});
+    const [kotakPemilik, setKotakPemilik] = useState({});
+    const [batasKontaktor, setBatasKontaktor] = useState({});
+    // Catatan tempelan skun: dipasang saat peristiwa snap (magnet/lepas/
+    // spawn), dicabut saat skun ditarik menjauh — sama seperti kelas
+    // .connected pada contoh. Deteksi geometri murni bisa meleset karena
+    // drift pengukuran rect (terutama sesudah rotasi), sedangkan snap
+    // adalah fakta kejadian.
+    const [tempelan, setTempelan] = useState({});
+    // Skun yang sedang digenggam dikecualikan dari deteksi baut geometris,
+    // sehingga tidak tertarik kembali ke baut selama pointer masih menahannya.
+    const [skunDiangkat, setSkunDiangkat] = useState(null);
+    const catatTempelan = (uidSkun, baut) => setTempelan((lama) => (
+        lama[uidSkun]?.uid === baut.uid && lama[uidSkun]?.terminal === baut.terminal
+            ? lama
+            : { ...lama, [uidSkun]: { uid: baut.uid, terminal: baut.terminal } }));
+    const cabutTempelan = (uidSkun) => setTempelan((lama) => {
+        if (!lama[uidSkun]) return lama;
+        const baru = { ...lama };
+        delete baru[uidSkun];
+        return baru;
+    });
     const [terminalAsli, setTerminalAsli] = useState(() => new Set());
     const [pending, setPending] = useState(null);
     const [draftPoints, setDraftPoints] = useState([]);
@@ -357,8 +437,8 @@ export default function CircuitCanvas() {
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [jalan, setJalan] = useState(false);
     const [propCiut, setPropCiut] = useState(false);
-    const [pengali, setPengali] = useState(1);
     const [pesanSim, setPesanSim] = useState(null);
+    const [kabelLive, setKabelLive] = useState(() => new Set());
 
     const boardRef = useRef(null);
     const boardWrapRef = useRef(null);
@@ -374,6 +454,12 @@ export default function CircuitCanvas() {
     const counterRef = useRef({});
     const dragRef = useRef(null);
     const draggedRef = useRef(false);
+    // Menjaga skun tetap lepas setelah diangkat, termasuk bila pointer dilepas
+    // tanpa perpindahan; hanya snap hasil drop yang boleh menghapus penanda ini.
+    const skunLepasManualRef = useRef({});
+    const solverKanvasRef = useRef(null);
+    const schedulerKanvasRef = useRef(null);
+    const dialBaruRef = useRef(null);
 
     const byUid = useMemo(() => Object.fromEntries(instances.map((i) => [i.uid, i])), [instances]);
     const terminalTerpakai = useMemo(() => {
@@ -388,6 +474,8 @@ export default function CircuitCanvas() {
     const ukurTerminal = useCallback(() => {
         if (!boardRef.current) return;
         const next = {};
+        const nextKotak = {};
+        const nextBatas = {};
         const asli = new Set();
         instances.forEach((inst) => {
             const wrap = wrapRefs.current[inst.uid];
@@ -396,6 +484,33 @@ export default function CircuitCanvas() {
             const wrapRect = wrap.getBoundingClientRect();
             const hostRect = host.getBoundingClientRect();
             const katalog = katalogById[inst.typeId];
+
+            // Kotak dunia pemilik (sumbu sejajar layar) untuk penempatan
+            // mulut selongsong skun di tepi komponen.
+            nextKotak[inst.uid] = {
+                x: inst.x + (hostRect.left - wrapRect.left) / zoom,
+                y: inst.y + (hostRect.top - wrapRect.top) / zoom,
+                w: hostRect.width / zoom,
+                h: hostRect.height / zoom,
+            };
+            if (inst.typeId === 'kontaktor' && (inst.rotasi || 0) % 360 === 0 && (inst.balik || 0) !== -1) {
+                const elAtas = host.shadowRoot?.querySelector('.aux-top');
+                const elBawah = host.shadowRoot?.querySelector('.aux-bottom');
+                const elPowerAtas = host.shadowRoot?.querySelector('.power-top');
+                const elPowerBawah = host.shadowRoot?.querySelector('.power-bottom');
+                if (elAtas && elBawah) {
+                    nextBatas[inst.uid] = {
+                        atas: inst.y + (elAtas.getBoundingClientRect().top - wrapRect.top) / zoom,
+                        bawah: inst.y + (elBawah.getBoundingClientRect().bottom - wrapRect.top) / zoom,
+                        powerAtas: elPowerAtas
+                            ? inst.y + (elPowerAtas.getBoundingClientRect().top - wrapRect.top) / zoom
+                            : undefined,
+                        powerBawah: elPowerBawah
+                            ? inst.y + (elPowerBawah.getBoundingClientRect().bottom - wrapRect.top) / zoom
+                            : undefined,
+                    };
+                }
+            }
 
             katalog.terminal.forEach((terminal) => {
                 let x;
@@ -428,6 +543,8 @@ export default function CircuitCanvas() {
             }
         });
         setTitikTerminal(next);
+        setKotakPemilik(nextKotak);
+        setBatasKontaktor(nextBatas);
         setTerminalAsli(asli);
     }, [instances, zoom]);
 
@@ -439,6 +556,83 @@ export default function CircuitCanvas() {
             window.removeEventListener('resize', ukurTerminal);
         };
     }, [ukurTerminal]);
+
+
+    // ---- Solver netlist kanvas bebas (tombol Simulation) ----
+    const instancesRef = useRef(instances);
+    instancesRef.current = instances;
+    const wiresRef = useRef(wires);
+    wiresRef.current = wires;
+    const jalanRef = useRef(jalan);
+    jalanRef.current = jalan;
+    const kunciListrikRef = useRef(kunciListrik);
+    kunciListrikRef.current = kunciListrik;
+
+    const solveKanvas = useCallback(() => {
+        if (!jalanRef.current) return;
+        const A = window.SimAdapter;
+        const NS = window.NetlistSolver;
+        if (!A || !NS) return;
+        if (!solverKanvasRef.current) solverKanvasRef.current = buatSolverKanvas(A, NS);
+        const elemenByUid = {};
+        instancesRef.current.forEach((inst) => {
+            const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
+            if (host) elemenByUid[inst.uid] = host;
+        });
+        const instSiap = instancesRef.current.map((inst) => ({
+            uid: inst.uid,
+            label: inst.label,
+            terminals: katalogById[inst.typeId].terminal,
+        }));
+        const out = solverKanvasRef.current.solve({
+            instances: instSiap,
+            wires: wiresRef.current,
+            elemenByUid,
+            resolveKunci: (s) => kunciListrikRef.current(s),
+            now: Date.now(),
+        });
+        setKabelLive(out.kabelLive);
+        const pesanBaru = out.pesan || out.ringkasan;
+        setPesanSim((lama) => (lama === pesanBaru ? lama : pesanBaru));
+    }, []);
+
+    // Output yang digerakkan solver dibersihkan saat simulasi dimatikan,
+    // supaya motor/lampu tidak tetap "hidup" di mode penyuntingan.
+    function matikanOutputSim() {
+        const A = window.SimAdapter;
+        if (!A) return;
+        instancesRef.current.forEach((inst) => {
+            const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
+            if (!host) return;
+            const tag = host.tagName.toLowerCase();
+            if (tag === 'schneider-contactor') A.syncContactorEnergize(host, false);
+            else if (tag === 'omron-timer-h3y2') A.syncTimerEnergize(host, false);
+            else if (tag === 'three-phase-motor') A.driveMotor(host, 'stop');
+            else if (tag === 'industrial-pilot-lamp' || tag === 'load-lamp') A.driveLamp(host, false);
+            else if (tag === 'led-bulb-fitting' && host.isLit) host.state = 'off';
+        });
+    }
+
+    useEffect(() => {
+        if (!jalan) return undefined;
+        const A = window.SimAdapter;
+        if (A && !schedulerKanvasRef.current) schedulerKanvasRef.current = A.createScheduler(solveKanvas);
+        solveKanvas();
+        const iv = setInterval(solveKanvas, 700);
+        const board = boardRef.current;
+        const pemicu = () => { if (schedulerKanvasRef.current) schedulerKanvasRef.current.schedule(); };
+        const namaEvent = ['breaker-change', 'contactor-change', 'tor-change', 'timer-change', 'meter-change', 'button-change', 'switch-change', 'elcb-change', 'estop-change', 'psu-change', 'lamp-change', 'lamp-load-change', 'socket-change', 'motor-change', 'transformer-change'];
+        namaEvent.forEach((n) => board?.addEventListener(n, pemicu));
+        return () => {
+            clearInterval(iv);
+            namaEvent.forEach((n) => board?.removeEventListener(n, pemicu));
+        };
+    }, [jalan, solveKanvas]);
+
+    // Kabel/komponen berubah saat simulasi hidup -> hitung ulang segera.
+    useEffect(() => {
+        if (jalan) solveKanvas();
+    }, [jalan, instances, wires, solveKanvas]);
 
     useEffect(() => {
         instances.forEach((inst) => {
@@ -479,6 +673,108 @@ export default function CircuitCanvas() {
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
 
+    // ---- Model poros contoh: mulut bawah selongsong adalah poros skun ----
+    // Saat tercolok, SELURUH elemen ditaruh agar poros mulut pas di garis
+    // batas/tepi pemilik pada sisi terminalnya (bukan titik garpu di baut),
+    // lalu diputar mengikuti arah terminal — persis snapToTerminal contoh.
+    function sudutArahanSkun(baut) {
+        const pemilik = byUid[baut.uid];
+        const tBaut = titikDari(baut);
+        if (!pemilik || !tBaut) return 0;
+        const kotak = kotakPemilik[pemilik.uid];
+        const elP = wrapRefs.current[pemilik.uid];
+        const cx = kotak ? kotak.x + kotak.w / 2 : pemilik.x + (elP?.offsetWidth || 0) / 2;
+        const cy = kotak ? kotak.y + kotak.h / 2 : pemilik.y + (elP?.offsetHeight || 0) / 2;
+        // Pilot lamp memiliki terminal X1/X2 di sisi bawah bodi, berjajar
+        // kiri-kanan. Arahkan skun keluar ke samping agar tidak menimpa lensa
+        // maupun rumah fisik lampu pilot.
+        if (katalogById[pemilik.typeId]?.komponen === PilotLamp) {
+            const dx = tBaut.x - cx;
+            return dx <= 0 ? 270 : 90; // kiri / kanan
+        }
+        const dy = tBaut.y - cy;
+        // Komponen lain tetap mengikuti sisi terminal: atas (0°) / bawah (180°).
+        return dy <= 0 ? 0 : 180;
+    }
+
+    function targetMulutSkun(baut, thetaDeg) {
+        const tBaut = titikDari(baut);
+        if (!tBaut) return null;
+        const pemilik = byUid[baut.uid];
+        if (!pemilik) return null;
+        const batas = batasKontaktor[pemilik.uid];
+        const aux = ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(baut.terminal);
+        if (pemilik.typeId === 'kontaktor' && batas && (thetaDeg === 0 || thetaDeg === 180)) {
+            const y = aux
+                ? (thetaDeg === 0 ? batas.atas : batas.bawah)
+                : (thetaDeg === 0 ? batas.powerAtas : batas.powerBawah);
+            if (y !== undefined && y !== null) return { x: tBaut.x, y };
+        }
+        const kotak = kotakPemilik[pemilik.uid];
+        if (!kotak) return null;
+        const r = (thetaDeg * Math.PI) / 180;
+        const ax = Math.sin(r);
+        const ay = -Math.cos(r);
+        let t = Infinity;
+        if (Math.abs(ax) > 1e-6) {
+            const tx = (ax > 0 ? (kotak.x + kotak.w - tBaut.x) / ax : (kotak.x - tBaut.x) / ax);
+            if (tx > 0) t = Math.min(t, tx);
+        }
+        if (Math.abs(ay) > 1e-6) {
+            const ty = (ay > 0 ? (kotak.y + kotak.h - tBaut.y) / ay : (kotak.y - tBaut.y) / ay);
+            if (ty > 0) t = Math.min(t, ty);
+        }
+        if (!Number.isFinite(t)) return null;
+        return { x: tBaut.x + ax * t, y: tBaut.y + ay * t };
+    }
+
+    function posisiDariPivotMulut(target, thetaTotalDeg, lebar) {
+        // Mulut selongsong di y=103, pusat elemen di y=95 (viewBox 120x190):
+        // poros contoh tepat di mulut, jadi elemen diposisikan dari poros.
+        const elemH = (lebar * 190) / 120;
+        const r = (thetaTotalDeg * Math.PI) / 180;
+        const pfc = { x: 0, y: (lebar * 8) / 120 };
+        const rot = {
+            x: pfc.x * Math.cos(r) - pfc.y * Math.sin(r),
+            y: pfc.x * Math.sin(r) + pfc.y * Math.cos(r),
+        };
+        return { x: target.x - lebar / 2 - rot.x, y: target.y - elemH / 2 - rot.y };
+    }
+
+    // Perilaku skun mengikuti arah terminal saat pertama menempel (seperti
+    // contoh): baut di separuh atas pemilik -> selongsong ke atas (0°),
+    // separuh bawah -> 180°. Titik garpu dijaga
+    // tetap di baut dengan mengoreksi posisi instans; putaran manual
+    // sesudahnya tidak ditimpa (hanya transisi lepas->menempel yang dipicu).
+    const bautTetapRef = useRef({});
+    useEffect(() => {
+        const baru = {};
+        instances.forEach((inst) => {
+            if (!inst.typeId.startsWith('skun-')) return;
+            const baut = bautDiFork(inst) || tempelan[inst.uid] || null;
+            const kunci = baut ? `${baut.uid}|${baut.terminal}` : null;
+            baru[inst.uid] = kunci;
+            if (!baut || kunci === bautTetapRef.current[inst.uid]) return;
+            if ((inst.balik || 0) === -1) return;
+            const diinginkan = sudutArahanSkun(baut);
+            const kini = (((inst.rotasi || 0) % 360) + 360) % 360;
+            const target = targetMulutSkun(baut, diinginkan);
+            if (!target) return;
+            const lebarSkun = katalogById[inst.typeId].lebar;
+            const posBaru = posisiDariPivotMulut(target, diinginkan + parseFloat(inst.atribut.angle || 0), lebarSkun);
+            if (diinginkan === kini && Math.abs(posBaru.x - inst.x) < 0.5 && Math.abs(posBaru.y - inst.y) < 0.5) return;
+            const geser = { x: posBaru.x - inst.x, y: posBaru.y - inst.y };
+            setInstances((lama) => lama.map((i) => (i.uid === inst.uid
+                ? { ...i, x: posBaru.x, y: posBaru.y, rotasi: diinginkan }
+                : i)));
+            if (dragRef.current?.uid === inst.uid) {
+                dragRef.current.awalX += geser.x;
+                dragRef.current.awalY += geser.y;
+            }
+        });
+        bautTetapRef.current = baru;
+    }, [instances, titikDari, byUid, tempelan, skunDiangkat]);
+
     function offsetTerminal(uid, typeId, terminal) {
         const off = titikTerminal[kunciTitik(uid, terminal)];
         if (off) return off;
@@ -506,21 +802,23 @@ export default function CircuitCanvas() {
         const sasaran = titikDari({ uid, terminal });
         if (!sasaran) return null;
         return instances.find((inst) => {
-            if (!inst.typeId.startsWith('skun-')) return false;
+            if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid || skunLepasManualRef.current[inst.uid]) return false;
+            const t = tempelan[inst.uid];
+            if (t && t.uid === uid && t.terminal === terminal) return true;
             const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
-            return Math.abs(inst.x + off.x - sasaran.x) < 3 && Math.abs(inst.y + off.y - sasaran.y) < 3;
+            return Math.abs(inst.x + off.x - sasaran.x) < 16 && Math.abs(inst.y + off.y - sasaran.y) < 16;
         }) || null;
     }
 
     function skunMenempelDi(inst) {
-        if (!inst.typeId.startsWith('skun-')) return null;
+        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid || skunLepasManualRef.current[inst.uid]) return null;
         const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
         const p = { x: inst.x + off.x, y: inst.y + off.y };
         for (const lain of instances) {
             if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
             for (const terminal of katalogById[lain.typeId].terminal) {
                 const t = titikDari({ uid: lain.uid, terminal });
-                if (t && Math.abs(t.x - p.x) < 3 && Math.abs(t.y - p.y) < 3) return lain.uid;
+                if (t && Math.abs(t.x - p.x) < 16 && Math.abs(t.y - p.y) < 16) return lain.uid;
             }
         }
         return null;
@@ -530,6 +828,34 @@ export default function CircuitCanvas() {
         if (byUid[uid]?.typeId.startsWith('skun-')) return { uid, terminal };
         const skun = skunDiTerminal(uid, terminal);
         return skun ? { uid: skun.uid, terminal: 'fork' } : { uid, terminal };
+    }
+
+    // Baut pemilik sebuah skun berdasarkan titik garpu yang menempel (<8px,
+    // logika yang sama dengan skunMenempelDi) — versi lengkap dengan terminal.
+    function bautDiFork(inst) {
+        if (!inst.typeId.startsWith('skun-') || skunDiangkat === inst.uid || skunLepasManualRef.current[inst.uid]) return null;
+        const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
+        const p = { x: inst.x + off.x, y: inst.y + off.y };
+        for (const lain of instances) {
+            if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
+            for (const terminal of katalogById[lain.typeId].terminal) {
+                const t = titikDari({ uid: lain.uid, terminal });
+                if (t && Math.abs(t.x - p.x) < 16 && Math.abs(t.y - p.y) < 16) return { uid: lain.uid, terminal };
+            }
+        }
+        return null;
+    }
+
+    // Kunci net listrik sebuah ujung kabel: ujung pada skun diteruskan ke baut
+    // pemiliknya (skun = jembatan listrik ke baut); skun yang belum menempel
+    // adalah net mati tersendiri.
+    function kunciListrik(sambungan) {
+        const inst = byUid[sambungan.uid];
+        if (inst && inst.typeId.startsWith('skun-') && sambungan.terminal === 'fork') {
+            const baut = bautDiFork(inst) || tempelan[sambungan.uid] || null;
+            return baut ? `${baut.uid}|${baut.terminal}` : `${sambungan.uid}|fork`;
+        }
+        return `${sambungan.uid}|${sambungan.terminal}`;
     }
 
     const namaSambungan = useCallback((sambungan) => {
@@ -546,13 +872,23 @@ export default function CircuitCanvas() {
         const i = instances.length;
         let posX = posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, snapGrid(posisi.x))) : 28 + (i % 6) * 225;
         let posY = posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, snapGrid(posisi.y))) : 28 + Math.floor(i / 6) * 205;
+        let rotasiSpawn;
         if (typeId.startsWith('skun-')) {
             const f = katalog.titik.fork;
             const off = { x: f[0] * katalog.lebar, y: f[1] * katalog.lebar * (190 / 120) };
             const dekat = terminalTerdekat({ x: posX + off.x, y: posY + off.y }, null);
             if (dekat && dekat.jarak <= 64) {
-                posX = dekat.x - off.x;
-                posY = dekat.y - off.y;
+                catatTempelan(uid, dekat);
+                rotasiSpawn = sudutArahanSkun(dekat);
+                const target = targetMulutSkun(dekat, rotasiSpawn);
+                if (target) {
+                    const pp = posisiDariPivotMulut(target, rotasiSpawn, katalog.lebar);
+                    posX = pp.x;
+                    posY = pp.y;
+                } else {
+                    posX = dekat.x - off.x;
+                    posY = dekat.y - off.y;
+                }
             }
         }
         const inst = {
@@ -561,6 +897,7 @@ export default function CircuitCanvas() {
             label: `${katalog.nama} ${nomor}`,
             x: posX,
             y: posY,
+            rotasi: rotasiSpawn || 0,
             atribut: { ...katalog.atribut },
         };
         setInstances((lama) => [...lama, inst]);
@@ -571,6 +908,8 @@ export default function CircuitCanvas() {
     }
 
     function hapusKomponen(uid) {
+        delete skunLepasManualRef.current[uid];
+        cabutTempelan(uid);
         setInstances((lama) => lama.filter((i) => i.uid !== uid));
         setWires((lama) => lama.filter((w) => w.from.uid !== uid && w.to.uid !== uid));
         setTerpilih(null);
@@ -590,13 +929,25 @@ export default function CircuitCanvas() {
             setPesan('Kabel harus lewat skun: pasang skun pada baut tujuan dulu, lalu sambungkan ke skunnya.');
             return;
         }
+        // Bentukan draft (klik-klik belokan saat menarik) disimpan agar
+        // kabel jadi mengikuti garis yang sudah dibuat pengguna.
+        const awalBentuk = titikDari(pending);
+        const akhirBentuk = titikDari(tujuan);
+        const tengahBentuk = awalBentuk && akhirBentuk && draftPoints.length
+            ? titikJalurDraft(awalBentuk, draftPoints, akhirBentuk, bendAwalDari(pending)).slice(1, -1)
+            : [];
         setWires((lama) => {
             const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
             const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
             if (sudahAda) return lama;
-            return [...lama, { id: `kabel-${Date.now()}`, from: pending, to: tujuan }];
+            return [...lama, {
+                id: `kabel-${Date.now()}`, from: pending, to: tujuan, color: 'black', label: 'MULTI KABEL',
+                ...(tengahBentuk.length ? { titik: tengahBentuk } : {}),
+            }];
         });
-        setPesan(`Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
+        setPesan(tengahBentuk.length
+            ? `Kabel tersambung mengikuti bentukan Anda: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`
+            : `Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
         setPending(null);
     }
 
@@ -670,7 +1021,16 @@ export default function CircuitCanvas() {
         panRef.current = null;
         setTerpilih(inst.uid);
         const awal = posisiDiPapan(e);
-        dragRef.current = { uid: inst.uid, awalMouse: awal, awalX: inst.x, awalY: inst.y };
+        // Pointer-down saja belum berarti skun diangkat. Kait baut baru
+        // diputus setelah gerakan melewati ambang drag, agar klik tetap aman
+        // untuk memilih skun dan memulai penyambungan kabel.
+        dragRef.current = {
+            uid: inst.uid,
+            awalMouse: awal,
+            awalX: inst.x,
+            awalY: inst.y,
+            skunTerangkat: false,
+        };
     }
 
     function geserKomponen(e) {
@@ -683,18 +1043,22 @@ export default function CircuitCanvas() {
         const sekarang = posisiDiPapan(e);
         const dx = sekarang.x - drag.awalMouse.x;
         const dy = sekarang.y - drag.awalMouse.y;
-        if (dx !== 0 || dy !== 0) draggedRef.current = true;
+        const jarakGerak = Math.hypot(dx, dy);
+        const asal = byUid[drag.uid];
+        if (asal?.typeId.startsWith('skun-') && !drag.skunTerangkat) {
+            // Toleransi kecil mencegah klik biasa dianggap sebagai genggaman.
+            if (jarakGerak < 5) return;
+            drag.skunTerangkat = true;
+            setSkunDiangkat(drag.uid);
+            skunLepasManualRef.current[drag.uid] = true;
+            cabutTempelan(drag.uid);
+            bautTetapRef.current[drag.uid] = null;
+        }
+        if (jarakGerak >= 5) draggedRef.current = true;
         let nx = snapGrid(Math.max(0, Math.min(LEBAR_PAPAN - 90, drag.awalX + dx)));
         let ny = snapGrid(Math.max(0, Math.min(TINGGI_PAPAN - 90, drag.awalY + dy)));
-        const instDrag = byUid[drag.uid];
-        if (instDrag?.typeId.startsWith('skun-')) {
-            const off = offsetTerminal(drag.uid, instDrag.typeId, 'fork');
-            const dekat = terminalTerdekat({ x: nx + off.x, y: ny + off.y }, drag.uid);
-            if (dekat && dekat.jarak <= 28) {
-                nx = dekat.x - off.x;
-                ny = dekat.y - off.y;
-            }
-        }
+        // Selama digenggam skun bergerak bebas tanpa magnet yang menariknya
+        // kembali ke baut. Proses snap hanya dijalankan saat pointer dilepas.
         setInstances((lama) => {
             const asal = lama.find((i) => i.uid === drag.uid);
             if (!asal) return lama;
@@ -704,11 +1068,15 @@ export default function CircuitCanvas() {
             if ((dxGeser !== 0 || dyGeser !== 0) && !asal.typeId.startsWith('skun-')) {
                 lama.forEach((inst) => {
                     if (!inst.typeId.startsWith('skun-')) return;
+                    if (tempelan[inst.uid]?.uid === asal.uid) {
+                        nempel.add(inst.uid);
+                        return;
+                    }
                     const offFork = offsetTerminal(inst.uid, inst.typeId, 'fork');
                     const forkPt = { x: inst.x + offFork.x, y: inst.y + offFork.y };
                     katalogById[asal.typeId].terminal.forEach((terminal) => {
                         const offTerm = offsetTerminal(asal.uid, asal.typeId, terminal);
-                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 3 && Math.abs(asal.y + offTerm.y - forkPt.y) < 3) {
+                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 16 && Math.abs(asal.y + offTerm.y - forkPt.y) < 16) {
                             nempel.add(inst.uid);
                         }
                     });
@@ -725,26 +1093,49 @@ export default function CircuitCanvas() {
     function selesaiGeser() {
         const drag = dragRef.current;
         dragRef.current = null;
-        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
-            const off = offsetTerminal(drag.uid, byUid[drag.uid].typeId, 'fork');
-            setInstances((lama) => {
-                const kini = lama.find((i) => i.uid === drag.uid);
-                if (!kini) return lama;
-                const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
-                if (!dekat || dekat.jarak > 64) return lama;
-                return lama.map((i) => (i.uid === drag.uid
-                    ? { ...i, x: dekat.x - off.x, y: dekat.y - off.y }
-                    : i));
-            });
+        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-') && drag.skunTerangkat) {
+            const kini = byUid[drag.uid];
+            const off = offsetTerminal(drag.uid, kini.typeId, 'fork');
+            const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
+            if (!dekat || dekat.jarak > 64) {
+                cabutTempelan(drag.uid);
+            } else {
+                // Efek samping di luar updater setInstances: updater harus
+                // murni karena React dapat memanggilnya dua kali
+                // (StrictMode dev) — mutasi/SET state di dalamnya rapuh.
+                delete skunLepasManualRef.current[drag.uid];
+                catatTempelan(drag.uid, dekat);
+                const sudut = sudutArahanSkun(dekat);
+                const target = targetMulutSkun(dekat, sudut);
+                const pos = target
+                    ? posisiDariPivotMulut(target, sudut + parseFloat(kini.atribut.angle || 0), katalogById[kini.typeId].lebar)
+                    : { x: dekat.x - off.x, y: dekat.y - off.y };
+                setInstances((lama) => lama.map((i) => (i.uid === drag.uid
+                    ? { ...i, x: pos.x, y: pos.y, rotasi: sudut }
+                    : i)));
+            }
         }
+        if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
+            // Klik tanpa drag tidak mengubah kait mekanis skun.
+            setSkunDiangkat(null);
+        }
+        draggedRef.current = false;
         requestAnimationFrame(ukurTerminal);
     }
 
     useEffect(() => {
         const lepas = (e) => {
+            const drag = dragRef.current;
             dragRef.current = null;
             pointersRef.current.delete(e.pointerId);
             if (pinchRef.current && pointersRef.current.size < 2) pinchRef.current = null;
+            // Lepas di luar elemen (tautan pointer tidak ditangkap) tidak
+            // memicu selesaiGeser: bersihkan di sini agar skun tidak
+            // terjebak berstatus "diangkat" selamanya.
+            if (drag?.skunTerangkat) {
+                setSkunDiangkat(null);
+                draggedRef.current = false;
+            }
         };
         window.addEventListener('pointerup', lepas);
         window.addEventListener('pointercancel', lepas);
@@ -837,16 +1228,6 @@ export default function CircuitCanvas() {
     useEffect(() => {
         setPropCiut(false);
         setPesanSim(null);
-    }, [terpilih]);
-
-    useEffect(() => {
-        const inst = terpilih ? byUid[terpilih] : null;
-        if (!inst) return;
-        const param = fungsiParam(inst);
-        if (!param) return;
-        const n = Math.abs(angkaParam(inst.atribut[param.kunci])) || 1;
-        setPengali(n >= 100 ? 100 : n >= 10 ? 10 : 1);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [terpilih]);
 
     useEffect(() => {
@@ -983,14 +1364,26 @@ export default function CircuitCanvas() {
         return belok === 'vh' ? `V ${b.y} H ${b.x}` : `H ${b.x} V ${b.y}`;
     };
 
-    const jalurKabel = (a, b, belok) => `M ${a.x} ${a.y} ${segmenKabel(a, b, belok)}`;
-
-    // Kabel antar-skun: keluar dari bibir barrel secara vertikal, menyeberang,
-    // lalu turun vertikal masuk bibir barrel skun tujuan — kabel tidak pernah
-    // menyentuh baut/garpu; skunnya yang menjembatani ke baut.
-    const jalurSkun = (a, b) => {
-        const naik = Math.min(48, Math.max(16, Math.abs(b.y - a.y) / 2));
-        return `M ${a.x} ${a.y} V ${a.y - naik} H ${b.x} V ${b.y}`;
+    // Titik-titik absolut kabel untuk digambar <multi-kabel-wire>:
+    // rute sama seperti sebelumnya — antar-skun keluar vertikal dari bibir
+    // barrel (kabel tidak pernah menyentuh baut/garpu; skunnya yang
+    // menjembatani ke baut), selain itu satu sudut L sesuai `belok`.
+    const titikPointsKabel = (wire) => {
+        const a = titikDari(wire.from);
+        const b = titikDari(wire.to);
+        if (!a || !b) return null;
+        if (wire.titik?.length) {
+            const tengah = wire.titik.filter((p) => !(p.x === a.x && p.y === a.y) && !(p.x === b.x && p.y === b.y));
+            return [a, ...tengah, b];
+        }
+        const ujungSkun = byUid[wire.from.uid]?.typeId.startsWith('skun-')
+            || byUid[wire.to.uid]?.typeId.startsWith('skun-');
+        if (!wire.belok && ujungSkun) {
+            const naik = Math.min(48, Math.max(16, Math.abs(b.y - a.y) / 2));
+            return [a, { x: a.x, y: a.y - naik }, { x: b.x, y: a.y - naik }, b];
+        }
+        if (a.x === b.x || a.y === b.y) return [a, b];
+        return wire.belok === 'vh' ? [a, { x: a.x, y: b.y }, b] : [a, { x: b.x, y: a.y }, b];
     };
 
     const jalurDraft = (awal, titikTengah, akhir, bend) => {
@@ -1005,6 +1398,34 @@ export default function CircuitCanvas() {
         return d;
     };
 
+    // Arah ruas pertama kabel yang keluar dari `dari`: skun selalu vertikal
+    // keluar dari bibir barrel; baut lain mengikuti sisi dominan.
+    const bendAwalDari = (dari) => {
+        const awal = titikDari(dari);
+        const instAsal = byUid[dari.uid];
+        if (!awal || !instAsal) return 'vh';
+        if (instAsal.typeId.startsWith('skun-')) return 'vh';
+        return Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
+    };
+
+    // Ekspansi draft menjadi daftar titik eksplisit (sudut L tiap ruas
+    // disisipkan sebagai titik), persis seperti jalurDraft menggambarnya —
+    // disimpan pada kabel agar bentukan pengguna tidak melompat hilang.
+    const titikJalurDraft = (awal, tengah, akhir, bend) => {
+        const pts = [{ ...awal }];
+        let prev = awal;
+        let pertama = true;
+        [...tengah, akhir].forEach((titik) => {
+            if (prev.x !== titik.x && prev.y !== titik.y) {
+                pts.push(pertama && bend === 'vh' ? { x: prev.x, y: titik.y } : { x: titik.x, y: prev.y });
+            }
+            pts.push({ ...titik });
+            prev = titik;
+            pertama = false;
+        });
+        return pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
+    };
+
     const kiriTerbuka = panelTerbuka('left');
     const kata = query.trim().toLowerCase();
     const kategoriTersaring = KATEGORI.map((kategori) => ({
@@ -1015,13 +1436,29 @@ export default function CircuitCanvas() {
     })).filter((kategori) => kategori.items.length > 0);
     const instTerpilih = byUid[terpilih] || null;
     const kabelTerpilih = wires.find((w) => w.id === terpilih) || null;
+    const ubahKabelTerpilih = (ubah) => setWires((lama) => lama.map((w) => (w.id === kabelTerpilih.id ? { ...w, ...ubah } : w)));
     const jumlahSekrup = instances.reduce((total, inst) => total + (katalogById[inst.typeId]?.terminal.length || 0), 0);
     const paramTerpilih = instTerpilih ? fungsiParam(instTerpilih) : null;
     const angkaTerpilih = paramTerpilih ? angkaParam(instTerpilih.atribut[paramTerpilih.kunci]) : null;
-    const digitAktif = angkaTerpilih === null
-        ? null
-        : parseInt(String(Math.abs(Math.round(angkaTerpilih)) || 1).replace(/[^1-9]/g, '')[0] || '1', 10);
-    const dialPointer = DIGIT_DIAL.find((d) => d.digit === digitAktif) || DIGIT_DIAL[1];
+    const skunTerpilih = instTerpilih?.typeId.startsWith('skun-') ? instTerpilih : null;
+    const bautSkunTerpilih = skunTerpilih
+        ? (tempelan[skunTerpilih.uid] || bautDiFork(skunTerpilih))
+        : null;
+    const skunDialAktif = Boolean(skunTerpilih && bautSkunTerpilih && skunDiangkat !== skunTerpilih.uid);
+
+    const ubahArahSkun = (arah) => {
+        if (!skunTerpilih || !bautSkunTerpilih) return;
+        const sudut = ((arah % 360) + 360) % 360;
+        const target = targetMulutSkun(bautSkunTerpilih, sudut);
+        if (!target) return;
+        const lebar = katalogById[skunTerpilih.typeId].lebar;
+        const sudutAtribut = parseFloat(skunTerpilih.atribut.angle || '0');
+        const posisi = posisiDariPivotMulut(target, sudut + sudutAtribut, lebar);
+        setInstances((lama) => lama.map((i) => i.uid === skunTerpilih.uid
+            ? { ...i, x: posisi.x, y: posisi.y, rotasi: sudut }
+            : i));
+    };
+
     const teksBar = pesanSim
         || (placingType ? `Menempatkan: ${katalogById[placingType].nama} — klik kanvas untuk menaruh · Esc batal`
             : instTerpilih ? `Mengatur properti: ${instTerpilih.label}`
@@ -1032,6 +1469,23 @@ export default function CircuitCanvas() {
         ubahAtribut(instTerpilih.uid, paramTerpilih.kunci,
             simpanNilaiParam(angka, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.akhiran));
     };
+
+    // Dial putar baru (<rotary-value-dial>, kanan bawah): event dial-change
+    // dari komponen asli diteruskan ke penyesuaian atribut yang sama dengan
+    // panel pengaturan. Listener dipasang ulang tiap pilihan berubah agar
+    // closure selalu membaca instTerpilih/paramTerpilih terbaru.
+    useEffect(() => {
+        const host = dialBaruRef.current;
+        if (!host) return undefined;
+        const handler = (e) => {
+            const nilai = e.detail && typeof e.detail.value === 'number' ? e.detail.value : NaN;
+            if (Number.isNaN(nilai)) return;
+            if (skunDialAktif) ubahArahSkun(nilai);
+            else ubahNilaiParamTerpilih(nilai);
+        };
+        host.addEventListener('dial-change', handler);
+        return () => host.removeEventListener('dial-change', handler);
+    }, [instTerpilih, paramTerpilih, skunDialAktif, skunTerpilih, bautSkunTerpilih]);
 
     return (
         <div className={`rakit-app${kiriTerbuka ? '' : ' rakit-kiri-ciut'}`}>
@@ -1146,6 +1600,13 @@ export default function CircuitCanvas() {
                 <div
                     ref={boardWrapRef}
                     className={`rakit-canvas-wrap${placingType && !isMobile ? ' menempatkan' : ''}`}
+                    onContextMenu={(e) => {
+                        e.preventDefault();
+                        if (pending) {
+                            setPending(null);
+                            setPesan('Penyambungan kabel dibatalkan.');
+                        }
+                    }}
                     onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
                     onDrop={(e) => {
                         e.preventDefault();
@@ -1242,6 +1703,7 @@ export default function CircuitCanvas() {
                             }
                         }}
                         onPointerDown={(e) => {
+                            if (e.button !== 0) return;
                             draggedRef.current = false;
                             pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
                             if (pointersRef.current.size === 2) {
@@ -1278,13 +1740,57 @@ export default function CircuitCanvas() {
                             </div>
                         ) : null}
 
+                        {wires.map((wire) => {
+                            const ptsAbs = titikPointsKabel(wire);
+                            if (!ptsAbs) return null;
+                            const dipilih = terpilih === wire.id;
+                            const PAD = 44;
+                            const minX = Math.min(...ptsAbs.map((p) => p.x)) - PAD;
+                            const minY = Math.min(...ptsAbs.map((p) => p.y)) - PAD;
+                            const lebar = Math.max(...ptsAbs.map((p) => p.x)) - minX + PAD;
+                            const tinggi = Math.max(...ptsAbs.map((p) => p.y)) - minY + PAD;
+                            const ptsRel = ptsAbs.map((p) => ({ x: p.x - minX, y: p.y - minY }));
+                            return (
+                                <div
+                                    key={wire.id}
+                                    className={`rakit-kabel-multi${dipilih ? ' dipilih' : ''}`}
+                                    style={{ left: minX, top: minY, width: lebar, height: tinggi }}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setTerpilih(wire.id);
+                                        setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Ganti label & warna di panel bawah.`);
+                                    }}
+                                    onDoubleClick={(e) => {
+                                        e.stopPropagation();
+                                        setTerpilih(wire.id);
+                                        if (wire.titik?.length) {
+                                            setWires((lama) => lama.map((w) => (w.id === wire.id ? { ...w, titik: undefined } : w)));
+                                            setPesan('Bentuk kabel diatur ulang mengikuti rute otomatis. Klik dua kali lagi untuk membalik tikungan.');
+                                        } else {
+                                            setWires((lama) => lama.map((w) => (w.id === wire.id
+                                                ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
+                                                : w)));
+                                            setPesan('Arah tikungan kabel dibalik.');
+                                        }
+                                    }}
+                                >
+                                    <MultiKabelWire
+                                        color={wire.color || 'black'}
+                                        label={wire.label || 'MULTI KABEL'}
+                                        points={JSON.stringify(ptsRel)}
+                                        live={kabelLive.has(wire.id) ? '1' : undefined}
+                                        hide-copper-start={byUid[wire.from.uid]?.typeId.startsWith('skun-') ? 'true' : undefined}
+                                        hide-copper-end={byUid[wire.to.uid]?.typeId.startsWith('skun-') ? 'true' : undefined}
+                                        interactive="false"
+                                    />
+                                </div>
+                            );
+                        })}
+
                         <svg className="rakit-svg" aria-hidden="true">
                             {pending && titikDari(pending) ? (() => {
                                 const awal = titikDari(pending);
-                                const instAsal = byUid[pending.uid];
-                                const bendAwal = instAsal?.typeId.startsWith('skun-')
-                                    ? 'vh'
-                                    : instAsal && Math.abs(awal.x - instAsal.x) > Math.abs(awal.y - instAsal.y) ? 'hv' : 'vh';
+                                const bendAwal = bendAwalDari(pending);
                                 const akhir = { x: snapGrid(mouse.x), y: snapGrid(mouse.y) };
                                 return (
                                     <>
@@ -1295,48 +1801,42 @@ export default function CircuitCanvas() {
                                     </>
                                 );
                             })() : null}
-                            {wires.map((wire) => {
-                                const a = titikDari(wire.from);
-                                const b = titikDari(wire.to);
-                                if (!a || !b) return null;
-                                const ujungSkun = byUid[wire.from.uid]?.typeId.startsWith('skun-')
-                                    || byUid[wire.to.uid]?.typeId.startsWith('skun-');
-                                const d = !wire.belok && ujungSkun ? jalurSkun(a, b) : jalurKabel(a, b, wire.belok);
-                                const dipilih = terpilih === wire.id;
-                                return (
-                                    <g key={wire.id}>
-                                        <path
-                                            className="rakit-kabel-hit"
-                                            d={d}
-                                            fill="none"
-                                            stroke="rgba(0,0,0,0)"
-                                            strokeWidth="16"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setTerpilih(wire.id);
-                                                setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Hapus dari panel bawah bila perlu.`);
-                                            }}
-                                            onDoubleClick={(e) => {
-                                                e.stopPropagation();
-                                                setTerpilih(wire.id);
-                                                setWires((lama) => lama.map((w) => (w.id === wire.id
-                                                    ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
-                                                    : w)));
-                                                setPesan('Arah tikungan kabel dibalik.');
-                                            }}
-                                        />
-                                        {dipilih ? (
-                                            <path d={d} fill="none" stroke="rgba(194, 65, 12, 0.3)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-                                        ) : null}
-                                        <path d={d} fill="none" stroke="#8b929c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                                    </g>
-                                );
-                            })}
                         </svg>
 
                         {instances.map((inst) => {
                             const katalog = katalogById[inst.typeId];
                             const Tag = katalog.komponen;
+                            // Skun yang menempel di terminal bantu kontaktor
+                            // (13/14 NO, 21/22 NC, A1/A2) tetap di atas badan
+                            // kontaktor — bila diturunkan seperti skun lain ia
+                            // tenggelam di belakang blok putihnya; mulut
+                            // selongsongnya berhenti di garis perbatasan.
+                            const pemilikSkun = skunMenempelDi(inst);
+                            let bautSkun = pemilikSkun ? bautDiFork(inst) : null;
+                            if (!bautSkun && inst.typeId.startsWith('skun-') && tempelan[inst.uid]) {
+                                // Validasi berbasis poros mulut: poros skun
+                                // masih dekat target garis batasnya.
+                                const rKasat = (((inst.rotasi || 0) + parseFloat(inst.atribut.angle || 0)) * Math.PI) / 180;
+                                const pfcKasat = { x: 0, y: (katalog.lebar * 8) / 120 };
+                                const rotKasat = {
+                                    x: pfcKasat.x * Math.cos(rKasat) - pfcKasat.y * Math.sin(rKasat),
+                                    y: pfcKasat.x * Math.sin(rKasat) + pfcKasat.y * Math.cos(rKasat),
+                                };
+                                const pPivotKasat = {
+                                    x: inst.x + katalog.lebar / 2 + rotKasat.x,
+                                    y: inst.y + (katalog.lebar * 190) / 240 + rotKasat.y,
+                                };
+                                const tTargetKasat = targetMulutSkun(tempelan[inst.uid], (((inst.rotasi || 0) % 360) + 360) % 360);
+                                if (tTargetKasat && Math.hypot(pPivotKasat.x - tTargetKasat.x, pPivotKasat.y - tTargetKasat.y) <= 40) {
+                                    bautSkun = tempelan[inst.uid];
+                                }
+                            }
+                            const diKontaktorAux = bautSkun
+                                && byUid[bautSkun.uid]?.typeId === 'kontaktor'
+                                && ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(bautSkun.terminal);
+                            // Mulut selongsong dipatok di garis batas/tepi pemilik
+                            // lewat posisi elemen saat snap (model poros contoh);
+                            // bautSkun di sini hanya untuk attached/z-index.
                             return (
                                 <div
                                     key={inst.uid}
@@ -1345,8 +1845,9 @@ export default function CircuitCanvas() {
                                         else delete wrapRefs.current[inst.uid];
                                     }}
                                     className={`rakit-komponen${terpilih === inst.uid ? ' terpilih' : ''}${inst.redup ? ' redup' : ''}`}
-                                    style={{ left: inst.x, top: inst.y, zIndex: skunMenempelDi(inst) ? 1 : undefined }}
+                                    style={{ left: inst.x, top: inst.y, zIndex: diKontaktorAux ? 4 : bautSkun ? 1 : undefined }}
                                     onPointerDown={(e) => {
+                                        if (e.button !== 0) return;
                                         setTerpilih(inst.uid);
                                         const term = terminalDariEvent(e, inst);
                                         if (term) {
@@ -1411,7 +1912,7 @@ export default function CircuitCanvas() {
                                             transformOrigin: 'center',
                                         }}
                                     >
-                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
+                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} attached={bautSkun ? true : undefined} />
                                     </span>
                                 </div>
                             );
@@ -1433,7 +1934,9 @@ export default function CircuitCanvas() {
                                         style={{ left: titik.x, top: titik.y }}
                                         title={`${inst.label} — sekrup ${terminal}`}
                                         aria-label={`Sekrup ${terminal} pada ${inst.label}`}
-                                        onPointerDown={() => tekanSekrup(inst.uid, terminal)}
+                                        onPointerDown={(e) => {
+                                            if (e.button === 0) tekanSekrup(inst.uid, terminal);
+                                        }}
                                         onPointerUp={(e) => {
                                             e.stopPropagation();
                                             lepasSekrup(inst.uid, terminal);
@@ -1457,13 +1960,6 @@ export default function CircuitCanvas() {
                 <div className="rakit-kanvas-hint" aria-hidden="true">
                     {pending ? 'Klik sekrup tujuan…' : placingType ? 'Klik kanvas untuk menaruh…' : 'Seret latar: geser · scroll mouse: zoom'}
                 </div>
-                <div className="rakit-zoom-control" aria-label="Kontrol zoom kanvas">
-                    <button type="button" onClick={() => ubahZoom(zoom * 0.8)} aria-label="Zoom out" title="Zoom out">−</button>
-                    <button type="button" className="rakit-zoom-persen" onClick={() => ubahZoom(1)} title="Zoom 100%">{Math.round(zoom * 100)}%</button>
-                    <button type="button" onClick={() => ubahZoom(zoom * 1.25)} aria-label="Zoom in" title="Zoom in">+</button>
-                    <button type="button" onClick={pasangkan} title="Paskan seluruh papan ke layar">Paskan</button>
-                </div>
-
                 {instTerpilih ? (
                     <aside className={`rakit-prop-bawah${propCiut ? ' ciut' : ''}`} aria-label="Pengaturan komponen terpilih">
                         <div className="rakit-prop-head" onClick={() => setPropCiut((v) => !v)}>
@@ -1498,6 +1994,24 @@ export default function CircuitCanvas() {
                                     </div>
                                 </div>
                             ) : null}
+                            {instTerpilih.typeId === 'busbar' ? (
+                                <div className="rakit-prop-row">
+                                    <span className="rakit-prop-nama">Warna busbar</span>
+                                    <span className="rakit-kabel-warna">
+                                        {WARNA_KABEL.map((warna) => (
+                                            <button
+                                                key={warna.id}
+                                                type="button"
+                                                className={`rakit-kabel-warna-btn${(instTerpilih.atribut.color || 'red') === warna.id ? ' aktif' : ''}`}
+                                                title={warna.nama}
+                                                aria-label={`Warna busbar ${warna.nama}`}
+                                                style={{ background: warna.swatch }}
+                                                onClick={() => ubahAtribut(instTerpilih.uid, 'color', warna.id)}
+                                            />
+                                        ))}
+                                    </span>
+                                </div>
+                            ) : null}
                             {paramTerpilih ? (
                                 <div className="rakit-prop-row rakit-prop-row-aktif">
                                     <span className="rakit-prop-nama">{paramTerpilih.kunci}</span>
@@ -1514,7 +2028,7 @@ export default function CircuitCanvas() {
                                 </div>
                             ) : null}
                             {Object.entries(instTerpilih.atribut)
-                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform')
+                                .filter(([nama]) => nama !== paramTerpilih?.kunci && nama !== 'waveform' && !(instTerpilih.typeId === 'busbar' && nama === 'color'))
                                 .map(([nama, nilai]) => (
                                     <div key={nama} className="rakit-prop-row">
                                         <span className="rakit-prop-nama">{nama}</span>
@@ -1551,61 +2065,46 @@ export default function CircuitCanvas() {
                                 <span className="rakit-prop-ringkas">{namaSambungan(kabelTerpilih.from)} → {namaSambungan(kabelTerpilih.to)}</span>
                             </div>
                             <div className="rakit-prop-row">
-                                <button type="button" className="rakit-prop-hapus" onClick={() => hapusKabel(kabelTerpilih.id)}>Hapus Kabel</button>
+                                <span className="rakit-prop-nama">Label kabel</span>
+                                <input
+                                    type="text"
+                                    className="rakit-prop-input-plain"
+                                    value={kabelTerpilih.label || 'MULTI KABEL'}
+                                    onChange={(e) => ubahKabelTerpilih({ label: e.target.value })}
+                                />
+                            </div>
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Warna kabel</span>
+                                <span className="rakit-kabel-warna">
+                                    {WARNA_KABEL.map((warna) => (
+                                        <button
+                                            key={warna.id}
+                                            type="button"
+                                            className={`rakit-kabel-warna-btn${(kabelTerpilih.color || 'black') === warna.id ? ' aktif' : ''}`}
+                                            title={warna.nama}
+                                            aria-label={`Warna ${warna.nama}`}
+                                            style={{ background: warna.swatch }}
+                                            onClick={() => ubahKabelTerpilih({ color: warna.id })}
+                                        />
+                                    ))}
+                                </span>
                             </div>
                         </div>
                     </div>
                 ) : null}
 
-                {instTerpilih && paramTerpilih ? (
-                    <div className="rakit-dial-widget" aria-label="Penyesuaian nilai komponen">
-                        <button
-                            type="button"
-                            className="rakit-dial-scale rakit-dial-minus"
-                            title="Turunkan Nilai / Skala"
-                            onClick={() => {
-                                let langkah = pengali;
-                                if (angkaTerpilih <= pengali && pengali > 1) {
-                                    langkah = Math.max(1, pengali / 10);
-                                    setPengali(langkah);
-                                }
-                                ubahNilaiParamTerpilih(Math.max(1, Math.round((angkaTerpilih - langkah) * 100) / 100));
-                            }}
-                        >−</button>
-                        <div className="rakit-dial-ring">
-                            <div className="rakit-dial-tengah">{teksNilaiParam(angkaTerpilih, instTerpilih.atribut[paramTerpilih.kunci], paramTerpilih.satuan)}</div>
-                            {DIGIT_DIAL.map(({ digit, x, y }) => (
-                                <button
-                                    key={digit}
-                                    type="button"
-                                    className={`rakit-dial-digit${digitAktif === digit ? ' aktif' : ''}`}
-                                    style={{ left: x, top: y }}
-                                    onClick={() => ubahNilaiParamTerpilih(digit * pengali)}
-                                >{digit}</button>
-                            ))}
-                            <svg
-                                className="rakit-dial-pointer"
-                                viewBox="0 0 20 20"
-                                aria-hidden="true"
-                                style={{
-                                    left: 56 + 58 * Math.cos((dialPointer.sudut * Math.PI) / 180),
-                                    top: 56 + 58 * Math.sin((dialPointer.sudut * Math.PI) / 180),
-                                    transform: `rotate(${dialPointer.sudut - 90}deg)`,
-                                }}
-                            >
-                                <polygon points="10,18 2,3 18,3" fill="#facc15" />
-                            </svg>
-                        </div>
-                        <button
-                            type="button"
-                            className="rakit-dial-scale rakit-dial-plus"
-                            title="Naikkan Nilai / Skala"
-                            onClick={() => {
-                                const next = angkaTerpilih + pengali;
-                                if (next >= pengali * 10) setPengali(pengali * 10);
-                                ubahNilaiParamTerpilih(Math.round(next * 100) / 100);
-                            }}
-                        >+</button>
+                {skunDialAktif || (instTerpilih && paramTerpilih) ? (
+                    <div className="rakit-dial-baru"
+                        aria-label={skunDialAktif ? "Pengaturan arah skun" : "Penyesuaian nilai komponen"}
+                        ref={dialBaruRef}>
+                        <RotaryValueDial
+                            mode={skunDialAktif ? "direction" : "value"}
+                            value={skunDialAktif
+                                ? String((((skunTerpilih.rotasi || 0) % 360) + 360) % 360)
+                                : String(Math.max(0, angkaTerpilih || 0))}
+                            unit={skunDialAktif ? "°" : (paramTerpilih?.satuan || '')}
+                            size="180px"
+                        />
                     </div>
                 ) : null}
             </main>
@@ -1658,7 +2157,11 @@ export default function CircuitCanvas() {
                         onClick={() => {
                             const berikutnya = !jalan;
                             setJalan(berikutnya);
-                            setPesanSim(berikutnya ? 'Simulasi AKTIF' : 'Simulasi BERHENTI');
+                            if (!berikutnya) {
+                                matikanOutputSim();
+                                setKabelLive(new Set());
+                            }
+                            setPesanSim(berikutnya ? 'Simulasi AKTIF — rangkaian dihitung dari kabel Anda' : 'Simulasi BERHENTI');
                         }}
                     >
                         <span>Simulation</span>

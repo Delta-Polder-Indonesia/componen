@@ -60,9 +60,18 @@
         'wall-toggle-switch':     { daya: [['in', 'out']] },
         'load-lamp':              { terminal: ['X1', 'X2'] },
         'wall-socket':            { terminal: ['L', 'N', 'PE'] },
-        'elcb-rcb':               { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
+        // Kanvas bebas: trafo = sumber 3P+N (seed solver skenario), LED = beban (center/thread), skun = titik sambung.
+        'three-phase-transformer': { terminal: ['R', 'S', 'T', 'N'] },
+        'led-bulb-fitting':       { terminal: ['center', 'thread'] },
+        'fork-skun-lug':          { terminal: ['fork'] },
+        'elcb-1p':                { daya: [['in-L', 'out-L']] },
+        'elcb-2p':                { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
+        'elcb-3p':                { daya: [['in-R', 'out-R'], ['in-S', 'out-S'], ['in-T', 'out-T']] },
+        'elcb-4p':                { daya: [['in-R', 'out-R'], ['in-S', 'out-S'], ['in-T', 'out-T'], ['in-N', 'out-N']] },
+        'huyu-rcbo':              { daya: [['1', '2'], ['N1', 'N2']] },
+        'busbar-terminal':        { terminal: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'] },
         'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
-        'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
+        'control-psu':            { acIn: ['L', 'N', 'PE'], dcOut: ['DC+', 'DC-'], terminal: ['DC+', 'DC-', 'L', 'N', 'PE'] }
     };
 
     const SIDES_3P = ['R', 'S', 'T'];
@@ -186,7 +195,26 @@
 
             case 'wall-toggle-switch': return breakerPairContacts(el, 'main');
 
-            case 'elcb-rcb': return TERMINALS['elcb-rcb'].daya.map((p, i) => ({
+            case 'elcb-1p':
+            case 'elcb-2p':
+            case 'elcb-3p':
+            case 'elcb-4p': return TERMINALS[typeOf(el)].daya.map((p) => ({
+                id: 'main-' + p[0].split('-')[1], kind: 'daya', from: p[0], to: p[1],
+                closed: () => !!el.isConducting
+            }));
+
+            case 'busbar-terminal': {
+                // Satu batang tembaga = semua baut satu simpul listrik:
+                // rantai kontak daya yang selalu tertutup dari b1..b11.
+                const daftar = TERMINALS['busbar-terminal'].terminal;
+                const rantai = [];
+                for (let i = 0; i < daftar.length - 1; i++) {
+                    rantai.push({ id: 'bus-' + (i + 1), kind: 'daya', from: daftar[i], to: daftar[i + 1], closed: () => true });
+                }
+                return rantai;
+            }
+
+            case 'huyu-rcbo': return TERMINALS['huyu-rcbo'].daya.map((p, i) => ({
                 id: 'main-' + (i === 0 ? 'L' : 'N'), kind: 'daya', from: p[0], to: p[1],
                 closed: () => !!el.isConducting
             }));
@@ -201,7 +229,12 @@
                 { id: 'gate-dc-minus', kind: 'isolated-gate', isolated: true, from: 'N', to: 'DC-', closed: () => !!el.isConducting }
             ];
 
-            default: return []; // motor, pilot/load lamp, socket, skun-wire: beban/titik, bukan pengalih
+            case 'three-phase-transformer':
+                // Sumber tegangan: tidak punya kontak internal. Skenario/solver
+                // men-seed terminal R/S/T/N sebagai net berpotensial bila trafo ON.
+                return [];
+
+            default: return []; // motor, pilot/load lamp, LED fitting, socket, skun-wire/fork: beban/titik, bukan pengalih
         }
     }
 
@@ -312,6 +345,35 @@
     /** Ubah MCB/MCCB dari program. PERINGATAN: setter ini diam — panggil lewat observer/scheduler. */
     function setBreakerState(el, state) { if (el) el.state = state; }
     function tripTor(el) { if (el && typeof el.trip === 'function') el.trip(); }
+
+    /**
+     * Trip-kan pengaman arus (MCB/MCCB) dari solver, mis. sesudah hubung singkat.
+     * MCCB punya changeState('trip'); MCB ABB setter-nya hanya menerima on/off
+     * sehingga jalur atribut dipakai sebagai verifikasi terakhir (state='trip'
+     * tetap diterima attributeChangedCallback dan isConducting menjadi false).
+     */
+    function tripBreaker(el) {
+        if (!el) return;
+        if (typeof el.changeState === 'function') el.changeState('trip');
+        else { try { el.state = 'trip'; } catch (e) { /* setter menolak: lanjut ke jalur atribut */ } }
+        if (el.isConducting && typeof el.setAttribute === 'function') el.setAttribute('state', 'trip');
+    }
+
+    /** Daya motor dari atribut `power` ('5.5 kW' -> 5500, '750 W' -> 750). */
+    function motorPowerWatt(el) {
+        if (!el || typeof el.getAttribute !== 'function') return 0;
+        const teks = el.getAttribute('power') || '';
+        const m = String(teks).match(/([\d.,]+)\s*(kW|W)?/i);
+        if (!m) return 0;
+        const nilai = parseFloat(m[1].replace(',', '.')) || 0;
+        return (m[2] || '').toLowerCase() === 'kw' ? nilai * 1000 : nilai;
+    }
+
+    /** Estimasi arus motor 3-fasa: I = P / (√3 · V · cosφ · η), V=380, cosφ=0.85, η=0.9. */
+    function motorCurrentAmp(watt) {
+        const p = parseFloat(watt) || 0;
+        return p > 0 ? p / (Math.sqrt(3) * 380 * 0.85 * 0.9) : 0;
+    }
     function resetTor(el) { if (el && typeof el.reset === 'function') el.reset(); }
 
     /** "K 50A" -> {kurva:'K', ampere:50}; "75" -> {ampere:75}; tak terurai -> null. */
@@ -329,6 +391,7 @@
     function loadWattOf(el) {
         if (!el) return 0;
         if (typeOf(el) === 'load-lamp') return el.lit ? (parseFloat(el.watt) || 0) : 0;
+        if (typeOf(el) === 'led-bulb-fitting') return el.isLit ? (parseFloat(el.watt) || 0) : 0;
         if (typeOf(el) === 'wall-socket') return parseFloat(el.loadWatt) || 0;
         return 0;
     }
@@ -401,6 +464,9 @@
         setBreakerState,
         tripTor,
         resetTor,
+        tripBreaker,
+        motorPowerWatt,
+        motorCurrentAmp,
         parseRating,
         loadWattOf,
         observeSilentStates,

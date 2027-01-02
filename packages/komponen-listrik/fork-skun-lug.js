@@ -3,10 +3,13 @@
 // Kabel kanvas berjangkar di bibir barrel (data-anchor="kabel") — skun
 // menjadi jembatan: kabel masuk barrel, garpu logam menjepit ke baut.
 // Atribut: color ("yellow"|"black"|"blue"|"red" atau hex), size
-// ("large"|"medium"|"small"), angle (derajat), width.
+// ("large"|"medium"|"small"), angle (derajat), width, attached
+// (mode menempel di baut: besi garpu disembunyikan di bawah baut,
+// hanya selongsong isolasi yang terlihat — mulutnya berhenti di
+// garis perbatasan, kepala baut utuh terlihat di bawahnya).
 class ForkSkunLug extends HTMLElement {
     static get observedAttributes() {
-        return ['color', 'size', 'angle', 'width'];
+        return ['color', 'size', 'angle', 'width', 'attached'];
     }
 
     constructor() {
@@ -102,6 +105,7 @@ class ForkSkunLug extends HTMLElement {
     render() {
         const pal = this.getPalette(this._color);
         const dim = this.getDimensions(this._size);
+        const attached = this.hasAttribute('attached');
         const uid = Math.random().toString(36).substring(2, 8);
 
         const cx = 60;
@@ -173,6 +177,7 @@ class ForkSkunLug extends HTMLElement {
                 </defs>
 
                 <!-- 1. LIDAH GARPU LOGAM (U-SHAPED FORK / SPADE) -->
+                <g class="skun-besi"${attached ? ' style="visibility:hidden"' : ''}>
                 <!-- Ketebalan sisi samping 3D garpu logam -->
                 <path d="M ${cx - 12} 106
                          L ${cx + 12} 106
@@ -219,8 +224,10 @@ class ForkSkunLug extends HTMLElement {
                          L ${cx + 13} 112
                          Q ${cx} 116 ${cx - 13} 112 Z"
                       fill="url(#barrelMetal_${uid})" stroke="#334155" stroke-width="1" />
+                </g>
 
                 <!-- 3. SELONGSONG INSULASI VINIL (INSULATED VINYL SLEEVE) -->
+                <g class="skun-sleeve-part">
                 <!-- Badan silinder berpinggang (flared entry -> crimp waist -> collar) -->
                 <path d="M ${cx - topHalfW} ${sleeveTopY}
                          Q ${cx} ${sleeveTopY - 6} ${cx + topHalfW} ${sleeveTopY}
@@ -248,6 +255,7 @@ class ForkSkunLug extends HTMLElement {
                 <path d="M ${cx - topHalfW * 0.45} ${sleeveTopY + 8}
                          C ${cx - waistHalfW * 0.42} ${midY} ${cx - botHalfW * 0.44} ${sleeveBotY - 12} ${cx - botHalfW * 0.44} ${sleeveBotY - 7}"
                       fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="3.2" stroke-linecap="round" />
+                </g>
             </svg>
         </div>
         `;
