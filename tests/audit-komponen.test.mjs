@@ -554,8 +554,12 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('kotakPemilik') && sumberKanvas.includes('mouth-shift={mouthShiftSkun}'));
   check('auto-orient skun memakai offsetTerminal terukur (titik garpu tetap di baut)',
     sumberKanvas.includes('offFork.x - elS.offsetWidth / 2'));
-  check('toleransi tempel skun <8px (besi tetap tersembunyi meski ada drift pengukuran)',
-    sumberKanvas.includes('Math.abs(t.x - p.x) < 8'));
+  check('toleransi tempel skun <16px (besi tetap tersembunyi meski ada drift pengukuran)',
+    sumberKanvas.includes('Math.abs(t.x - p.x) < 16'));
+  check('tempelan skun dicatat dari peristiwa snap (model connected contoh)',
+    sumberKanvas.includes('const [tempelan, setTempelan]') && sumberKanvas.includes('catatTempelan(drag.uid, dekat)'));
+  check('render memakai catatan tempelan tervalidasi longgar sebagai cadangan geometri',
+    sumberKanvas.includes('tempelan[inst.uid]') && sumberKanvas.includes('<= 40'));
   check('fraksi titik fork katalog selaras pusat garpu terukur (0.747)',
     sumberKanvas.includes('titik: { fork: [0.5, 0.747] }'));
   check('batas kontaktor diukur dari rect .power-top/.power-bottom untuk terminal daya',
