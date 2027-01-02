@@ -66,7 +66,9 @@
 
             // Properti publik untuk integrasi simulasi rangkaian listrik Anda
             get isConducting() {
-                return this._state === 'on' && this._kwh > 0;
+                // Menghantar ditentukan saklar daya saja — kWh adalah energi
+                // terakumulasi, bukan syarat aliran (meter baru 0 kWh tetap ON).
+                return this._state === 'on';
             }
 
             get state() { return this._state; }

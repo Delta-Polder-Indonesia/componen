@@ -38,6 +38,10 @@ class LedBulbFitting extends HTMLElement {
     }
 
     // Properti publik untuk integrasi simulasi rangkaian listrik Anda
+    get watt() {
+        return this._watt;
+    }
+
     get isLit() {
         return this._state === 'on';
     }

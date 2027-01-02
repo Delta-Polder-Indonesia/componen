@@ -157,3 +157,62 @@ docs/RENCANA-SIMULASI.md   rencana kerja bertahap + kriteria penerimaan
 Prinsip: **jangan edit komponen demi simulator** kecuali perbaikan kecil di atas
 (`disconnectedCallback`, `data-terminal` TOR atas, mode `driven`, mute);
 semua logika rangkaian tinggal di lapisan simulator sebagai *adapter* per jenis komponen.
+
+## 6. Audit perilaku listrik menyeluruh (2027-01-01)
+
+Audit ulang seluruh komponen dari sisi **cara kerja listriknya** (bukan tampilan),
+termasuk menghubungkan solver netlist ke kanvas bebas. Suite baru permanen:
+`tests/audit-komponen.test.mjs` (100 asersi) — kini bagian dari `npm test`
+bersama `tests/jsdom-phase2.test.mjs` (170 asersi).
+
+### Bug logika yang ditemukan & diperbaiki
+
+| # | Komponen | Masalah | Perbaikan |
+|---|----------|---------|-----------|
+| 1 | Meter PLN | `isConducting` mensyaratkan `kwh > 0`: meter baru (0 kWh) yang ON tidak menghantar | Menghantar hanya dari saklar ON/OFF (`pln-kwh-meter.js`) |
+| 2 | Motor 3P | Setter `state` memaksa `'stop'` untuk nilai tak valid (mis. gangguan sesaat membuang arah putar) | Nilai tak valid diabaikan, keadaan dipertahankan |
+| 3 | LED fitting | Tidak ada getter `watt` → `loadWattOf` adapter membaca 0 | Getter `watt` publik ditambahkan |
+| 4 | MCB ABB (1P/2P/3P) | Setter `state` hanya menerima `on/off` — solver tidak bisa men-trip via setter | `adapter.tripBreaker()` (jalur `changeState`/atribut terverifikasi) |
+| 5 | TOR | Tidak ada trip otomatis beban lebih (hanya tombol injeksi gangguan) | Halaman statis & solver kanvas: arus motor (estimasi √3·380·cosφ·η dari daya) > setting selama 2,5 dtk (jeda termal) → trip |
+| 6 | Trafo, LED fitting, fork skun | Belum terdaftar di `TERMINALS` adapter | Entri `TERMINALS` + `loadWattOf(LED)` + helper `motorPowerWatt`/`motorCurrentAmp` di adapter |
+| 7 | Wrapper kanvas (`KomponenListrik.jsx`) | Ref memasang ulang semua atribut tiap render → klik saklar/MCB & output solver ter-reset render berikutnya | Diffing atribut: hanya atribut yang berubah dari props yang ditulis |
+| 8 | (baru) Solver kanvas | Kontak koil sempat dimasukkan sebagai link daya → terbaca korslet fasa-netral kontrol | Koil hanya syarat energize (bukan link), sesuai model netlist |
+
+### Perilaku terverifikasi (sesuai komponen nyata)
+
+- MCB 1P/2P/3P & MCCB: setter, klik tuas, trip; kontaktor: energize menutup
+  daya + aux NO (13-14) dan membuka aux NC (21-22); TOR: 95-96/97-98 saat
+  trip/reset; push button NO/NC sesaat via `setPressed`/mousedown asli;
+  timer ON-delay berpindah NC→NO sesudah tunda dan reset saat koil lepas;
+  ELCB trip/reset/tombol test; E-stop latch (NC buka, NO tutup);
+  PSU gate AC→DC terisolasi (tidak memicu deteksi korslet); motor jumper
+  star/delta mengikuti `connection`; trafo klik tangki ON/OFF dengan
+  terminal R/S/T/N; meter membaca total watt beban hidup.
+
+### Solver kanvas bebas (`solverKanvas.js`)
+
+Tombol **Simulation** di kanvas kini menjalankan mesin netlist yang sama
+dengan halaman statis atas rangkaian rakitan pengguna: kabel = link,
+kontak dibaca dari komponen asli via adapter, koil kontaktor/timer
+di-energize iteratif (seal-in & rantai seri muncul alami), motor/lampu
+digerakkan solver, kabel bertegangan berwarna aksen, hubung singkat
+men-trip pengaman terlibat, TOR trip otomatis saat beban lebih.
+Ujung kabel pada skun diselesaikan ke baut pemiliknya. Mematikan
+Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
+
+### Batasan yang masih disadari (belum dimodelkan)
+
+- **ELCB**: trip hanya manual (tuas/tombol test). Trip otomatis oleh arus
+  bocor tanah belum dimodelkan karena simulator belum punya jalur
+  gangguan ke tanah (PE) — nilai `sensitivity-ma` saat ini informatif.
+- **Potensial meter** di solver kanvas disederhanakan mengikuti preset:
+  terminal 2/3 = fasa (R), 1/4 = netral (N). Deteksi korslet hanya
+  memakai potensial terminal sumber, sehingga tukar fasa sah (balik
+  putaran) tidak disalahartikan sebagai korslet.
+- **E-stop** terlepas dengan klik kedua (bukan twist-release fisik);
+  **push button 'both'** tetap diekspos logis dua pasangan di adapter
+  padahal render komponen menggambar satu pasangan (kanvas memakai
+  entri NO dan NC terpisah, jadi tidak terdampak).
+- **Panel pengaturan kanvas** menampilkan nilai dari state React;
+  keadaan hasil solver hidup di atribut DOM komponen (konsisten dengan
+  perilaku klik manual komponen).

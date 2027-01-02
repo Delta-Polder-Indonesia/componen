@@ -60,6 +60,10 @@
         'wall-toggle-switch':     { daya: [['in', 'out']] },
         'load-lamp':              { terminal: ['X1', 'X2'] },
         'wall-socket':            { terminal: ['L', 'N', 'PE'] },
+        // Kanvas bebas: trafo = sumber 3P+N (seed solver skenario), LED = beban (center/thread), skun = titik sambung.
+        'three-phase-transformer': { terminal: ['R', 'S', 'T', 'N'] },
+        'led-bulb-fitting':       { terminal: ['center', 'thread'] },
+        'fork-skun-lug':          { terminal: ['fork'] },
         'elcb-rcb':               { daya: [['in-L', 'out-L'], ['in-N', 'out-N']] },
         'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
         'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
@@ -201,7 +205,12 @@
                 { id: 'gate-dc-minus', kind: 'isolated-gate', isolated: true, from: 'N', to: 'DC-', closed: () => !!el.isConducting }
             ];
 
-            default: return []; // motor, pilot/load lamp, socket, skun-wire: beban/titik, bukan pengalih
+            case 'three-phase-transformer':
+                // Sumber tegangan: tidak punya kontak internal. Skenario/solver
+                // men-seed terminal R/S/T/N sebagai net berpotensial bila trafo ON.
+                return [];
+
+            default: return []; // motor, pilot/load lamp, LED fitting, socket, skun-wire/fork: beban/titik, bukan pengalih
         }
     }
 
@@ -312,6 +321,35 @@
     /** Ubah MCB/MCCB dari program. PERINGATAN: setter ini diam — panggil lewat observer/scheduler. */
     function setBreakerState(el, state) { if (el) el.state = state; }
     function tripTor(el) { if (el && typeof el.trip === 'function') el.trip(); }
+
+    /**
+     * Trip-kan pengaman arus (MCB/MCCB) dari solver, mis. sesudah hubung singkat.
+     * MCCB punya changeState('trip'); MCB ABB setter-nya hanya menerima on/off
+     * sehingga jalur atribut dipakai sebagai verifikasi terakhir (state='trip'
+     * tetap diterima attributeChangedCallback dan isConducting menjadi false).
+     */
+    function tripBreaker(el) {
+        if (!el) return;
+        if (typeof el.changeState === 'function') el.changeState('trip');
+        else { try { el.state = 'trip'; } catch (e) { /* setter menolak: lanjut ke jalur atribut */ } }
+        if (el.isConducting && typeof el.setAttribute === 'function') el.setAttribute('state', 'trip');
+    }
+
+    /** Daya motor dari atribut `power` ('5.5 kW' -> 5500, '750 W' -> 750). */
+    function motorPowerWatt(el) {
+        if (!el || typeof el.getAttribute !== 'function') return 0;
+        const teks = el.getAttribute('power') || '';
+        const m = String(teks).match(/([\d.,]+)\s*(kW|W)?/i);
+        if (!m) return 0;
+        const nilai = parseFloat(m[1].replace(',', '.')) || 0;
+        return (m[2] || '').toLowerCase() === 'kw' ? nilai * 1000 : nilai;
+    }
+
+    /** Estimasi arus motor 3-fasa: I = P / (√3 · V · cosφ · η), V=380, cosφ=0.85, η=0.9. */
+    function motorCurrentAmp(watt) {
+        const p = parseFloat(watt) || 0;
+        return p > 0 ? p / (Math.sqrt(3) * 380 * 0.85 * 0.9) : 0;
+    }
     function resetTor(el) { if (el && typeof el.reset === 'function') el.reset(); }
 
     /** "K 50A" -> {kurva:'K', ampere:50}; "75" -> {ampere:75}; tak terurai -> null. */
@@ -329,6 +367,7 @@
     function loadWattOf(el) {
         if (!el) return 0;
         if (typeOf(el) === 'load-lamp') return el.lit ? (parseFloat(el.watt) || 0) : 0;
+        if (typeOf(el) === 'led-bulb-fitting') return el.isLit ? (parseFloat(el.watt) || 0) : 0;
         if (typeOf(el) === 'wall-socket') return parseFloat(el.loadWatt) || 0;
         return 0;
     }
@@ -401,6 +440,9 @@
         setBreakerState,
         tripTor,
         resetTor,
+        tripBreaker,
+        motorPowerWatt,
+        motorCurrentAmp,
         parseRating,
         loadWattOf,
         observeSilentStates,

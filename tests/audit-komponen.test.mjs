@@ -1,0 +1,410 @@
+/**
+ * audit-komponen.test.mjs — audit perilaku listrik komponen (bukan tampilan).
+ *
+ * Setiap komponen material diuji cara kerjanya yang sebenarnya memakai
+ * jsdom pada halaman simulasi statis (definisi yang hanya dipakai kanvas
+ * React disuntikkan bila belum termuat):
+ *  - MCB 1P/2P/3P & MCCB: setter, klik tuas, status trip, kontak adapter
+ *  - Kontaktor: energize -> daya/aux NO/aux NC, lepas
+ *  - TOR: trip/reset, aux 95-96 & 97-98, settingAmpere, overload otomatis
+ *  - Push button NO/NC: setPressed + mousedown asli #btnCap
+ *  - Timer H3Y-2: ON-delay (NO sesudah tunda, NC sebelum), lepas koil reset
+ *  - Meter PLN: conducting dari saklar saja (kWh 0 tetap menghantar), gate adapter
+ *  - Saklar, ELCB (trip/reset/test), E-stop (latch), PSU (gate terisolasi)
+ *  - Motor: jumper star/delta, validasi state
+ *  - Pilot/load lamp, LED fitting (loadWattOf adapter), stopkontak
+ *  - Fork skun (terminal+jangkar), trafo 3P (terminal, klik tangki, TERMINALS)
+ *  - Integrasi: DOL halaman statis (START/seal-in/STOP) + TOR overload otomatis
+ *  - Solver kanvas bebas (solverKanvas.js): DOL rakitan, seal-in, overload TOR,
+ *    korslet R-N -> pengaman trip, trafo sebagai sumber
+ *
+ * Jalankan: node tests/audit-komponen.test.mjs  (exit 1 bila ada FAIL)
+ */
+import { JSDOM } from 'jsdom';
+import { pathToFileURL } from 'url';
+import { readFileSync } from 'fs';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const pagePath = resolve(ROOT, 'apps/simulasi-statis/index.html');
+const dom = await JSDOM.fromFile(pagePath, {
+  url: pathToFileURL(pagePath).href,
+  resources: 'usable',
+  runScripts: 'dangerously',
+  pretendToBeVisual: true,
+});
+const { window } = dom;
+const { document } = window;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await sleep(1500);
+
+// Definisi yang hanya dimuat aplikasi kanvas React — suntik bila belum ada.
+function pastikanDefinisi(tag, file) {
+  if (window.customElements.get(tag)) return;
+  window.eval(readFileSync(resolve(ROOT, 'packages/komponen-listrik', file), 'utf8'));
+}
+pastikanDefinisi('abb-mcb', 'abb-mcb.js');
+pastikanDefinisi('abb-mcb-2p', 'abb-mcb-2p.js');
+pastikanDefinisi('led-bulb-fitting', 'led-bulb-fitting.js');
+pastikanDefinisi('fork-skun-lug', 'fork-skun-lug.js');
+pastikanDefinisi('three-phase-transformer', 'three-phase-transformer.js');
+
+let pass = 0, fail = 0;
+function check(name, cond, extra = '') {
+  if (cond) { pass++; console.log(`  PASS ${name}`); }
+  else { fail++; console.log(`  FAIL ${name} ${extra}`); }
+}
+const A = window.simulasi?.adapter;
+const S = window.simulasi;
+check('halaman simulasi + adapter termuat', !!A && !!S);
+const tick = async () => { await sleep(120); };
+
+function buat(tag, attrs = {}) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  document.body.appendChild(el);
+  return el;
+}
+function klikSel(el, sel) {
+  const n = el.shadowRoot?.querySelector(sel);
+  if (!n) return false;
+  n.click();
+  return true;
+}
+
+// ---- MCB 1P ----
+{
+  const m = buat('abb-mcb', { rating: 'C 16A', state: 'off' }); await tick();
+  check('MCB1P awal off tidak menghantar', m.isConducting === false && m.state === 'off', `state=${m.state}`);
+  m.state = 'on'; await tick();
+  check('MCB1P setter on menghantar', m.isConducting === true);
+  klikSel(m, '#toggleArea'); await tick();
+  check('MCB1P klik tuas -> off', m.state === 'off' && m.isConducting === false, `state=${m.state}`);
+  const c = A.contactById(m, 'main-1');
+  m.state = 'on'; await tick();
+  check('adapter MCB1P main-1 mengikuti state', !!c && c.closed() === true);
+  // Kontrak setter ABB hanya on/off; trip dari solver lewat A.tripBreaker.
+  m.state = 'trip'; await tick();
+  check('MCB1P setter menolak trip (tetap on)', m.state === 'on');
+  A.tripBreaker(m); await tick();
+  check('A.tripBreaker(MCB1P) memutus aliran', m.isConducting === false && c.closed() === false, `state=${m.state}`);
+}
+// ---- MCB 2P ----
+{
+  const m = buat('abb-mcb-2p', { rating: 'C 16A', state: 'off' }); await tick();
+  m.state = 'on'; await tick();
+  const c1 = A.contactById(m, 'main-1'), c2 = A.contactById(m, 'main-2');
+  check('MCB2P dua kutub tertutup saat on', m.isConducting === true && c1.closed() && c2.closed());
+  klikSel(m, '#toggleArea'); await tick();
+  check('MCB2P klik -> off dua kutub', m.state === 'off' && !c1.closed() && !c2.closed(), `state=${m.state}`);
+  A.tripBreaker(m); await tick();
+  check('A.tripBreaker(MCB2P) tidak menghantar', m.isConducting === false);
+}
+// ---- MCCB ----
+{
+  const m = buat('mitsubishi-mccb', { ampere: '75', state: 'on' }); await tick();
+  check('MCCB on menghantar', m.isConducting === true);
+  m.state = 'trip'; await tick();
+  check('MCCB setter trip memutus', m.isConducting === false && m.state === 'trip', `state=${m.state}`);
+  const c = A.contactById(m, 'main-1');
+  check('adapter MCCB main-1 terbuka saat trip', c.closed() === false);
+  m.state = 'on'; await tick();
+  A.tripBreaker(m); await tick();
+  check('A.tripBreaker(MCCB) memutus', m.isConducting === false, `state=${m.state}`);
+}
+// ---- Kontaktor ----
+{
+  const k = buat('schneider-contactor', { model: 'LC1D32', state: 'off' }); await tick();
+  check('KM awal: daya buka, NC tutup', k.isConducting === false && k.isNcClosed === true);
+  A.syncContactorEnergize(k, true); await tick();
+  check('KM energize(true)', k.state === 'on' && k.isConducting === true && k.isNcClosed === false);
+  check('KM auxNO 13-14 tutup & auxNC 21-22 buka (adapter)',
+    A.contactById(k, 'aux-no-13-14').closed() === true && A.contactById(k, 'aux-nc-21-22').closed() === false);
+  A.syncContactorEnergize(k, false); await tick();
+  check('KM energize(false) lepas', k.state === 'off' && k.isConducting === false && k.isNcClosed === true);
+}
+// ---- TOR ----
+{
+  const t = buat('schneider-tor', { model: 'LRD21', 'current-amp': '15' }); await tick();
+  check('TOR normal 95-96 tutup, 97-98 buka', t.isNc95_96Closed === true && t.isNo97_98Closed === false);
+  check('TOR settingAmpere getter', t.settingAmpere === 15, `setting=${t.settingAmpere}`);
+  t.trip(); await tick();
+  check('TOR trip(): 95-96 buka, 97-98 tutup', t.isTripped === true && t.isNc95_96Closed === false && t.isNo97_98Closed === true);
+  check('adapter TOR: main buka & aux-no tutup saat trip',
+    A.contactById(t, 'main-1').closed() === false && A.contactById(t, 'aux-no-97-98').closed() === true);
+  t.reset(); await tick();
+  check('TOR reset() pulih', t.isTripped === false && t.isNc95_96Closed === true);
+}
+// ---- Push button NO & NC ----
+{
+  const no = buat('industrial-push-button', { contact: 'no' }); await tick();
+  check('PB NO awal terbuka', no.isNoClosed === false && no.isNcClosed === true);
+  no.setPressed(true); await tick();
+  check('PB NO ditekan -> NO tertutup', no.isPressed === true && no.isNoClosed === true);
+  no.setPressed(false); await tick();
+  check('PB NO lepas -> terbuka lagi', no.isNoClosed === false);
+  const no2 = buat('industrial-push-button', { contact: 'no' }); await tick();
+  no2.shadowRoot.querySelector('#btnCap')
+    .dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await tick();
+  check('PB NO mousedown asli #btnCap menekan', no2.isPressed === true && no2.isNoClosed === true);
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true })); await tick();
+  check('PB NO mouseup di window melepas', no2.isPressed === false);
+  const nc = buat('industrial-push-button', { contact: 'nc' }); await tick();
+  nc.setPressed(true); await tick();
+  check('PB NC ditekan -> NC membuka sesaat', nc.isNcClosed === false);
+  nc.setPressed(false); await tick();
+  check('PB NC lepas -> NC menutup lagi', nc.isNcClosed === true);
+  check('adapter PB: nc hanya nc-1-2, no hanya no-3-4',
+    !!A.contactById(nc, 'nc-1-2') && !A.contactById(nc, 'no-3-4') && !!A.contactById(no, 'no-3-4') && !A.contactById(no, 'nc-1-2'));
+}
+// ---- Timer ON-delay ----
+{
+  const t = buat('omron-timer-h3y2', { voltage: '220V AC', 'set-sec': '0.2', 'max-sec': '10' }); await tick();
+  check('Timer awal: NC tutup, NO buka', t.isNcClosed === true && t.isNoClosed === false);
+  A.syncTimerEnergize(t, true); await tick();
+  check('Timer ter-energize belum timeout', t.isEnergized === true && t.isNcClosed === true && t.isNoClosed === false);
+  await sleep(650);
+  check('Timer sesudah tunda: NO tutup, NC buka', t.isTimedOut === true && t.isNoClosed === true && t.isNcClosed === false);
+  A.syncTimerEnergize(t, false); await tick();
+  check('Timer koil lepas: kembali normal', t.isTimedOut === false && t.isNcClosed === true && t.isEnergized === false);
+}
+// ---- Meter PLN ----
+{
+  const m = buat('pln-kwh-meter', { kwh: '10', state: 'on', 'load-watt': '0' }); await tick();
+  check('Meter on menghantar', m.isConducting === true);
+  check('Meter gate-R adapter tertutup saat on', A.contactById(m, 'gate-R').closed() === true);
+  m.loadWatt = 1000; await tick();
+  check('Meter loadWatt setter/getter', m.loadWatt === 1000, `loadWatt=${m.loadWatt}`);
+  m.loadWatt = -50; await tick();
+  check('Meter loadWatt negatif ter-clamp 0', m.loadWatt === 0, `loadWatt=${m.loadWatt}`);
+  m.state = 'off'; await tick();
+  check('Meter off tidak menghantar & gate buka', m.isConducting === false && A.contactById(m, 'gate-R').closed() === false);
+  // Regresi: kWh 0 (meter baru) tidak boleh menghalangi aliran bila saklar ON.
+  const baru = buat('pln-kwh-meter', { kwh: '0', state: 'on', 'load-watt': '0' }); await tick();
+  check('Meter kWh=0 tetap menghantar bila ON', baru.isConducting === true);
+}
+// ---- Saklar dinding ----
+{
+  const s = buat('wall-toggle-switch', { state: 'off', label: 'SAKLAR' }); await tick();
+  check('Saklar awal off', s.isConducting === false);
+  klikSel(s, '.rocker'); await tick();
+  check('Saklar klik .rocker -> on', s.isConducting === true, `state=${s.state}`);
+  klikSel(s, '.rocker'); await tick();
+  check('Saklar klik lagi -> off', s.isConducting === false);
+}
+// ---- ELCB ----
+{
+  const e = buat('elcb-rcb', { state: 'on', 'sensitivity-ma': '30' }); await tick();
+  check('ELCB on menghantar, belum trip', e.isConducting === true && e.isTripped === false);
+  check('ELCB adapter dua kutub L/N', !!A.contactById(e, 'main-L') && !!A.contactById(e, 'main-N'));
+  e.trip(); await tick();
+  check('ELCB trip() memutus', e.isConducting === false && e.isTripped === true);
+  e.reset(); await tick();
+  check('ELCB reset() menghantar lagi', e.isConducting === true, `state=${e.state}`);
+  klikSel(e, '.test-btn'); await tick();
+  check('ELCB tombol test -> trip', e.isTripped === true, `state=${e.state}`);
+}
+// ---- E-Stop ----
+{
+  const es = buat('emergency-stop', { label: 'E-STOP' }); await tick();
+  check('E-Stop awal: NC tutup, NO buka', es.isNcClosed === true && es.isNoClosed === false);
+  klikSel(es, '.mushroom'); await tick();
+  check('E-Stop klik -> pressed, NC buka, NO tutup',
+    es.isPressed === true && es.isNcClosed === false && es.isNoClosed === true, `pressed=${es.isPressed}`);
+  check('adapter E-Stop NC 11-12 buka saat pressed', A.contactById(es, 'aux-nc-11-12').closed() === false);
+}
+// ---- PSU ----
+{
+  const p = buat('control-psu', { state: 'off', 'in-voltage': '220V AC', 'out-voltage': '12V DC' }); await tick();
+  check('PSU off: DC mati', p.isConducting === false);
+  p.state = 'on'; await tick();
+  check('PSU on: DC keluar', p.isConducting === true);
+  check('PSU gate terisolasi di adapter (anti-korslet palsu)', A.contactById(p, 'gate-dc-plus').isolated === true);
+}
+// ---- Motor ----
+{
+  const mo = buat('three-phase-motor', { power: '5.5 kW', rpm: '1450', state: 'stop', connection: 'star', color: 'blue' }); await tick();
+  const js = A.motorJumpers(mo);
+  check('Motor star: jumper U2-V2/V2-W2 tertutup, delta terbuka',
+    js.find((j) => j.id === 'star-U2-V2').closed() === true && js.find((j) => j.id === 'delta-U2-V1').closed() === false);
+  mo.setAttribute('connection', 'delta'); await tick();
+  check('Motor delta: jumper delta tertutup, star terbuka',
+    js.find((j) => j.id === 'delta-U2-V1').closed() === true && js.find((j) => j.id === 'star-U2-V2').closed() === false);
+  mo.state = 'forward'; await tick();
+  check('Motor state forward terbaca', mo.state === 'forward');
+  mo.state = 'putarbalik'; await tick();
+  check('Motor state tak valid ditolak setter (tetap forward)', mo.state === 'forward', `state=${mo.state}`);
+  check('adapter motorPowerWatt 5.5kW=5500 & arus≈10.9A',
+    A.motorPowerWatt(mo) === 5500 && Math.abs(A.motorCurrentAmp(5500) - 10.92) < 0.05,
+    `watt=${A.motorPowerWatt(mo)} amp=${A.motorCurrentAmp(5500)}`);
+}
+// ---- Pilot lamp, load lamp, LED fitting, stopkontak ----
+{
+  const pl = buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' }); await tick();
+  pl.lit = true; await tick();
+  check('Pilot lamp lit setter/getter', pl.lit === true);
+  const ll = buat('load-lamp', { watt: '60', label: 'LAMPU' }); await tick();
+  ll.lit = true; await tick();
+  check('Load lamp lit + loadWattOf 60', ll.lit === true && A.loadWattOf(ll) === 60);
+  ll.lit = false; await tick();
+  check('Load lamp padam -> loadWattOf 0', A.loadWattOf(ll) === 0);
+}
+{
+  const led = buat('led-bulb-fitting', { state: 'off', watt: '9W' }); await tick();
+  check('LED awal padam', led.isLit === false);
+  led.state = 'on'; await tick();
+  check('LED state on -> menyala', led.isLit === true && led.state === 'on');
+  check('adapter loadWattOf(LED menyala)=9', A.loadWattOf(led) === 9, `loadWattOf=${A.loadWattOf(led)}`);
+  led.lit = false; await tick();
+  check('LED setter lit=false -> padam', led.isLit === false, `state=${led.state}`);
+  check('adapter loadWattOf(LED padam)=0', A.loadWattOf(led) === 0);
+  const term = A.listDomTerminals(led);
+  check('LED terminal DOM center/thread', term.includes('center') && term.includes('thread'), term.join(','));
+  check('adapter TERMINALS LED terdaftar', !!A.TERMINALS['led-bulb-fitting']);
+}
+{
+  const sk = buat('wall-socket', { label: 'STOPKONTAK', 'load-watt': '1500' }); await tick();
+  check('Stopkontak loadWatt 1500 (komponen + adapter)', sk.loadWatt === 1500 && A.loadWattOf(sk) === 1500);
+}
+// ---- Fork skun & skun-wire ----
+{
+  const f = buat('fork-skun-lug', { color: 'red', size: 'medium', angle: '0', width: '74px' }); await tick();
+  check('Fork skun terminal DOM fork', A.listDomTerminals(f).includes('fork'));
+  check('Fork skun jangkar kabel [data-anchor] ada', !!f.shadowRoot?.querySelector('[data-anchor="kabel"]'));
+  check('adapter TERMINALS fork-skun terdaftar', !!A.TERMINALS['fork-skun-lug']);
+  const kw = buat('skun-wire', {}); await tick();
+  check('skun-wire endpoints ada', !!kw.endpoints && typeof kw.endpoints === 'object');
+}
+// ---- Trafo distribusi ----
+{
+  const tr = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' }); await tick();
+  check('Trafo on + isEnergized', tr.state === 'on' && tr.isEnergized === true, `state=${tr.state}`);
+  const term = A.listDomTerminals(tr);
+  check('Trafo terminal DOM R/S/T/N', ['R', 'S', 'T', 'N'].every((t) => term.includes(t)), term.join(','));
+  check('adapter TERMINALS trafo terdaftar', !!A.TERMINALS['three-phase-transformer']);
+  klikSel(tr, '#trafoTankHitbox'); await tick();
+  check('Trafo klik tangki -> off', tr.state === 'off' && tr.isEnergized === false, `state=${tr.state}`);
+  klikSel(tr, '#trafoTankHitbox'); await tick();
+  check('Trafo klik tangki lagi -> on', tr.state === 'on' && tr.isEnergized === true);
+}
+// ---- Integrasi halaman statis: DOL + TOR overload otomatis ----
+{
+  S.mccb.state = 'on'; S.mcb3p.state = 'on'; await tick(); await sleep(150);
+  S.pbStart.setPressed(true); await tick(); await sleep(150);
+  check('DOL: tahan START -> motor energized', S.hasilTerakhir()?.loads?.motor?.energized === true);
+  S.pbStart.setPressed(false); await tick(); await sleep(150);
+  check('DOL: seal-in menahan motor sesudah START lepas', S.hasilTerakhir()?.loads?.motor?.energized === true);
+  check('DOL: output solver menggerakkan motor forward', S.motor.state === 'forward', `motor=${S.motor.state}`);
+
+  S.tor.setAttribute('current-amp', '5'); S.tor.reset(); S.solve(); await tick();
+  check('TOR overload: motor masih jalan sebelum jeda termal',
+    S.hasilTerakhir()?.loads?.motor?.energized === true && S.tor.isTripped === false);
+  await sleep(3400); await tick();
+  check('TOR overload otomatis trip (arus ≈10.9A > setting 5A)', S.tor.isTripped === true, `tripped=${S.tor.isTripped}`);
+  check('Sesudah TOR trip motor berhenti sendiri', S.hasilTerakhir()?.loads?.motor?.energized === false);
+  A.resetTor(S.tor); S.tor.setAttribute('current-amp', '15'); await tick();
+
+  S.pbStart.setPressed(true); await tick(); await sleep(120);
+  S.pbStop.setPressed(true); await tick(); await sleep(150);
+  check('DOL: STOP ditekan -> motor berhenti', S.hasilTerakhir()?.loads?.motor?.energized === false && S.motor.state === 'stop');
+  S.pbStop.setPressed(false); S.pbStart.setPressed(false); await tick();
+}
+// ---- Solver kanvas bebas (solverKanvas.js) ----
+{
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const el = {
+    meter: buat('pln-kwh-meter', { kwh: '0', state: 'on', 'load-watt': '0' }),
+    mccb: buat('mitsubishi-mccb', { ampere: '75', state: 'on' }),
+    mcb3: buat('abb-mcb-3p', { rating: 'K 50A', state: 'on' }),
+    km: buat('schneider-contactor', { model: 'LC1D32', state: 'off' }),
+    tor: buat('schneider-tor', { model: 'LRD21', 'current-amp': '15', tripped: 'false' }),
+    motor: buat('three-phase-motor', { power: '5.5 kW', rpm: '1450', state: 'stop', connection: 'star', color: 'blue' }),
+    stop: buat('industrial-push-button', { contact: 'nc', label: 'STOP', color: 'red' }),
+    start: buat('industrial-push-button', { contact: 'no', label: 'START', color: 'green' }),
+    run: buat('industrial-pilot-lamp', { color: 'green', label: 'RUN', voltage: '220V AC', lit: 'false' }),
+  };
+  await tick();
+  const instances = [
+    { uid: 'meter', terminals: ['1', '2', '3', '4'] },
+    { uid: 'mccb', terminals: ['line-1', 'line-2', 'line-3', 'load-1', 'load-2', 'load-3'] },
+    { uid: 'mcb3', terminals: ['line-1', 'line-2', 'line-3', 'load-1', 'load-2', 'load-3'] },
+    { uid: 'km', terminals: ['1-L1', '3-L2', '5-L3', '13-NO', '14-NO', '21-NC', '22-NC', '2-T1', '4-T2', '6-T3', 'A1', 'A2'] },
+    { uid: 'tor', terminals: ['1L1', '3L2', '5L3', '2T1', '4T2', '6T3', '95', '96', '97', '98'] },
+    { uid: 'motor', terminals: ['U1', 'V1', 'W1', 'U2', 'V2', 'W2'] },
+    { uid: 'stop', terminals: ['1', '2'] },
+    { uid: 'start', terminals: ['3', '4'] },
+    { uid: 'run', terminals: ['X1', 'X2'] },
+  ];
+  const W = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
+  let wires = [
+    W('w1', 'meter', '2', 'mccb', 'line-1'), W('w2', 'meter', '3', 'mccb', 'line-2'), W('w3', 'meter', '1', 'mccb', 'line-3'),
+    W('w4', 'mccb', 'load-1', 'mcb3', 'line-1'), W('w5', 'mccb', 'load-2', 'mcb3', 'line-2'), W('w6', 'mccb', 'load-3', 'mcb3', 'line-3'),
+    W('w7', 'mcb3', 'load-1', 'km', '1-L1'), W('w8', 'mcb3', 'load-2', 'km', '3-L2'), W('w9', 'mcb3', 'load-3', 'km', '5-L3'),
+    W('w10', 'km', '2-T1', 'tor', '1L1'), W('w11', 'km', '4-T2', 'tor', '3L2'), W('w12', 'km', '6-T3', 'tor', '5L3'),
+    W('w13', 'tor', '2T1', 'motor', 'U1'), W('w14', 'tor', '4T2', 'motor', 'V1'), W('w15', 'tor', '6T3', 'motor', 'W1'),
+    W('wc1', 'mcb3', 'load-1', 'stop', '1'), W('wc2', 'stop', '2', 'start', '3'),
+    W('wc3', 'start', '4', 'tor', '95'), W('wc4', 'tor', '96', 'km', 'A1'),
+    W('wc5', 'km', 'A2', 'mccb', 'line-3'),
+    W('ws1', 'stop', '2', 'km', '13-NO'), W('ws2', 'km', '14-NO', 'tor', '95'),
+    W('wl1', 'km', 'A1', 'run', 'X1'), W('wl2', 'run', 'X2', 'meter', '1'),
+  ];
+  const resolveKunci = (s) => `${s.uid}|${s.terminal}`;
+  const runSolver = (now) => solver.solve({ instances, wires, elemenByUid: el, resolveKunci, now });
+
+  let out = runSolver(1000000);
+  check('solverKanvas awal: motor stop, KM off, lampu mati',
+    el.motor.state === 'stop' && el.km.state === 'off' && el.run.lit === false);
+  check('solverKanvas awal: kabel sumber live, kabel motor mati', out.kabelLive.has('w1') && out.kabelLive.has('w7') && !out.kabelLive.has('w13'));
+
+  el.start.setPressed(true); await tick();
+  out = runSolver(1000000); await tick();
+  check('solverKanvas START: KM ON + motor forward', el.km.state === 'on' && el.motor.state === 'forward',
+    `km=${el.km.state} motor=${el.motor.state}`);
+  check('solverKanvas START: lampu RUN menyala + meter 5500W', el.run.lit === true && el.meter.loadWatt === 5500,
+    `run=${el.run.lit} loadWatt=${el.meter.loadWatt}`);
+  el.start.setPressed(false); await tick();
+  runSolver(1000100);
+  check('solverKanvas seal-in: START lepas motor tetap jalan', el.motor.state === 'forward' && el.km.state === 'on');
+
+  el.tor.setAttribute('current-amp', '5'); await tick();
+  runSolver(1000200);
+  check('solverKanvas overload: belum trip sesaat', el.tor.isTripped === false && el.motor.state === 'forward');
+  out = runSolver(1002800);
+  check('solverKanvas overload ≥2,5dt: TOR trip + motor stop', el.tor.isTripped === true && el.motor.state === 'stop');
+  check('solverKanvas pesan TOR trip otomatis', /TOR trip otomatis/.test(out.pesan || ''), out.pesan || '');
+  el.tor.reset(); el.tor.setAttribute('current-amp', '15'); await tick();
+  runSolver(1003000);
+  check('solverKanvas reset TOR: motor tidak jalan sendiri', el.motor.state === 'stop');
+
+  wires = wires.concat([W('wshort', 'mcb3', 'load-1', 'meter', '1')]);
+  out = runSolver(1004000);
+  check('solverKanvas korslet R-N: MCCB trip oleh solver', el.mccb.isConducting === false && el.mccb.state === 'trip',
+    `mccb=${el.mccb.state}`);
+  check('solverKanvas pesan hubung singkat', /Hubung singkat/.test(out.pesan || ''), out.pesan || '');
+}
+{
+  // Trafo sebagai sumber tegangan pada solver kanvas.
+  const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
+  const solver = buatSolverKanvas(A, window.NetlistSolver);
+  const tr = buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' });
+  const pl = buat('industrial-pilot-lamp', { color: 'yellow', label: 'TRIP', voltage: '220V AC', lit: 'false' });
+  await tick();
+  const inst = [{ uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] }, { uid: 'pl2', terminals: ['X1', 'X2'] }];
+  const wires2 = [
+    { id: 'wt1', from: { uid: 'trafo', terminal: 'R' }, to: { uid: 'pl2', terminal: 'X1' } },
+    { id: 'wt2', from: { uid: 'trafo', terminal: 'N' }, to: { uid: 'pl2', terminal: 'X2' } },
+  ];
+  const resolveKunci = (s) => `${s.uid}|${s.terminal}`;
+  let o2 = solver.solve({ instances: inst, wires: wires2, elemenByUid: { trafo: tr, pl2: pl }, resolveKunci, now: 2000000 });
+  check('solverKanvas trafo ON: pilot R-N menyala', pl.lit === true && o2.kabelLive.has('wt1'));
+  tr.state = 'off'; await tick();
+  solver.solve({ instances: inst, wires: wires2, elemenByUid: { trafo: tr, pl2: pl }, resolveKunci, now: 2000100 });
+  check('solverKanvas trafo OFF: pilot padam', pl.lit === false);
+}
+
+console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
+window.close();
+process.exit(fail ? 1 : 0);
