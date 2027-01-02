@@ -71,7 +71,7 @@
         'huyu-rcbo':              { daya: [['1', '2'], ['N1', 'N2']] },
         'busbar-terminal':        { terminal: ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'] },
         'emergency-stop':         { auxNC: [['11', '12']], auxNO: [['13', '14']] },
-        'control-psu':            { acIn: ['L', 'N'], dcOut: ['DC+', 'DC-'] }
+        'control-psu':            { acIn: ['L', 'N', 'PE'], dcOut: ['DC+', 'DC-'], terminal: ['DC+', 'DC-', 'L', 'N', 'PE'] }
     };
 
     const SIDES_3P = ['R', 'S', 'T'];

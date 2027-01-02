@@ -203,10 +203,10 @@ const KATALOG = [
         titik: gabungTitik(baris(['11', '12'], 0.92), baris(['13', '14'], 0.08)),
     },
     {
-        id: 'psu', nama: 'PSU Kontrol DC', komponen: ControlPSU, lebar: 190,
+        id: 'psu', nama: 'PSU Kontrol DC', komponen: ControlPSU, lebar: 152,
         atribut: { state: 'on', 'in-voltage': '220V AC', 'out-voltage': '12V DC' },
-        terminal: ['L', 'N', 'DC+', 'DC-'],
-        titik: gabungTitik(baris(['L', 'N'], 0.08), baris(['DC-', 'DC+'], 0.94)),
+        terminal: ['DC+', 'DC-', 'L', 'N', 'PE'],
+        titik: { 'DC+': [0.28, 0.09], 'DC-': [0.57, 0.09], L: [0.23, 0.89], N: [0.5, 0.89], PE: [0.77, 0.89] },
     },
     {
         id: 'lampu-dc', nama: 'Pilot DC', komponen: PilotLamp, lebar: 75,
