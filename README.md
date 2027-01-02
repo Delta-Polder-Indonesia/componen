@@ -1,8 +1,60 @@
-# Komponen Material Listrik (Web Components)
+# Electric Circuits Simulator — Komponen Material Listrik
 
-Kumpulan komponen material instalasi/control listrik dalam bentuk **Web Component**
-(Custom Elements + Shadow DOM), siap dirangkai menjadi halaman simulasi instalasi listrik.
-Tanpa dependensi eksternal — semua CSS/JS inline di dalam tiap komponen.
+Simulator perakit rangkaian listrik berbasis web: pengguna menaruh komponen listrik
+di kanvas, menggesernya bebas, lalu menyambungkan kabel sendiri antar-terminal —
+persis seperti merakit di meja kerja, langsung dari browser tanpa backend.
+
+🌐 **Demo langsung:** https://delta-polder-indonesia.github.io/componen/
+(setiap push ke `main` otomatis ter-deploy lewat GitHub Actions + GitHub Pages)
+
+Material listriknya sendiri adalah pustaka **Web Components** (Custom Elements +
+Shadow DOM) yang digambar dan berinteraksi apa adanya — terminal kabel menempel
+langsung pada baut gambar komponennya, tanpa lapisan tombol di atasnya.
+
+## Fitur kanvas perakit (`simulasi-jsx/`)
+
+- **Kanvas penuh** model viewport referensi: pan lewat latar, zoom berjangkar
+  kursor, pinch dua jari, tombol **Paskan**. Papan 12000×12000, grid titik 20px
+  dengan snap, kabel siku-siku satu sudut ala referensi.
+- **Palet 24 komponen** berkelompok (Sumber & Proteksi, Daya & Motor, Kontrol,
+  Rumah & Beban, DC Kontrol, Aksesoris & Skun) lengkap dengan pencarian, plus
+  **Sirkuit Contoh**: Rumah (MCB, saklar, lampu LED, stopkontak) dan DOL
+  (kontaktor, TOR, motor 3 fasa).
+- **Kabel wajib lewat skun.** Kabel tidak bisa langsung ke baut: pasang skun
+  garpu-Y pada baut (skun lengket magnetis, besinya di bawah baut, dan ikut
+  bergerak saat komponen pemilik baut digeser), lalu **klik dua kali skun**
+  untuk mengeluarkan kabel dan klik skun tujuan untuk menyambung. Kabel
+  berlabuh di bibir barrel skun — skun menjadi jembatan dari kabel ke baut.
+  Klik satu kali pada skun berarti menggesernya. Klik ganda pada kabel membalik
+  tikungannya; Delete/Backspace menghapus pilihan.
+- **Panel Pengaturan Komponen** di kiri bawah kanvas muncul saat komponen
+  diklik: label dapat diedit, baris Waveform (DC/AC/Pulse) untuk sumber,
+  nilai parameter utama, atribut lain, dan daftar terminal beserta status
+  terkabelnya. Untuk kabel terpilih panel yang sama menampilkan kedua ujungnya.
+- **Dial putar nilai** di kanan layar untuk komponen berparameter angka
+  (watt lampu, ampere MCCB/TOR, rpm motor, set-sec timer, kWh meter,
+  sensitivitas ELCB): digit 1–9 melingkar, tombol −/+ dengan pengali
+  otomatis 1/10/100.
+- **Bottom bar simulasi**: tombol aksi komponen (redupkan, putar 90°, balik,
+  hapus), tombol **Simulation**, area status, dan unduhan gambar rangkaian (SVG).
+- Panel kiri full sampai dasar layar dengan scrollbar vertikal tipis yang
+  melayang di atas konten.
+
+## Cara Menggunakan
+
+1. Taruh komponen dari palet kiri: klik komponen lalu klik kanvas, seret dari
+   palet, atau klik dua kali untuk langsung menaruh.
+2. Geser komponen dengan menarik badannya; scroll untuk zoom, seret latar
+   untuk menggeser pandangan.
+3. Pasang skun pada baut tujuan: seret skun ke baut — skun akan lengket
+   magnetis tepat pada bautnya.
+4. Sambungkan kabel: klik dua kali skun untuk mengeluarkan kabel, arahkan
+   kursor (klik untuk titik perantara, klik ganda untuk membalik tikungan),
+   lalu klik skun tujuan.
+5. Klik satu komponen untuk mengatur propertinya di panel kiri bawah;
+   putar dial di kanan layar untuk mengubah nilai numeriknya.
+6. Tombol **Simulation** di bottom bar menyalakan/mematikan mode simulasi;
+   ikon kamera mengunduh gambar rangkaian.
 
 ## Komponen yang tersedia
 
@@ -26,45 +78,53 @@ Tanpa dependensi eksternal — semua CSS/JS inline di dalam tiap komponen.
 | `<elcb-rcb>` | ELCB/RCD 30 mA (Phase 5) | `ELCB` | `components/elcb-rcb.js` |
 | `<emergency-stop>` | E-Stop jamur latching (Phase 5) | `E-Stop` | `components/emergency-stop.js` |
 | `<control-psu>` | PSU kontrol AC→DC (Phase 5) | `PSU Kontrol DC` | `components/control-psu.js` |
+| `<led-bulb-fitting>` | Lampu LED fiting ulir (L/N timbul di bodi) | `Lampu LED` | `components/led-bulb-fitting.js` |
+| `<fork-skun-lug>` | Skun kabel garpu-Y 4 warna (kuning/hitam/biru/merah) | `Skun Garpu` | `components/fork-skun-lug.js` |
 
 Detail atribut, event, terminal, dan API tiap komponen: [`docs/AUDIT.md`](docs/AUDIT.md).
 
-## Simulasi instalasi listrik
+## Simulasi instalasi listrik (`simulasi/`)
 
-Simulasi di [`simulasi/`](simulasi/) sudah jauh melampaui bukti konsep awal: DOL starter
-motor 3-phase + timer ON-delay, kabel bebas antar-terminal, rangkaian rumah 1-fasa
-(ELCB → saklar/lampu/stopkontak) dan jalur DC kontrol (PSU → E-stop → indikator beban DC)
-semuanya dihitung oleh mesin netlist (`simulasi/netlist.js`) yang membaca kontak komponen
-asli lewat `simulasi/adapter.js`. Ada juga panel **Mode Belajar**: Praktikum Terpandu
-(checklist DOL & rumah; D2/D3 tetap tercatat selesai sesudah motor berhenti, dengan label
-“AKTIF SAAT INI” terpisah) dan Troubleshooting (injeksi gangguan ELCB/TOR/suplai putus,
-diagnosis multi-gejala). Rencana & status tiap fase ada di
-[`docs/RENCANA-SIMULASI.md`](docs/RENCANA-SIMULASI.md).
+Halaman simulasi lama di [`simulasi/`](simulasi/) sudah jauh melampaui bukti
+konsep awal: DOL starter motor 3-phase + timer ON-delay, kabel bebas
+antar-terminal, rangkaian rumah 1-fasa (ELCB → saklar/lampu/stopkontak) dan
+jalur DC kontrol (PSU → E-stop → indikator beban DC) semuanya dihitung oleh
+mesin netlist (`simulasi/netlist.js`) yang membaca kontak komponen asli
+lewat `simulasi/adapter.js`. Ada juga panel **Mode Belajar**: Praktikum
+Terpandu (checklist DOL & rumah) dan Troubleshooting (injeksi gangguan
+ELCB/TOR/suplai putus, diagnosis multi-gejala). Rencana & status tiap fase
+ada di [`docs/RENCANA-SIMULASI.md`](docs/RENCANA-SIMULASI.md).
 
-```bash
-python3 -m http.server 8000
-# buka http://localhost:8000/simulasi/
-npm test   # regresi jsdom: 170 PASS, 0 FAIL (penutupan Phase 6)
+Cara main di halaman simulasi: ON-kan MCCB → MCB 3-Phase, tahan START (hijau)
+sesaat sampai motor jalan (seal-in 13-14 mengunci kontaktor), tekan STOP
+(merah) untuk berhenti. Aktifkan centang timer untuk melihat motor menunggu
+jeda, atau paksa beban lebih untuk melihat TOR trip. Di panel rumah, klik
+saklar/ELCB/E-stop/PSU dan pilih preset beban stopkontak (0–1500 W) — daya
+rumah ikut terbaca di meter.
+
+## Struktur proyek
+
+```
+components/            satu file satu Web Component material listrik
+simulasi-jsx/          aplikasi kanvas perakit (React + Vite)
+  src/canvas/          CircuitCanvas.jsx / .css — viewport, palet, panel, dial, bottom bar
+  src/components/      wrapper JSX untuk custom elements
+  src/main.jsx         registrasi semua elemen komponen
+simulasi/              halaman simulasi statis + solver netlist
+tests/                 tes otomatis regresi (170 asersi)
+docs/                  audit & rencana pengembangan
+.github/workflows/     CI (tes + build) dan deploy GitHub Pages
 ```
 
-Versi kanvas JSX/React tersedia di [`simulasi-jsx/`](simulasi-jsx/): pengguna menaruh
-material dari palet, menggesernya di papan kanvas, lalu menyambungkan kabel sendiri pada
-lubang sekrup terminal komponen (`src/canvas/CircuitCanvas.jsx`, melalui wrapper JSX di
-`src/components/KomponenListrik.jsx`). Materialnya tetap Web Components yang sama dari `components/`;
-solver panel tetap berada di halaman HTML statis. Jalankan dengan:
+## Teknologi
 
-```bash
-cd simulasi-jsx
-npm install
-npm run dev
-# buka http://localhost:5173/
-```
-
-Cara main: ON-kan MCCB → MCB 3-Phase, tahan START (hijau) sesaat sampai motor jalan
-(seal-in 13-14 mengunci kontaktor), tekan STOP (merah) untuk berhenti.
-Aktifkan centang timer untuk melihat motor menunggu jeda, atau paksa beban lebih untuk melihat TOR trip.
-Di panel rumah, klik saklar/ELCB/E-stop/PSU dan pilih preset beban stopkontak
-(0–1500 W) — daya rumah ikut terbaca di meter.
+- **React 19 + Vite 6** untuk aplikasi kanvas (`simulasi-jsx/`).
+- **Web Components** (Custom Elements + Shadow DOM) untuk setiap komponen
+  listrik — tanpa dependensi eksternal, CSS/JS inline di dalam tiap komponen.
+- Kanvas DOM + SVG (bukan `<canvas>`) dengan model viewport
+  `translate(pan) · scale(zoom)`, snap grid 20px, dan rute kabel siku-siku.
+- **GitHub Actions**: CI menjalankan tes otomatis dan build pada setiap
+  pull request; deploy ke **GitHub Pages** otomatis setiap push ke `main`.
 
 ## Status pengembangan
 
@@ -82,8 +142,9 @@ Ringkasan penutupan Phase 6 (detail di [`docs/RENCANA-SIMULASI.md`](docs/RENCANA
 | 5 Komponen baru (6 dasar rumah & kontrol) | ⚠️ sebagian; sisanya belum |
 | 6 Uji otomatis, beban DC, preset, Praktikum, Troubleshooting | ⚠️ sebagian besar selesai — `npm test` **170 PASS, 0 FAIL**; keyboard/ARIA & panduan bergambar belum |
 
-Semua fase itu berada di branch `arena/044c56aa-componen` di atas `main` dan sedang
-diusulkan lewat **PR #1** yang masih terbuka; branch tersebut **belum di-merge ke `main`**.
+Lapisan kanvas JSX di atas halaman simulasi statis terus dikembangkan di
+branch `arena/044c56aa-componen` melalui **PR #1** yang terbuka; setelah
+di-merge ke `main`, GitHub Pages langsung ter-deploy dari workflow Actions.
 
 ## Memakai komponen di halaman sendiri
 
@@ -100,9 +161,10 @@ Setiap komponen adalah file JS mandiri yang mendaftarkan satu custom element:
 </script>
 ```
 
-File di `components/` adalah hasil extract otomatis dari halaman demo asli per komponen
-(file demo di root kini telah dihapus; salinannya tetap ada di riwayat git) — jangan edit
-manual kecuali benar-benar perlu mengubah materialnya.
+File di `components/` adalah hasil extract otomatis dari halaman demo asli per
+komponen (file demo di root kini telah dihapus; salinannya tetap ada di
+riwayat git) — jangan edit manual kecuali benar-benar perlu mengubah
+materialnya.
 
-> ⚠️ Simulasi edukasi tanpa tegangan asli. Instalasi listrik nyata hanya boleh dikerjakan
-> oleh orang yang berkompeten dan berizin.
+> ⚠️ Simulasi edukasi tanpa tegangan asli. Instalasi listrik nyata hanya
+> boleh dikerjakan oleh orang yang berkompeten dan berizin.
