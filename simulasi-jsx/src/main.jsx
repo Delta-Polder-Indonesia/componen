@@ -15,7 +15,7 @@ import '../../components/industrial-push-button.js';
 import '../../components/industrial-pilot-lamp.js';
 import '../../components/omron-timer-h3y2.js';
 import '../../components/wall-toggle-switch.js';
-import '../../components/load-lamp.js';
+import '../../components/led-bulb-fitting.js';
 import '../../components/wall-socket.js';
 import '../../components/elcb-rcb.js';
 import '../../components/emergency-stop.js';
