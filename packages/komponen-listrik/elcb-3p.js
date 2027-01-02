@@ -146,8 +146,14 @@ class Elcb3P extends HTMLElement {
     }
 
     render() {
+        const labelT = (t) => {
+            const f = t.split('-')[1];
+            if (f === 'N') return 'N';
+            if (f === 'L') return 'L1';
+            return 'L' + ({ R: '1', S: '2', T: '3' }[f] || '');
+        };
         const slot = (t, keterangan) =>
-            `<div class="pole-slot-term"><div class="screw-hole" data-terminal="${t}" title="Terminal ${t} ${keterangan}"><div class="screw-head"></div></div></div>`;
+            `<div class="pole-slot-term"><span class="term-print">${labelT(t)}</span><div class="screw-hole" data-terminal="${t}" title="Terminal ${t} ${keterangan}"><div class="screw-head"></div></div></div>`;
         const barisAtas = ELCB_TERMINAL_ATAS.map((t) => slot(t, '(masuk)')).join('');
         const barisBawah = ELCB_TERMINAL_BAWAH.map((t) => slot(t, '(keluar)')).join('');
         const garisModul = '<span></span>'.repeat(ELCB_POLES);
@@ -210,6 +216,22 @@ class Elcb3P extends HTMLElement {
                 justify-content: center;
                 position: relative;
             }
+
+            /* Tanda terminal tercetak di bodi (di atas sekrup atas, di bawah sekrup bawah) */
+            .term-print {
+                position: absolute;
+                left: 50%;
+                transform: translateX(-50%);
+                font-size: 10px;
+                font-weight: 800;
+                line-height: 1;
+                letter-spacing: 0.06em;
+                color: #666b68;
+                pointer-events: none;
+            }
+
+            .terminal-row.top .term-print { top: 5px; }
+            .terminal-row.bottom .term-print { bottom: 5px; }
 
             .pole-slot-term:not(:last-child) {
                 border-right: 1px solid #cfd2d0;
