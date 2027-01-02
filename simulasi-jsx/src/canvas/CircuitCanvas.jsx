@@ -12,7 +12,7 @@ import {
     PilotLamp,
     TimerH3Y2,
     WallToggleSwitch,
-    LoadLamp,
+    LedBulbFitting,
     WallSocket,
     ELCB,
     EmergencyStop,
@@ -134,10 +134,10 @@ const KATALOG = [
         titik: { in: [0.12, 0.88], out: [0.88, 0.88] },
     },
     {
-        id: 'lampu-beban', nama: 'Lampu Beban', komponen: LoadLamp, lebar: 130,
-        atribut: { watt: '60', lit: 'false', label: 'LAMPU', voltage: '220V AC' },
-        terminal: ['X1', 'X2'],
-        titik: baris(['X1', 'X2'], 0.94),
+        id: 'lampu-beban', nama: 'Lampu LED', komponen: LedBulbFitting, lebar: 190,
+        atribut: { state: 'off', watt: '9W' },
+        terminal: ['center', 'thread'],
+        titik: { center: [0.382, 0.104], thread: [0.618, 0.104] },
     },
     {
         id: 'stopkontak', nama: 'Stopkontak', komponen: WallSocket, lebar: 150,
@@ -230,8 +230,8 @@ function buatPreset(jenis) {
         ]
         : [
             ['meter', '2', 'elcb', 'in-L'], ['meter', '1', 'elcb', 'in-N'],
-            ['elcb', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'X1'],
-            ['lampu', 'X2', 'elcb', 'out-N'], ['elcb', 'out-L', 'stopkontak', 'L'],
+            ['elcb', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
+            ['lampu', 'thread', 'elcb', 'out-N'], ['elcb', 'out-L', 'stopkontak', 'L'],
             ['elcb', 'out-N', 'stopkontak', 'N'], ['elcb', 'out-L', 'psu', 'L'],
             ['elcb', 'out-N', 'psu', 'N'], ['psu', 'DC+', 'estop', '11'],
             ['estop', '12', 'lcd', 'X1'], ['lcd', 'X2', 'psu', 'DC-'],
