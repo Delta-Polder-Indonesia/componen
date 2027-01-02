@@ -253,6 +253,7 @@ export default function CircuitCanvas() {
     const [instances, setInstances] = useState(presetAwal.instances);
     const [wires, setWires] = useState(presetAwal.wires);
     const [titikTerminal, setTitikTerminal] = useState({});
+    const [terminalAsli, setTerminalAsli] = useState(() => new Set());
     const [pending, setPending] = useState(null);
     const [draftPoints, setDraftPoints] = useState([]);
     const [mouse, setMouse] = useState({ x: 0, y: 0 });
@@ -296,6 +297,7 @@ export default function CircuitCanvas() {
     const ukurTerminal = useCallback(() => {
         if (!boardRef.current) return;
         const next = {};
+        const asli = new Set();
         instances.forEach((inst) => {
             const wrap = wrapRefs.current[inst.uid];
             const host = wrap?.querySelector('.rakit-host > *');
@@ -312,6 +314,7 @@ export default function CircuitCanvas() {
                     const r = node.getBoundingClientRect();
                     x = r.left + r.width / 2 - wrapRect.left;
                     y = r.top + r.height / 2 - wrapRect.top;
+                    asli.add(kunciTitik(inst.uid, terminal));
                 } else if (katalog.titik?.[terminal]) {
                     const [fx, fy] = katalog.titik[terminal];
                     x = hostRect.left - wrapRect.left + fx * hostRect.width;
@@ -323,6 +326,7 @@ export default function CircuitCanvas() {
             });
         });
         setTitikTerminal(next);
+        setTerminalAsli(asli);
     }, [instances, zoom]);
 
     useEffect(() => {
@@ -333,6 +337,27 @@ export default function CircuitCanvas() {
             window.removeEventListener('resize', ukurTerminal);
         };
     }, [ukurTerminal]);
+
+    useEffect(() => {
+        instances.forEach((inst) => {
+            const host = wrapRefs.current[inst.uid]?.querySelector('.rakit-host > *');
+            const root = host?.shadowRoot;
+            if (!root) return;
+            katalogById[inst.typeId].terminal.forEach((terminal) => {
+                const node = root.querySelector(`[data-terminal="${String(terminal).replace(/"/g, '')}"]`);
+                if (!node) return;
+                const aktif = pending?.uid === inst.uid && pending.terminal === terminal;
+                const terkabel = terminalTerpakai.has(kunciTitik(inst.uid, terminal));
+                node.setAttribute('data-canvas', aktif ? 'aktif' : terkabel ? 'terkabel' : '');
+                node.style.cursor = 'default';
+                node.style.filter = aktif
+                    ? 'drop-shadow(0 0 5px #c2410c)'
+                    : terkabel
+                        ? 'drop-shadow(0 0 4px rgba(22, 163, 74, 0.85))'
+                        : '';
+            });
+        });
+    }, [instances, pending, terminalTerpakai]);
 
     const titikDari = useCallback((sambungan) => {
         const inst = byUid[sambungan.uid];
@@ -387,6 +412,43 @@ export default function CircuitCanvas() {
         });
         setPesan(`Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
         setPending(null);
+    }
+
+    function tekanSekrup(uid, terminal) {
+        const sama = pending?.uid === uid && pending?.terminal === terminal;
+        if (pending && sama) {
+            setPending(null);
+            setPesan('Penyambungan kabel dibatalkan.');
+            suppressScrewClickRef.current = true;
+            kabelSeretRef.current = false;
+            return;
+        }
+        if (pending) {
+            selesaikanKabel(uid, terminal);
+            suppressScrewClickRef.current = true;
+            kabelSeretRef.current = false;
+            return;
+        }
+        setPending({ uid, terminal });
+        suppressScrewClickRef.current = true;
+        kabelSeretRef.current = true;
+    }
+
+    function lepasSekrup(uid, terminal) {
+        const sama = pending?.uid === uid && pending?.terminal === terminal;
+        if (kabelSeretRef.current && pending && !sama) {
+            selesaikanKabel(uid, terminal);
+            suppressScrewClickRef.current = true;
+        }
+        kabelSeretRef.current = false;
+    }
+
+    function terminalDariEvent(e, inst) {
+        const jalur = e.nativeEvent?.composedPath?.() || e.composedPath?.() || [];
+        const node = jalur.find((n) => n?.nodeType === 1 && n.hasAttribute?.('data-terminal'));
+        if (!node) return null;
+        const nama = node.getAttribute('data-terminal');
+        return katalogById[inst.typeId].terminal.includes(nama) ? nama : null;
     }
 
     function klikTerminal(uid, terminal) {
@@ -978,12 +1040,31 @@ export default function CircuitCanvas() {
                                     style={{ left: inst.x, top: inst.y }}
                                     onPointerDown={(e) => {
                                         setTerpilih(inst.uid);
+                                        const term = terminalDariEvent(e, inst);
+                                        if (term) {
+                                            tekanSekrup(inst.uid, term);
+                                            return;
+                                        }
                                         if (e.target?.closest?.('button, input, select, textarea, a')) return;
                                         mulaiGeser(e, inst);
                                     }}
                                     onPointerMove={geserKomponen}
-                                    onPointerUp={selesaiGeser}
+                                    onPointerUp={(e) => {
+                                        const term = terminalDariEvent(e, inst);
+                                        if (term) lepasSekrup(inst.uid, term);
+                                        selesaiGeser();
+                                    }}
                                     onPointerCancel={selesaiGeser}
+                                    onClick={(e) => {
+                                        const term = terminalDariEvent(e, inst);
+                                        if (!term) return;
+                                        e.stopPropagation();
+                                        if (suppressScrewClickRef.current) {
+                                            suppressScrewClickRef.current = false;
+                                            return;
+                                        }
+                                        klikTerminal(inst.uid, term);
+                                    }}
                                 >
                                     <span className="rakit-host">
                                         <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} />
@@ -997,6 +1078,7 @@ export default function CircuitCanvas() {
                             return katalog.terminal.map((terminal) => {
                                 const titik = titikDari({ uid: inst.uid, terminal });
                                 if (!titik) return null;
+                                if (terminalAsli.has(kunciTitik(inst.uid, terminal))) return null;
                                 const aktif = pending?.uid === inst.uid && pending?.terminal === terminal;
                                 const terkabel = terminalTerpakai.has(kunciTitik(inst.uid, terminal));
                                 return (
@@ -1007,33 +1089,10 @@ export default function CircuitCanvas() {
                                         style={{ left: titik.x, top: titik.y }}
                                         title={`${inst.label} — sekrup ${terminal}`}
                                         aria-label={`Sekrup ${terminal} pada ${inst.label}`}
-                                        onPointerDown={(e) => {
-                                            const sama = pending?.uid === inst.uid && pending?.terminal === terminal;
-                                            if (pending && sama) {
-                                                setPending(null);
-                                                setPesan('Penyambungan kabel dibatalkan.');
-                                                suppressScrewClickRef.current = true;
-                                                kabelSeretRef.current = false;
-                                                return;
-                                            }
-                                            if (pending) {
-                                                selesaikanKabel(inst.uid, terminal);
-                                                suppressScrewClickRef.current = true;
-                                                kabelSeretRef.current = false;
-                                                return;
-                                            }
-                                            setPending({ uid: inst.uid, terminal });
-                                            suppressScrewClickRef.current = true;
-                                            kabelSeretRef.current = true;
-                                        }}
+                                        onPointerDown={() => tekanSekrup(inst.uid, terminal)}
                                         onPointerUp={(e) => {
                                             e.stopPropagation();
-                                            const sama = pending?.uid === inst.uid && pending?.terminal === terminal;
-                                            if (kabelSeretRef.current && pending && !sama) {
-                                                selesaikanKabel(inst.uid, terminal);
-                                                suppressScrewClickRef.current = true;
-                                            }
-                                            kabelSeretRef.current = false;
+                                            lepasSekrup(inst.uid, terminal);
                                         }}
                                         onClick={(e) => {
                                             e.stopPropagation();
