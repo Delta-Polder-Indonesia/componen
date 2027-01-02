@@ -1,6 +1,8 @@
 // <led-bulb-fitting> — lampu LED dengan fiting plafon.
 // Terminal sekrup (data-terminal): "center" = kontak tengah (Fasa/L),
-// "thread" = ulir (Netral/N). Klik bohlam untuk uji ON/OFF manual.
+// "thread" = ulir (Netral/N). Tanda cetak timbul "L" dan "N" menyatu pada
+// bodi plastik fiting di bawah masing-masing baut. Klik bohlam untuk uji
+// ON/OFF manual.
 // Atribut: state ("on"/"off"), watt (label daya), width.
 class LedBulbFitting extends HTMLElement {
     static get observedAttributes() {
@@ -154,6 +156,25 @@ class LedBulbFitting extends HTMLElement {
             .lamp-wrapper.lit .bulb-core-glow {
                 opacity: 0.9;
             }
+
+            /* Efek cetakan timbul/molding langsung pada bodi fiting */
+            .molded-mark {
+                font-family: 'Segoe UI', Arial, sans-serif;
+                font-size: 11px;
+                font-weight: 800;
+                fill: #64748b;
+                letter-spacing: 0.4px;
+                pointer-events: none;
+            }
+
+            .molded-highlight {
+                font-family: 'Segoe UI', Arial, sans-serif;
+                font-size: 11px;
+                font-weight: 800;
+                fill: rgba(255, 255, 255, 0.9);
+                letter-spacing: 0.4px;
+                pointer-events: none;
+            }
         </style>
 
         <div class="lamp-wrapper ${this._state === 'on' ? 'lit' : ''}" id="bulbUnit">
@@ -223,6 +244,17 @@ class LedBulbFitting extends HTMLElement {
                     <circle class="screw-ring" cx="136" cy="26" r="10" fill="#f8fafc" stroke="#1e293b" stroke-width="2" />
                     <line x1="131" y1="21" x2="141" y2="31" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" />
                     <line x1="141" y1="21" x2="131" y2="31" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" />
+                </g>
+
+                <!-- Tanda Cetakan Timbul (Embossed) "L" & "N" Menyatu di Bodi Fiting Bawah Baut -->
+                <g>
+                    <!-- Cetakan L di bawah baut kiri -->
+                    <text x="84" y="56.8" text-anchor="middle" class="molded-highlight">L</text>
+                    <text x="84" y="56" text-anchor="middle" class="molded-mark">L</text>
+
+                    <!-- Cetakan N di bawah baut kanan -->
+                    <text x="136" y="56.8" text-anchor="middle" class="molded-highlight">N</text>
+                    <text x="136" y="56" text-anchor="middle" class="molded-mark">N</text>
                 </g>
 
                 <!-- 5. Badan Bohlam LED (Dapat diklik untuk uji ON/OFF manual) -->
