@@ -25,7 +25,7 @@
 
     class RotaryValueDial extends HTMLElement {
         static get observedAttributes() {
-            return ['value', 'unit', 'size'];
+            return ['value', 'unit', 'size', 'mode'];
         }
 
         constructor() {
@@ -35,6 +35,7 @@
             this._value = Number.isFinite(nilaiAwal) ? nilaiAwal : 12;
             this._unit = this.getAttribute('unit') || 'V';
             this._size = this.getAttribute('size') || '220px';
+            this._mode = this.getAttribute('mode') || 'value';
 
             // Menentukan pengali (decade multiplier) dan angka aktif (1..9) dari nilai awal
             this._syncStateFromValue(this._value);
@@ -91,6 +92,7 @@
             }
             if (name === 'unit') this._unit = newVal;
             if (name === 'size') this._size = newVal;
+            if (name === 'mode') this._mode = newVal || 'value';
             if (this.shadowRoot.innerHTML) {
                 this.render();
                 this.setupEvents();
@@ -139,6 +141,44 @@
         }
 
         render() {
+            if (this._mode === 'direction') {
+                this.shadowRoot.innerHTML = `
+                    <style>
+                        :host { display:inline-block; width:${this._size}; height:${this._size}; user-select:none; -webkit-user-select:none; touch-action:none; }
+                        svg { width:100%; height:100%; display:block; overflow:visible; }
+                        .direction-hit { cursor:pointer; }
+                        .direction-hit text { fill:#7f858d; font:400 24px 'Segoe UI',Arial,sans-serif; }
+                        .direction-hit.aktif text { fill:#b7b315; font-weight:700; }
+                        .scale-btn { cursor:pointer; }
+                        .scale-btn:hover circle { fill:#2f3339; }
+                        .yellow-pointer-group { cursor:grab; }
+                        .yellow-pointer-group:active { cursor:grabbing; }
+                    </style>
+                    <svg id="dialSvg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+                        <g class="scale-btn" id="btnMinus" transform="translate(110,23)">
+                            <circle cx="0" cy="0" r="20" fill="#23262b"/>
+                            <rect x="-11.5" y="-2.2" width="23" height="4.4" rx=".6" fill="#7c828a"/>
+                        </g>
+                        <g class="scale-btn" id="btnPlus" transform="translate(201,134)">
+                            <circle cx="0" cy="0" r="20" fill="#23262b"/>
+                            <rect x="-11.5" y="-2.2" width="23" height="4.4" rx=".6" fill="#7c828a"/>
+                            <rect x="-2.2" y="-11.5" width="4.4" height="23" rx=".6" fill="#7c828a"/>
+                        </g>
+                        <circle id="outerRing" cx="110" cy="118" r="75" fill="#26292e"/>
+                        <circle cx="110" cy="118" r="36" fill="#17191d"/>
+                        <text id="centerValueText" x="110" y="118" text-anchor="middle" dominant-baseline="central"
+                            font-family="'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="500" fill="#828890">0°</text>
+                        <g class="direction-hit" data-angle="0" transform="translate(110 49)"><circle r="17" fill="transparent"/><text text-anchor="middle" dominant-baseline="central">↑</text></g>
+                        <g class="direction-hit" data-angle="90" transform="translate(179 118)"><circle r="17" fill="transparent"/><text text-anchor="middle" dominant-baseline="central">→</text></g>
+                        <g class="direction-hit" data-angle="180" transform="translate(110 187)"><circle r="17" fill="transparent"/><text text-anchor="middle" dominant-baseline="central">↓</text></g>
+                        <g class="direction-hit" data-angle="270" transform="translate(41 118)"><circle r="17" fill="transparent"/><text text-anchor="middle" dominant-baseline="central">←</text></g>
+                        <g id="yellowPointerGroup" class="yellow-pointer-group" transform="translate(110 118) rotate(-90)">
+                            <circle cx="94" cy="0" r="26" fill="transparent"/>
+                            <polygon points="75,0 113,-21 113,21" fill="#b7b315"/>
+                        </g>
+                    </svg>`;
+                return;
+            }
             // Hitung koordinat angka 1..9 di cincin luar
             const cx = 110;
             const cy = 118;
@@ -247,6 +287,17 @@
         }
 
         updateVisuals() {
+            if (this._mode === 'direction') {
+                const centerText = this.shadowRoot.getElementById('centerValueText');
+                const pointerGroup = this.shadowRoot.getElementById('yellowPointerGroup');
+                const angle = ((Math.round(this._value / 90) * 90) % 360 + 360) % 360;
+                if (centerText) centerText.textContent = `${angle}°`;
+                if (pointerGroup) pointerGroup.setAttribute('transform', `translate(110, 118) rotate(${angle - 90})`);
+                this.shadowRoot.querySelectorAll('.direction-hit').forEach((hit) => {
+                    hit.classList.toggle('aktif', Number(hit.getAttribute('data-angle')) === angle);
+                });
+                return;
+            }
             const centerText = this.shadowRoot.getElementById('centerValueText');
             const pointerGroup = this.shadowRoot.getElementById('yellowPointerGroup');
             const digitLabels = this.shadowRoot.querySelectorAll('.digit-text');
@@ -300,6 +351,13 @@
         }
 
         _applyAngleSelection(angleDeg) {
+            if (this._mode === 'direction') {
+                const relative = (angleDeg + 90 + 360) % 360;
+                this._value = (Math.round(relative / 90) % 4) * 90;
+                this.updateVisuals();
+                this._emitChange();
+                return;
+            }
             // Posisi kontinu 1.0 sampai 9.9 berdasarkan sudut dari puncak atas (-90 deg)
             let rel = (angleDeg - (-90)) % 360;
             if (rel < 0) rel += 360;
@@ -326,6 +384,53 @@
 
         setupEvents() {
             const pointerGroup = this.shadowRoot.getElementById('yellowPointerGroup');
+            if (this._mode === 'direction') {
+                const outerRing = this.shadowRoot.getElementById('outerRing');
+                const btnMinus = this.shadowRoot.getElementById('btnMinus');
+                const btnPlus = this.shadowRoot.getElementById('btnPlus');
+                const mulaiDrag = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this._isDragging = true;
+                    if (e.type === 'touchstart' && e.touches[0]) {
+                        this._applyAngleSelection(this._angleFromEvent(e.touches[0].clientX, e.touches[0].clientY));
+                    }
+                };
+                pointerGroup?.addEventListener('mousedown', mulaiDrag);
+                pointerGroup?.addEventListener('touchstart', mulaiDrag, { passive: false });
+                outerRing?.addEventListener('mousedown', (e) => {
+                    this._isDragging = true;
+                    this._applyAngleSelection(this._angleFromEvent(e.clientX, e.clientY));
+                });
+                outerRing?.addEventListener('touchstart', (e) => {
+                    this._isDragging = true;
+                    const pt = e.touches[0];
+                    this._applyAngleSelection(this._angleFromEvent(pt.clientX, pt.clientY));
+                }, { passive: true });
+                this.shadowRoot.querySelectorAll('.direction-hit').forEach((hit) => {
+                    hit.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this._value = Number(hit.getAttribute('data-angle'));
+                        this.updateVisuals();
+                        this._emitChange();
+                    });
+                });
+                const putar = (delta) => {
+                    this._value = ((this._value + delta) % 360 + 360) % 360;
+                    this.updateVisuals();
+                    this._emitChange();
+                };
+                btnMinus?.addEventListener('click', (e) => { e.stopPropagation(); putar(-90); });
+                btnPlus?.addEventListener('click', (e) => { e.stopPropagation(); putar(90); });
+                if (!this._windowEventsBound) {
+                    window.addEventListener('mousemove', this._onWindowMove);
+                    window.addEventListener('touchmove', this._onWindowMove, { passive: true });
+                    window.addEventListener('mouseup', this._onWindowUp);
+                    window.addEventListener('touchend', this._onWindowUp);
+                    this._windowEventsBound = true;
+                }
+                return;
+            }
             const outerRing = this.shadowRoot.getElementById('outerRing');
             const btnMinus = this.shadowRoot.getElementById('btnMinus');
             const btnPlus = this.shadowRoot.getElementById('btnPlus');

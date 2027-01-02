@@ -599,19 +599,26 @@ function klikSel(el, sel) {
     sumberKanvas.indexOf('const bautTetapRef') > sumberKanvas.indexOf('const titikDari'));
   check('dial arah hanya aktif untuk skun terpilih yang menempel pada baut',
     sumberKanvas.includes('const skunDialAktif = Boolean(skunTerpilih && bautSkunTerpilih')
-    && sumberKanvas.includes('skunDialAktif && skunDialPos'));
+    && sumberKanvas.includes('skunDialAktif ? "direction" : "value"'));
   check('dial arah menyediakan empat arah diskret dan tombol putar +/-',
     ['ubahArahSkun(0)', 'ubahArahSkun(90)', 'ubahArahSkun(180)', 'ubahArahSkun(270)',
-      'skunDialAngle - 90', 'skunDialAngle + 90'].every((s) => sumberKanvas.includes(s)));
+      'ubahArahSkun(nilai)', 'mode={skunDialAktif ? "direction" : "value"}'].every((s) => sumberKanvas.includes(s)));
   check('dial arah dapat diputar dengan drag pointer dan snap ke kelipatan 90 derajat',
-    sumberKanvas.includes('mulaiPutarDialSkun')
-    && sumberKanvas.includes('Math.round(sudut / 90) % 4')
-    && sumberKanvas.includes("window.addEventListener('pointermove', gerak)"));
+    dial.includes("this._mode === 'direction'")
+    && dial.includes('Math.round(relative / 90) % 4')
+    && dial.includes("window.addEventListener('mousemove', this._onWindowMove)"));
   check('rotasi skun mempertahankan poros mulut tepat pada baut',
     sumberKanvas.includes('posisiDariPivotMulut(target, sudut + sudutAtribut, lebar)')
     && sumberKanvas.includes('rotasi: sudut'));
-  check('dial arah memakai kelas CSS khusus kanvas dan tidak mengganti dial nilai',
-    sumberKanvas.includes('rakit-skun-dial') && sumberKanvas.includes('RotaryValueDial'));
+  check('dial arah memakai komponen rotary-value-dial dan posisi kanan-bawah yang sudah ada',
+    sumberKanvas.includes('className="rakit-dial-baru"')
+    && sumberKanvas.includes('<RotaryValueDial')
+    && !sumberKanvas.includes('rakit-skun-dial')
+    && css.includes('.rakit-dial-baru'));
+  check('rotary-value-dial mendukung mode arah tanpa mengganti tampilan mode nilai',
+    dial.includes("this._mode = this.getAttribute('mode') || 'value'")
+    && dial.includes('direction-hit')
+    && dial.includes("if (this._mode === 'direction')"));
 }
 
 console.log(`\n=== AUDIT KOMPONEN: ${pass} PASS, ${fail} FAIL ===`);
