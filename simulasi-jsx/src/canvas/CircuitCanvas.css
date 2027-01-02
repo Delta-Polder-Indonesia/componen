@@ -971,6 +971,9 @@
     left: 0;
     width: 100%;
     height: 36px;
+    /* Isi bar mulai dari tepi kanan panel kiri (200px) — tidak sampai
+       di bawah panel kiri, hanya sampai di sebelahnya seperti referensi. */
+    padding-left: 200px;
     background-color: #262b31;
     border-top: 1px solid #353b42;
     display: flex;
@@ -978,6 +981,11 @@
     justify-content: space-between;
     user-select: none;
     z-index: 9999;
+    box-sizing: border-box;
+}
+
+.rakit-app.rakit-kiri-ciut .rakit-bar-bawah {
+    padding-left: 36px;
 }
 
 .rakit-bar-kiri {
@@ -1129,6 +1137,10 @@
 }
 
 @media (max-width: 900px) {
+    .rakit-bar-bawah {
+        padding-left: 0;
+    }
+
     .rakit-dial-widget {
         right: 8px;
         transform: translateY(-50%) scale(.8);
