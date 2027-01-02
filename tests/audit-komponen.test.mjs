@@ -561,6 +561,15 @@ function klikSel(el, sel) {
     && sumberKanvas.includes('batasKontaktor') && !sumberKanvas.includes('mouthShiftSkun'));
   check('skun pertama menempel diarahkan + diposisikan poros mulutnya di garis batas',
     sumberKanvas.includes('sudutArahanSkun') && sumberKanvas.includes('posisiDariPivotMulut(target, diinginkan'));
+  check('skun langsung terlepas dari baut saat mulai digenggam',
+    sumberKanvas.includes('setSkunDiangkat(inst.uid)')
+    && sumberKanvas.includes('cabutTempelan(inst.uid)')
+    && sumberKanvas.includes('bautTetapRef.current[inst.uid] = null'));
+  check('skun bergerak bebas tanpa magnet selama drag dan snap hanya saat dilepas',
+    sumberKanvas.includes('const benarDigeser = draggedRef.current')
+    && sumberKanvas.includes("&& benarDigeser")
+    && sumberKanvas.includes('setSkunDiangkat(null)')
+    && !sumberKanvas.includes('const dekat = terminalTerdekat({ x: nx + off.x, y: ny + off.y }, drag.uid)'));
   check('pilot lamp mengarahkan skun kiri/kanan berdasarkan posisi terminal, bukan atas/bawah',
     sumberKanvas.includes('katalogById[pemilik.typeId]?.komponen === PilotLamp')
     && sumberKanvas.includes('return dx <= 0 ? 270 : 90'));
