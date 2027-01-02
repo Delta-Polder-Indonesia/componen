@@ -558,6 +558,10 @@ function klikSel(el, sel) {
     sumberKanvas.includes('Math.abs(t.x - p.x) < 8'));
   check('fraksi titik fork katalog selaras pusat garpu terukur (0.747)',
     sumberKanvas.includes('titik: { fork: [0.5, 0.747] }'));
+  check('batas kontaktor diukur dari rect .power-top/.power-bottom untuk terminal daya',
+    sumberKanvas.includes("querySelector('.power-top')") && sumberKanvas.includes('powerBawah'));
+  check('jarak mulut->titik garpu 39 satuan SVG dari geometri asli (142-103)',
+    sumberKanvas.includes('39 * skalaSkun'));
   check('skun auto-orient mengikuti arah terminal saat pertama menempel',
     sumberKanvas.includes('bautTetapRef'));
   check('efek auto-orient skun dideklarasikan SESUDAH titikDari (cegah-galak TDZ)',
