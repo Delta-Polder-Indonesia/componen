@@ -1,7 +1,8 @@
 /* Kanvas perakit listrik — layout layar penuh:
-   grid 200px | 1fr × auto | 1fr; panel pengaturan komponen melayang di
-   kiri bawah kanvas, dial nilai di kanan, dan bottom bar simulasi tetap
-   36px di dasar layar (area aplikasi diberi padding-bottom 36px). */
+   grid 200px | 1fr × auto | 1fr; panel kiri (palet) full sampai bawah
+   layar. Panel pengaturan komponen melayang di kiri bawah kanvas, dial
+   nilai di kanan, dan bottom bar simulasi 36px mulai dari tepi kanan
+   panel kiri (area kanvas diberi margin-bottom 36px saja). */
 .rakit-app {
     --warn: #ffb340;
     --ok: #34d399;
@@ -16,7 +17,6 @@
     grid-template-areas:
         "top top"
         "left canvas";
-    padding-bottom: 36px;
     overflow: hidden;
     background: #0b0e13;
     color: var(--text);
@@ -369,6 +369,9 @@
     min-height: 0;
     display: flex;
     background: #ffffff;
+    /* Hanya kanvas yang berhenti di atas bottom bar; panel kiri tetap
+       full sampai dasar layar. */
+    margin-bottom: 36px;
 }
 
 .rakit-canvas-wrap {
@@ -968,12 +971,11 @@
 .rakit-bar-bawah {
     position: fixed;
     bottom: 0;
-    left: 0;
-    width: 100%;
+    /* Bar mulai dari tepi kanan panel kiri — panel kiri full sampai
+       bawah layar, bar hanya sampai di sebelahnya. */
+    left: 200px;
+    right: 0;
     height: 36px;
-    /* Isi bar mulai dari tepi kanan panel kiri (200px) — tidak sampai
-       di bawah panel kiri, hanya sampai di sebelahnya seperti referensi. */
-    padding-left: 200px;
     background-color: #262b31;
     border-top: 1px solid #353b42;
     display: flex;
@@ -985,7 +987,7 @@
 }
 
 .rakit-app.rakit-kiri-ciut .rakit-bar-bawah {
-    padding-left: 36px;
+    left: 36px;
 }
 
 .rakit-bar-kiri {
@@ -1137,8 +1139,16 @@
 }
 
 @media (max-width: 900px) {
+    .rakit-app {
+        padding-bottom: 36px;
+    }
+
     .rakit-bar-bawah {
-        padding-left: 0;
+        left: 0;
+    }
+
+    .rakit-kanvas-area {
+        margin-bottom: 0;
     }
 
     .rakit-dial-widget {
