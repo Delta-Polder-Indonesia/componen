@@ -123,7 +123,9 @@ docs/                  audit & rencana pengembangan
   listrik — tanpa dependensi eksternal, CSS/JS inline di dalam tiap komponen.
 - Kanvas DOM + SVG (bukan `<canvas>`) dengan model viewport
   `translate(pan) · scale(zoom)`, snap grid 20px, dan rute kabel siku-siku.
-- **GitHub Actions**: CI menjalankan tes otomatis dan build pada setiap
+- **GitHub Actions**: CI menjalankan tes otomatis, build, validasi sintaks, dan pemeriksaan
+  identitas commit (commit wajib memakai identitas user repo — identitas
+  agent/bot ditolak) pada setiap
   pull request; deploy ke **GitHub Pages** otomatis setiap push ke `main`.
 
 ## Status pengembangan
