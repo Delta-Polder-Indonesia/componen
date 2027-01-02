@@ -9,7 +9,7 @@
 // garis perbatasan, kepala baut utuh terlihat di bawahnya).
 class ForkSkunLug extends HTMLElement {
     static get observedAttributes() {
-        return ['color', 'size', 'angle', 'width', 'attached', 'mouth-shift'];
+        return ['color', 'size', 'angle', 'width', 'attached'];
     }
 
     constructor() {
@@ -106,7 +106,6 @@ class ForkSkunLug extends HTMLElement {
         const pal = this.getPalette(this._color);
         const dim = this.getDimensions(this._size);
         const attached = this.hasAttribute('attached');
-        const mouthShift = parseFloat(this.getAttribute('mouth-shift') || '0') || 0;
         const uid = Math.random().toString(36).substring(2, 8);
 
         const cx = 60;
@@ -228,7 +227,7 @@ class ForkSkunLug extends HTMLElement {
                 </g>
 
                 <!-- 3. SELONGSONG INSULASI VINIL (INSULATED VINYL SLEEVE) -->
-                <g class="skun-sleeve-part"${mouthShift ? ` transform="translate(0 ${mouthShift})"` : ''}>
+                <g class="skun-sleeve-part">
                 <!-- Badan silinder berpinggang (flared entry -> crimp waist -> collar) -->
                 <path d="M ${cx - topHalfW} ${sleeveTopY}
                          Q ${cx} ${sleeveTopY - 6} ${cx + topHalfW} ${sleeveTopY}
