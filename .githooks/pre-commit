@@ -1,0 +1,37 @@
+#!/bin/sh
+# Gerbang identitas commit (lokal) — sama dengan job CI "commit-identity".
+# Commit WAJIB memakai identitas user repo. Identitas agent/bot DILARANG.
+# Aktifkan sekali di clone lokal: git config core.hooksPath .githooks
+
+EXPECTED_NAME="Delta-Polder-Indonesia"
+EXPECTED_EMAIL="159487648+Delta-Polder-Indonesia@users.noreply.github.com"
+
+NAME="$(git config user.name)"
+EMAIL="$(git config user.email)"
+
+rendah="$(printf '%s %s' "$NAME" "$EMAIL" | tr '[:upper:]' '[:lower:]')"
+case "$rendah" in
+  *agent*|*arena*|*bot*|*copilot*|*chatgpt*|*claude*|*assistant*|*automation*|*gpt-*)
+    echo "DITOLAK: identitas agent/bot dilarang dipakai commit: [$NAME <$EMAIL>]" >&2
+    echo "Pakai identitas user repo: $EXPECTED_NAME <$EXPECTED_EMAIL>" >&2
+    exit 1
+    ;;
+esac
+
+case "$EMAIL" in
+  "$EXPECTED_EMAIL")
+    ;;
+  *@users.noreply.github.com)
+    if [ "$NAME" != "$EXPECTED_NAME" ]; then
+      echo "DITOLAK: nama commit harus [$EXPECTED_NAME] bila memakai email noreply GitHub." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "DITOLAK: email commit bukan identitas user repo." >&2
+    echo "Yang diizinkan: $EXPECTED_NAME <$EXPECTED_EMAIL>" >&2
+    exit 1
+    ;;
+esac
+
+exit 0
