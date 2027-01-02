@@ -186,25 +186,25 @@ const KATALOG = [
         id: 'skun-kuning', nama: 'Skun Kuning', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'yellow', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
     {
         id: 'skun-hitam', nama: 'Skun Hitam', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'black', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
     {
         id: 'skun-biru', nama: 'Skun Biru', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'blue', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
     {
         id: 'skun-merah', nama: 'Skun Merah', komponen: ForkSkunLug, lebar: 74,
         atribut: { color: 'red', size: 'medium', angle: '0' },
         terminal: ['fork'],
-        titik: { fork: [0.5, 0.82] },
+        titik: { fork: [0.5, 0.747] },
     },
 ];
 
@@ -626,15 +626,18 @@ export default function CircuitCanvas() {
             const pemilik = byUid[baut.uid];
             const elP = wrapRefs.current[pemilik?.uid];
             const elS = wrapRefs.current[inst.uid];
-            const fFork = katalogById[inst.typeId]?.titik?.fork;
+            const offFork = offsetTerminal(inst.uid, inst.typeId, 'fork');
             const titikBaut = titikDari(baut);
-            if (!pemilik || !elP || !elS || !fFork || !titikBaut) return;
+            if (!pemilik || !elP || !elS || !offFork || !titikBaut) return;
             const dx = titikBaut.x - (pemilik.x + elP.offsetWidth / 2);
             const dy = titikBaut.y - (pemilik.y + elP.offsetHeight / 2);
             const diinginkan = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 0 : 180) : (dx < 0 ? 270 : 90);
             const kini = (((inst.rotasi || 0) % 360) + 360) % 360;
             if (diinginkan === kini) return;
-            const offLokal = { x: (fFork[0] - 0.5) * elS.offsetWidth, y: (fFork[1] - 0.5) * elS.offsetHeight };
+            // Pakai offsetTerminal (terukur, sama dengan snap) agar koreksi
+            // rotasi menjaga titik garpu tetap di baut; fraksi katalog bisa
+            // meleset beberapa px dan membuat skun terlepas dari bautnya.
+            const offLokal = { x: offFork.x - elS.offsetWidth / 2, y: offFork.y - elS.offsetHeight / 2 };
             const putarV = (v, deg) => {
                 const r = (deg * Math.PI) / 180;
                 return { x: v.x * Math.cos(r) - v.y * Math.sin(r), y: v.x * Math.sin(r) + v.y * Math.cos(r) };
@@ -682,7 +685,7 @@ export default function CircuitCanvas() {
         return instances.find((inst) => {
             if (!inst.typeId.startsWith('skun-')) return false;
             const off = offsetTerminal(inst.uid, inst.typeId, 'fork');
-            return Math.abs(inst.x + off.x - sasaran.x) < 3 && Math.abs(inst.y + off.y - sasaran.y) < 3;
+            return Math.abs(inst.x + off.x - sasaran.x) < 8 && Math.abs(inst.y + off.y - sasaran.y) < 8;
         }) || null;
     }
 
@@ -694,7 +697,7 @@ export default function CircuitCanvas() {
             if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
             for (const terminal of katalogById[lain.typeId].terminal) {
                 const t = titikDari({ uid: lain.uid, terminal });
-                if (t && Math.abs(t.x - p.x) < 3 && Math.abs(t.y - p.y) < 3) return lain.uid;
+                if (t && Math.abs(t.x - p.x) < 8 && Math.abs(t.y - p.y) < 8) return lain.uid;
             }
         }
         return null;
@@ -706,7 +709,7 @@ export default function CircuitCanvas() {
         return skun ? { uid: skun.uid, terminal: 'fork' } : { uid, terminal };
     }
 
-    // Baut pemilik sebuah skun berdasarkan titik garpu yang menempel (<3px,
+    // Baut pemilik sebuah skun berdasarkan titik garpu yang menempel (<8px,
     // logika yang sama dengan skunMenempelDi) — versi lengkap dengan terminal.
     function bautDiFork(inst) {
         if (!inst.typeId.startsWith('skun-')) return null;
@@ -716,7 +719,7 @@ export default function CircuitCanvas() {
             if (lain.uid === inst.uid || lain.typeId.startsWith('skun-')) continue;
             for (const terminal of katalogById[lain.typeId].terminal) {
                 const t = titikDari({ uid: lain.uid, terminal });
-                if (t && Math.abs(t.x - p.x) < 3 && Math.abs(t.y - p.y) < 3) return { uid: lain.uid, terminal };
+                if (t && Math.abs(t.x - p.x) < 8 && Math.abs(t.y - p.y) < 8) return { uid: lain.uid, terminal };
             }
         }
         return null;
@@ -922,7 +925,7 @@ export default function CircuitCanvas() {
                     const forkPt = { x: inst.x + offFork.x, y: inst.y + offFork.y };
                     katalogById[asal.typeId].terminal.forEach((terminal) => {
                         const offTerm = offsetTerminal(asal.uid, asal.typeId, terminal);
-                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 3 && Math.abs(asal.y + offTerm.y - forkPt.y) < 3) {
+                        if (Math.abs(asal.x + offTerm.x - forkPt.x) < 8 && Math.abs(asal.y + offTerm.y - forkPt.y) < 8) {
                             nempel.add(inst.uid);
                         }
                     });
