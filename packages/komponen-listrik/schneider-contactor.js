@@ -78,7 +78,13 @@
 
             playClackSound(isOn) {
                 try {
-                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    // Satu AudioContext dipakai ulang: membuat konteks baru
+                    // tiap kali berbunyi menumpuk konteks (batas browser).
+                    if (!this._audioCtx) {
+                        this._audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+                    const audioCtx = this._audioCtx;
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
                     const osc = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
                     

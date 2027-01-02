@@ -106,7 +106,15 @@
 
         set value(val) {
             const num = parseFloat(val);
-            if (!isNaN(num) && num > 0) {
+            if (isNaN(num)) return;
+            if (this._mode === 'direction') {
+                // Mode arah menerima 0° (ke atas) dan dinormalisasi 0..360;
+                // setter tidak boleh menolak 0 seperti mode nilai.
+                this._value = ((num % 360) + 360) % 360;
+                this.updateVisuals();
+                return;
+            }
+            if (num > 0) {
                 this._value = num;
                 this._syncStateFromValue(num);
                 this.updateVisuals();
@@ -416,7 +424,8 @@
                     });
                 });
                 const putar = (delta) => {
-                    this._value = ((this._value + delta) % 360 + 360) % 360;
+                    const dasar = ((Math.round(this._value / 90) * 90) % 360 + 360) % 360;
+                    this._value = ((dasar + delta) % 360 + 360) % 360;
                     this.updateVisuals();
                     this._emitChange();
                 };

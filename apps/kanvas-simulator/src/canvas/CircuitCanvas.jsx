@@ -874,6 +874,7 @@ export default function CircuitCanvas() {
 
     function hapusKomponen(uid) {
         delete skunLepasManualRef.current[uid];
+        cabutTempelan(uid);
         setInstances((lama) => lama.filter((i) => i.uid !== uid));
         setWires((lama) => lama.filter((w) => w.from.uid !== uid && w.to.uid !== uid));
         setTerpilih(null);
@@ -1056,32 +1057,28 @@ export default function CircuitCanvas() {
 
     function selesaiGeser() {
         const drag = dragRef.current;
-        const benarDigeser = draggedRef.current;
         dragRef.current = null;
         if (drag && byUid[drag.uid]?.typeId.startsWith('skun-') && drag.skunTerangkat) {
-            const instSkun = byUid[drag.uid];
-            const off = offsetTerminal(drag.uid, instSkun.typeId, 'fork');
-            setInstances((lama) => {
-                const kini = lama.find((i) => i.uid === drag.uid);
-                if (!kini) return lama;
-                const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
-                if (!dekat || dekat.jarak > 64) {
-                    cabutTempelan(drag.uid);
-                    return lama;
-                }
+            const kini = byUid[drag.uid];
+            const off = offsetTerminal(drag.uid, kini.typeId, 'fork');
+            const dekat = terminalTerdekat({ x: kini.x + off.x, y: kini.y + off.y }, drag.uid);
+            if (!dekat || dekat.jarak > 64) {
+                cabutTempelan(drag.uid);
+            } else {
+                // Efek samping di luar updater setInstances: updater harus
+                // murni karena React dapat memanggilnya dua kali
+                // (StrictMode dev) — mutasi/SET state di dalamnya rapuh.
                 delete skunLepasManualRef.current[drag.uid];
                 catatTempelan(drag.uid, dekat);
-                // Model contoh (snapToTerminal): poros mulut pas di garis
-                // batas/tepi pemilik, elemen diputar mengikuti arah terminal.
                 const sudut = sudutArahanSkun(dekat);
                 const target = targetMulutSkun(dekat, sudut);
                 const pos = target
                     ? posisiDariPivotMulut(target, sudut + parseFloat(kini.atribut.angle || 0), katalogById[kini.typeId].lebar)
                     : { x: dekat.x - off.x, y: dekat.y - off.y };
-                return lama.map((i) => (i.uid === drag.uid
+                setInstances((lama) => lama.map((i) => (i.uid === drag.uid
                     ? { ...i, x: pos.x, y: pos.y, rotasi: sudut }
-                    : i));
-            });
+                    : i)));
+            }
         }
         if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
             // Klik tanpa drag tidak mengubah kait mekanis skun.
@@ -1093,9 +1090,17 @@ export default function CircuitCanvas() {
 
     useEffect(() => {
         const lepas = (e) => {
+            const drag = dragRef.current;
             dragRef.current = null;
             pointersRef.current.delete(e.pointerId);
             if (pinchRef.current && pointersRef.current.size < 2) pinchRef.current = null;
+            // Lepas di luar elemen (tautan pointer tidak ditangkap) tidak
+            // memicu selesaiGeser: bersihkan di sini agar skun tidak
+            // terjebak berstatus "diangkat" selamanya.
+            if (drag?.skunTerangkat) {
+                setSkunDiangkat(null);
+                draggedRef.current = false;
+            }
         };
         window.addEventListener('pointerup', lepas);
         window.addEventListener('pointercancel', lepas);
