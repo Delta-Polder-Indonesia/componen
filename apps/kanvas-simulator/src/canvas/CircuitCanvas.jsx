@@ -20,6 +20,7 @@ import {
     ForkSkunLug,
     ThreePhaseTransformer,
     RotaryValueDial,
+    MultiKabelWire,
 } from '../components/KomponenListrik.jsx';
 import '../../../simulasi-statis/adapter.js';
 import '../../../simulasi-statis/netlist.js';
@@ -347,6 +348,14 @@ function buatPreset(jenis) {
 
     return { instances, wires };
 }
+
+const WARNA_KABEL = [
+    { id: 'black', nama: 'Hitam', swatch: '#1c1e22' },
+    { id: 'red', nama: 'Merah', swatch: '#b51d22' },
+    { id: 'blue', nama: 'Biru', swatch: '#145da8' },
+    { id: 'yellow', nama: 'Kuning', swatch: '#b4c421' },
+    { id: 'earth', nama: 'Earth (hijau-kuning)', swatch: 'linear-gradient(45deg, #488726 55%, #b6c926 55%)' },
+];
 
 const kunciTitik = (uid, terminal) => `${uid}|${terminal}`;
 
@@ -716,7 +725,7 @@ export default function CircuitCanvas() {
             const sama = (a, b) => a.uid === b.uid && a.terminal === b.terminal;
             const sudahAda = lama.some((w) => (sama(w.from, pending) && sama(w.to, tujuan)) || (sama(w.from, tujuan) && sama(w.to, pending)));
             if (sudahAda) return lama;
-            return [...lama, { id: `kabel-${Date.now()}`, from: pending, to: tujuan }];
+            return [...lama, { id: `kabel-${Date.now()}`, from: pending, to: tujuan, color: 'black', label: 'MULTI KABEL' }];
         });
         setPesan(`Kabel tersambung: ${namaSambungan(pending)} → ${namaSambungan(tujuan)}.`);
         setPending(null);
@@ -1095,14 +1104,22 @@ export default function CircuitCanvas() {
         return belok === 'vh' ? `V ${b.y} H ${b.x}` : `H ${b.x} V ${b.y}`;
     };
 
-    const jalurKabel = (a, b, belok) => `M ${a.x} ${a.y} ${segmenKabel(a, b, belok)}`;
-
-    // Kabel antar-skun: keluar dari bibir barrel secara vertikal, menyeberang,
-    // lalu turun vertikal masuk bibir barrel skun tujuan — kabel tidak pernah
-    // menyentuh baut/garpu; skunnya yang menjembatani ke baut.
-    const jalurSkun = (a, b) => {
-        const naik = Math.min(48, Math.max(16, Math.abs(b.y - a.y) / 2));
-        return `M ${a.x} ${a.y} V ${a.y - naik} H ${b.x} V ${b.y}`;
+    // Titik-titik absolut kabel untuk digambar <multi-kabel-wire>:
+    // rute sama seperti sebelumnya — antar-skun keluar vertikal dari bibir
+    // barrel (kabel tidak pernah menyentuh baut/garpu; skunnya yang
+    // menjembatani ke baut), selain itu satu sudut L sesuai `belok`.
+    const titikPointsKabel = (wire) => {
+        const a = titikDari(wire.from);
+        const b = titikDari(wire.to);
+        if (!a || !b) return null;
+        const ujungSkun = byUid[wire.from.uid]?.typeId.startsWith('skun-')
+            || byUid[wire.to.uid]?.typeId.startsWith('skun-');
+        if (!wire.belok && ujungSkun) {
+            const naik = Math.min(48, Math.max(16, Math.abs(b.y - a.y) / 2));
+            return [a, { x: a.x, y: a.y - naik }, { x: b.x, y: a.y - naik }, b];
+        }
+        if (a.x === b.x || a.y === b.y) return [a, b];
+        return wire.belok === 'vh' ? [a, { x: a.x, y: b.y }, b] : [a, { x: b.x, y: a.y }, b];
     };
 
     const jalurDraft = (awal, titikTengah, akhir, bend) => {
@@ -1127,6 +1144,7 @@ export default function CircuitCanvas() {
     })).filter((kategori) => kategori.items.length > 0);
     const instTerpilih = byUid[terpilih] || null;
     const kabelTerpilih = wires.find((w) => w.id === terpilih) || null;
+    const ubahKabelTerpilih = (ubah) => setWires((lama) => lama.map((w) => (w.id === kabelTerpilih.id ? { ...w, ...ubah } : w)));
     const jumlahSekrup = instances.reduce((total, inst) => total + (katalogById[inst.typeId]?.terminal.length || 0), 0);
     const paramTerpilih = instTerpilih ? fungsiParam(instTerpilih) : null;
     const angkaTerpilih = paramTerpilih ? angkaParam(instTerpilih.atribut[paramTerpilih.kunci]) : null;
@@ -1401,6 +1419,46 @@ export default function CircuitCanvas() {
                             </div>
                         ) : null}
 
+                        {wires.map((wire) => {
+                            const ptsAbs = titikPointsKabel(wire);
+                            if (!ptsAbs) return null;
+                            const dipilih = terpilih === wire.id;
+                            const PAD = 44;
+                            const minX = Math.min(...ptsAbs.map((p) => p.x)) - PAD;
+                            const minY = Math.min(...ptsAbs.map((p) => p.y)) - PAD;
+                            const lebar = Math.max(...ptsAbs.map((p) => p.x)) - minX + PAD;
+                            const tinggi = Math.max(...ptsAbs.map((p) => p.y)) - minY + PAD;
+                            const ptsRel = ptsAbs.map((p) => ({ x: p.x - minX, y: p.y - minY }));
+                            return (
+                                <div
+                                    key={wire.id}
+                                    className={`rakit-kabel-multi${dipilih ? ' dipilih' : ''}`}
+                                    style={{ left: minX, top: minY, width: lebar, height: tinggi }}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setTerpilih(wire.id);
+                                        setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Ganti label & warna di panel bawah.`);
+                                    }}
+                                    onDoubleClick={(e) => {
+                                        e.stopPropagation();
+                                        setTerpilih(wire.id);
+                                        setWires((lama) => lama.map((w) => (w.id === wire.id
+                                            ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
+                                            : w)));
+                                        setPesan('Arah tikungan kabel dibalik.');
+                                    }}
+                                >
+                                    <MultiKabelWire
+                                        color={wire.color || 'black'}
+                                        label={wire.label || 'MULTI KABEL'}
+                                        points={JSON.stringify(ptsRel)}
+                                        live={kabelLive.has(wire.id) ? '1' : undefined}
+                                        interactive="false"
+                                    />
+                                </div>
+                            );
+                        })}
+
                         <svg className="rakit-svg" aria-hidden="true">
                             {pending && titikDari(pending) ? (() => {
                                 const awal = titikDari(pending);
@@ -1418,43 +1476,6 @@ export default function CircuitCanvas() {
                                     </>
                                 );
                             })() : null}
-                            {wires.map((wire) => {
-                                const a = titikDari(wire.from);
-                                const b = titikDari(wire.to);
-                                if (!a || !b) return null;
-                                const ujungSkun = byUid[wire.from.uid]?.typeId.startsWith('skun-')
-                                    || byUid[wire.to.uid]?.typeId.startsWith('skun-');
-                                const d = !wire.belok && ujungSkun ? jalurSkun(a, b) : jalurKabel(a, b, wire.belok);
-                                const dipilih = terpilih === wire.id;
-                                return (
-                                    <g key={wire.id}>
-                                        <path
-                                            className="rakit-kabel-hit"
-                                            d={d}
-                                            fill="none"
-                                            stroke="rgba(0,0,0,0)"
-                                            strokeWidth="16"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setTerpilih(wire.id);
-                                                setPesan(`Kabel terpilih: ${namaSambungan(wire.from)} → ${namaSambungan(wire.to)}. Hapus dari panel bawah bila perlu.`);
-                                            }}
-                                            onDoubleClick={(e) => {
-                                                e.stopPropagation();
-                                                setTerpilih(wire.id);
-                                                setWires((lama) => lama.map((w) => (w.id === wire.id
-                                                    ? { ...w, belok: w.belok === 'vh' ? 'hv' : 'vh' }
-                                                    : w)));
-                                                setPesan('Arah tikungan kabel dibalik.');
-                                            }}
-                                        />
-                                        {dipilih ? (
-                                            <path d={d} fill="none" stroke="rgba(194, 65, 12, 0.3)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-                                        ) : null}
-                                        <path d={d} fill="none" stroke={kabelLive.has(wire.id) ? '#c2410c' : '#8b929c'} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                                    </g>
-                                );
-                            })}
                         </svg>
 
                         {instances.map((inst) => {
@@ -1665,6 +1686,31 @@ export default function CircuitCanvas() {
                             <div className="rakit-prop-row">
                                 <span className="rakit-prop-nama">Ujung</span>
                                 <span className="rakit-prop-ringkas">{namaSambungan(kabelTerpilih.from)} → {namaSambungan(kabelTerpilih.to)}</span>
+                            </div>
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Label kabel</span>
+                                <input
+                                    type="text"
+                                    className="rakit-prop-input-plain"
+                                    value={kabelTerpilih.label || 'MULTI KABEL'}
+                                    onChange={(e) => ubahKabelTerpilih({ label: e.target.value })}
+                                />
+                            </div>
+                            <div className="rakit-prop-row">
+                                <span className="rakit-prop-nama">Warna kabel</span>
+                                <span className="rakit-kabel-warna">
+                                    {WARNA_KABEL.map((warna) => (
+                                        <button
+                                            key={warna.id}
+                                            type="button"
+                                            className={`rakit-kabel-warna-btn${(kabelTerpilih.color || 'black') === warna.id ? ' aktif' : ''}`}
+                                            title={warna.nama}
+                                            aria-label={`Warna ${warna.nama}`}
+                                            style={{ background: warna.swatch }}
+                                            onClick={() => ubahKabelTerpilih({ color: warna.id })}
+                                        />
+                                    ))}
+                                </span>
                             </div>
                             <div className="rakit-prop-row">
                                 <button type="button" className="rakit-prop-hapus" onClick={() => hapusKabel(kabelTerpilih.id)}>Hapus Kabel</button>

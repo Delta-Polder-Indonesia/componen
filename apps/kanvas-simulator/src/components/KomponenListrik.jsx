@@ -80,3 +80,4 @@ export const ControlPSU = buatElemen('control-psu');
 export const ForkSkunLug = buatElemen('fork-skun-lug');
 export const ThreePhaseTransformer = buatElemen('three-phase-transformer');
 export const RotaryValueDial = buatElemen('rotary-value-dial');
+export const MultiKabelWire = buatElemen('multi-kabel-wire');
