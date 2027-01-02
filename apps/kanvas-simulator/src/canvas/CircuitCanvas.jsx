@@ -632,6 +632,67 @@ export default function CircuitCanvas() {
         return { x: inst.x + off.x, y: inst.y + off.y };
     }, [byUid, titikTerminal]);
 
+    // ---- Model poros contoh: mulut bawah selongsong adalah poros skun ----
+    // Saat tercolok, SELURUH elemen ditaruh agar poros mulut pas di garis
+    // batas/tepi pemilik pada sisi terminalnya (bukan titik garpu di baut),
+    // lalu diputar mengikuti arah terminal — persis snapToTerminal contoh.
+    function sudutArahanSkun(baut) {
+        const pemilik = byUid[baut.uid];
+        const tBaut = titikDari(baut);
+        if (!pemilik || !tBaut) return 0;
+        const kotak = kotakPemilik[pemilik.uid];
+        const elP = wrapRefs.current[pemilik.uid];
+        const cx = kotak ? kotak.x + kotak.w / 2 : pemilik.x + (elP?.offsetWidth || 0) / 2;
+        const cy = kotak ? kotak.y + kotak.h / 2 : pemilik.y + (elP?.offsetHeight || 0) / 2;
+        const dx = tBaut.x - cx;
+        const dy = tBaut.y - cy;
+        return Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 0 : 180) : (dx < 0 ? 270 : 90);
+    }
+
+    function targetMulutSkun(baut, thetaDeg) {
+        const tBaut = titikDari(baut);
+        if (!tBaut) return null;
+        const pemilik = byUid[baut.uid];
+        if (!pemilik) return null;
+        const batas = batasKontaktor[pemilik.uid];
+        const aux = ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(baut.terminal);
+        if (pemilik.typeId === 'kontaktor' && batas && (thetaDeg === 0 || thetaDeg === 180)) {
+            const y = aux
+                ? (thetaDeg === 0 ? batas.atas : batas.bawah)
+                : (thetaDeg === 0 ? batas.powerAtas : batas.powerBawah);
+            if (y !== undefined && y !== null) return { x: tBaut.x, y };
+        }
+        const kotak = kotakPemilik[pemilik.uid];
+        if (!kotak) return null;
+        const r = (thetaDeg * Math.PI) / 180;
+        const ax = Math.sin(r);
+        const ay = -Math.cos(r);
+        let t = Infinity;
+        if (Math.abs(ax) > 1e-6) {
+            const tx = (ax > 0 ? (kotak.x + kotak.w - tBaut.x) / ax : (kotak.x - tBaut.x) / ax);
+            if (tx > 0) t = Math.min(t, tx);
+        }
+        if (Math.abs(ay) > 1e-6) {
+            const ty = (ay > 0 ? (kotak.y + kotak.h - tBaut.y) / ay : (kotak.y - tBaut.y) / ay);
+            if (ty > 0) t = Math.min(t, ty);
+        }
+        if (!Number.isFinite(t)) return null;
+        return { x: tBaut.x + ax * t, y: tBaut.y + ay * t };
+    }
+
+    function posisiDariPivotMulut(target, thetaTotalDeg, lebar) {
+        // Mulut selongsong di y=103, pusat elemen di y=95 (viewBox 120x190):
+        // poros contoh tepat di mulut, jadi elemen diposisikan dari poros.
+        const elemH = (lebar * 190) / 120;
+        const r = (thetaTotalDeg * Math.PI) / 180;
+        const pfc = { x: 0, y: (lebar * 8) / 120 };
+        const rot = {
+            x: pfc.x * Math.cos(r) - pfc.y * Math.sin(r),
+            y: pfc.x * Math.sin(r) + pfc.y * Math.cos(r),
+        };
+        return { x: target.x - lebar / 2 - rot.x, y: target.y - elemH / 2 - rot.y };
+    }
+
     // Perilaku skun mengikuti arah terminal saat pertama menempel (seperti
     // contoh): baut di separuh atas pemilik -> selongsong ke atas (0°),
     // separuh bawah -> 180°, kiri -> 270°, kanan -> 90°. Titik garpu dijaga
@@ -647,30 +708,16 @@ export default function CircuitCanvas() {
             baru[inst.uid] = kunci;
             if (!baut || kunci === bautTetapRef.current[inst.uid]) return;
             if ((inst.balik || 0) === -1) return;
-            const pemilik = byUid[baut.uid];
-            const elP = wrapRefs.current[pemilik?.uid];
-            const elS = wrapRefs.current[inst.uid];
-            const offFork = offsetTerminal(inst.uid, inst.typeId, 'fork');
-            const titikBaut = titikDari(baut);
-            if (!pemilik || !elP || !elS || !offFork || !titikBaut) return;
-            const dx = titikBaut.x - (pemilik.x + elP.offsetWidth / 2);
-            const dy = titikBaut.y - (pemilik.y + elP.offsetHeight / 2);
-            const diinginkan = Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 0 : 180) : (dx < 0 ? 270 : 90);
+            const diinginkan = sudutArahanSkun(baut);
             const kini = (((inst.rotasi || 0) % 360) + 360) % 360;
-            if (diinginkan === kini) return;
-            // Pakai offsetTerminal (terukur, sama dengan snap) agar koreksi
-            // rotasi menjaga titik garpu tetap di baut; fraksi katalog bisa
-            // meleset beberapa px dan membuat skun terlepas dari bautnya.
-            const offLokal = { x: offFork.x - elS.offsetWidth / 2, y: offFork.y - elS.offsetHeight / 2 };
-            const putarV = (v, deg) => {
-                const r = (deg * Math.PI) / 180;
-                return { x: v.x * Math.cos(r) - v.y * Math.sin(r), y: v.x * Math.sin(r) + v.y * Math.cos(r) };
-            };
-            const vLama = putarV(offLokal, kini);
-            const vBaru = putarV(offLokal, diinginkan);
-            const geser = { x: vLama.x - vBaru.x, y: vLama.y - vBaru.y };
+            const target = targetMulutSkun(baut, diinginkan);
+            if (!target) return;
+            const lebarSkun = katalogById[inst.typeId].lebar;
+            const posBaru = posisiDariPivotMulut(target, diinginkan + parseFloat(inst.atribut.angle || 0), lebarSkun);
+            if (diinginkan === kini && Math.abs(posBaru.x - inst.x) < 0.5 && Math.abs(posBaru.y - inst.y) < 0.5) return;
+            const geser = { x: posBaru.x - inst.x, y: posBaru.y - inst.y };
             setInstances((lama) => lama.map((i) => (i.uid === inst.uid
-                ? { ...i, x: i.x + geser.x, y: i.y + geser.y, rotasi: diinginkan }
+                ? { ...i, x: posBaru.x, y: posBaru.y, rotasi: diinginkan }
                 : i)));
             if (dragRef.current?.uid === inst.uid) {
                 dragRef.current.awalX += geser.x;
@@ -777,14 +824,23 @@ export default function CircuitCanvas() {
         const i = instances.length;
         let posX = posisi ? Math.max(0, Math.min(LEBAR_PAPAN - 120, snapGrid(posisi.x))) : 28 + (i % 6) * 225;
         let posY = posisi ? Math.max(0, Math.min(TINGGI_PAPAN - 120, snapGrid(posisi.y))) : 28 + Math.floor(i / 6) * 205;
+        let rotasiSpawn;
         if (typeId.startsWith('skun-')) {
             const f = katalog.titik.fork;
             const off = { x: f[0] * katalog.lebar, y: f[1] * katalog.lebar * (190 / 120) };
             const dekat = terminalTerdekat({ x: posX + off.x, y: posY + off.y }, null);
             if (dekat && dekat.jarak <= 64) {
-                posX = dekat.x - off.x;
-                posY = dekat.y - off.y;
                 catatTempelan(uid, dekat);
+                rotasiSpawn = sudutArahanSkun(dekat);
+                const target = targetMulutSkun(dekat, rotasiSpawn);
+                if (target) {
+                    const pp = posisiDariPivotMulut(target, rotasiSpawn, katalog.lebar);
+                    posX = pp.x;
+                    posY = pp.y;
+                } else {
+                    posX = dekat.x - off.x;
+                    posY = dekat.y - off.y;
+                }
             }
         }
         const inst = {
@@ -793,6 +849,7 @@ export default function CircuitCanvas() {
             label: `${katalog.nama} ${nomor}`,
             x: posX,
             y: posY,
+            rotasi: rotasiSpawn || 0,
             atribut: { ...katalog.atribut },
         };
         setInstances((lama) => [...lama, inst]);
@@ -980,7 +1037,8 @@ export default function CircuitCanvas() {
         const drag = dragRef.current;
         dragRef.current = null;
         if (drag && byUid[drag.uid]?.typeId.startsWith('skun-')) {
-            const off = offsetTerminal(drag.uid, byUid[drag.uid].typeId, 'fork');
+            const instSkun = byUid[drag.uid];
+            const off = offsetTerminal(drag.uid, instSkun.typeId, 'fork');
             setInstances((lama) => {
                 const kini = lama.find((i) => i.uid === drag.uid);
                 if (!kini) return lama;
@@ -990,8 +1048,15 @@ export default function CircuitCanvas() {
                     return lama;
                 }
                 catatTempelan(drag.uid, dekat);
+                // Model contoh (snapToTerminal): poros mulut pas di garis
+                // batas/tepi pemilik, elemen diputar mengikuti arah terminal.
+                const sudut = sudutArahanSkun(dekat);
+                const target = targetMulutSkun(dekat, sudut);
+                const pos = target
+                    ? posisiDariPivotMulut(target, sudut + parseFloat(kini.atribut.angle || 0), katalogById[kini.typeId].lebar)
+                    : { x: dekat.x - off.x, y: dekat.y - off.y };
                 return lama.map((i) => (i.uid === drag.uid
-                    ? { ...i, x: dekat.x - off.x, y: dekat.y - off.y }
+                    ? { ...i, x: pos.x, y: pos.y, rotasi: sudut }
                     : i));
             });
         }
@@ -1650,61 +1715,29 @@ export default function CircuitCanvas() {
                             const pemilikSkun = skunMenempelDi(inst);
                             let bautSkun = pemilikSkun ? bautDiFork(inst) : null;
                             if (!bautSkun && inst.typeId.startsWith('skun-') && tempelan[inst.uid]) {
-                                const offForkKasat = offsetTerminal(inst.uid, inst.typeId, 'fork');
-                                const pForkKasat = { x: inst.x + offForkKasat.x, y: inst.y + offForkKasat.y };
-                                const tBautKasat = titikDari(tempelan[inst.uid]);
-                                if (tBautKasat && Math.abs(tBautKasat.x - pForkKasat.x) <= 40 && Math.abs(tBautKasat.y - pForkKasat.y) <= 40) {
+                                // Validasi berbasis poros mulut: poros skun
+                                // masih dekat target garis batasnya.
+                                const rKasat = (((inst.rotasi || 0) + parseFloat(inst.atribut.angle || 0)) * Math.PI) / 180;
+                                const pfcKasat = { x: 0, y: (katalog.lebar * 8) / 120 };
+                                const rotKasat = {
+                                    x: pfcKasat.x * Math.cos(rKasat) - pfcKasat.y * Math.sin(rKasat),
+                                    y: pfcKasat.x * Math.sin(rKasat) + pfcKasat.y * Math.cos(rKasat),
+                                };
+                                const pPivotKasat = {
+                                    x: inst.x + katalog.lebar / 2 + rotKasat.x,
+                                    y: inst.y + (katalog.lebar * 190) / 240 + rotKasat.y,
+                                };
+                                const tTargetKasat = targetMulutSkun(tempelan[inst.uid], (((inst.rotasi || 0) % 360) + 360) % 360);
+                                if (tTargetKasat && Math.hypot(pPivotKasat.x - tTargetKasat.x, pPivotKasat.y - tTargetKasat.y) <= 40) {
                                     bautSkun = tempelan[inst.uid];
                                 }
                             }
                             const diKontaktorAux = bautSkun
                                 && byUid[bautSkun.uid]?.typeId === 'kontaktor'
                                 && ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(bautSkun.terminal);
-                            // Mulut selongsong ditaruh di tepi/garis batas pemilik
-                            // pada sisi terminalnya (perilaku contoh untuk semua
-                            // komponen); terminal bantu kontaktor memakai garis
-                            // hitam-putih blok putihnya. Hanya visual selongsong
-                            // yang digeser — titik garpu untuk snap tidak berubah.
-                            let mouthShiftSkun;
-                            if (bautSkun && inst.typeId.startsWith('skun-')) {
-                                const pemilik = byUid[bautSkun.uid];
-                                const kotak = pemilik ? kotakPemilik[pemilik.uid] : null;
-                                const titikBaut = titikDari(bautSkun);
-                                if (pemilik && kotak && titikBaut) {
-                                    const theta = (((inst.rotasi || 0) + parseFloat(inst.atribut.angle || 0)) * Math.PI) / 180;
-                                    const axisX = Math.sin(theta);
-                                    const axisY = -Math.cos(theta);
-                                    let tEdge = null;
-                                    const batas = batasKontaktor[pemilik.uid];
-                                    const auxKontaktor = pemilik.typeId === 'kontaktor'
-                                        && ['13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'].includes(bautSkun.terminal);
-                                    const yTargetKontaktor = (pemilik.typeId === 'kontaktor' && batas && Math.abs(axisY) > 0.5)
-                                        ? (auxKontaktor
-                                            ? (axisY < 0 ? batas.atas : batas.bawah)
-                                            : (axisY < 0 ? batas.powerAtas : batas.powerBawah))
-                                        : null;
-                                    if (yTargetKontaktor !== null && yTargetKontaktor !== undefined) {
-                                        tEdge = (yTargetKontaktor - titikBaut.y) / axisY;
-                                    } else {
-                                        let t = Infinity;
-                                        if (Math.abs(axisX) > 1e-6) {
-                                            const tx = (axisX > 0 ? (kotak.x + kotak.w - titikBaut.x) / axisX : (kotak.x - titikBaut.x) / axisX);
-                                            if (tx > 0) t = Math.min(t, tx);
-                                        }
-                                        if (Math.abs(axisY) > 1e-6) {
-                                            const ty = (axisY > 0 ? (kotak.y + kotak.h - titikBaut.y) / axisY : (kotak.y - titikBaut.y) / axisY);
-                                            if (ty > 0) t = Math.min(t, ty);
-                                        }
-                                        if (Number.isFinite(t)) tEdge = t;
-                                    }
-                                    if (tEdge !== null && tEdge >= 0) {
-                                        const skalaSkun = katalog.lebar / 120;
-                                        const delta = Math.max(-30, Math.min(100, tEdge - 39 * skalaSkun));
-                                        const geserMouth = -delta / skalaSkun;
-                                        if (Math.abs(geserMouth) >= 0.5) mouthShiftSkun = Math.round(geserMouth * 10) / 10;
-                                    }
-                                }
-                            }
+                            // Mulut selongsong dipatok di garis batas/tepi pemilik
+                            // lewat posisi elemen saat snap (model poros contoh);
+                            // bautSkun di sini hanya untuk attached/z-index.
                             return (
                                 <div
                                     key={inst.uid}
@@ -1779,7 +1812,7 @@ export default function CircuitCanvas() {
                                             transformOrigin: 'center',
                                         }}
                                     >
-                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} attached={bautSkun ? true : undefined} mouth-shift={mouthShiftSkun} />
+                                        <Tag id={inst.uid} {...inst.atribut} width={`${katalog.lebar}px`} attached={bautSkun ? true : undefined} />
                                     </span>
                                 </div>
                             );

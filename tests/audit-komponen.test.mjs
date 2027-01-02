@@ -549,11 +549,11 @@ function klikSel(el, sel) {
     sumberKanvas.includes('diKontaktorAux') && sumberKanvas.includes("'13-NO', '14-NO', '21-NC', '22-NC', 'A1', 'A2'"));
   check('kanvas menandai skun menempel dengan attached (besi di bawah baut)',
     sumberKanvas.includes('attached={bautSkun'));
-  check('mulut selongsong skun dipatok di tepi/garis batas pemilik (mouth-shift + batas kontaktor)',
-    sumberKanvas.includes('mouthShiftSkun') && sumberKanvas.includes('batasKontaktor')
-    && sumberKanvas.includes('kotakPemilik') && sumberKanvas.includes('mouth-shift={mouthShiftSkun}'));
-  check('auto-orient skun memakai offsetTerminal terukur (titik garpu tetap di baut)',
-    sumberKanvas.includes('offFork.x - elS.offsetWidth / 2'));
+  check('mulut skun dipatok di garis batas pemilik lewat posisi poros (model contoh, tanpa mouth-shift)',
+    sumberKanvas.includes('targetMulutSkun') && sumberKanvas.includes('posisiDariPivotMulut')
+    && sumberKanvas.includes('batasKontaktor') && !sumberKanvas.includes('mouthShiftSkun'));
+  check('skun pertama menempel diarahkan + diposisikan poros mulutnya di garis batas',
+    sumberKanvas.includes('sudutArahanSkun') && sumberKanvas.includes('posisiDariPivotMulut(target, diinginkan'));
   check('toleransi tempel skun <16px (besi tetap tersembunyi meski ada drift pengukuran)',
     sumberKanvas.includes('Math.abs(t.x - p.x) < 16'));
   check('tempelan skun dicatat dari peristiwa snap (model connected contoh)',
@@ -564,8 +564,8 @@ function klikSel(el, sel) {
     sumberKanvas.includes('titik: { fork: [0.5, 0.747] }'));
   check('batas kontaktor diukur dari rect .power-top/.power-bottom untuk terminal daya',
     sumberKanvas.includes("querySelector('.power-top')") && sumberKanvas.includes('powerBawah'));
-  check('jarak mulut->titik garpu 39 satuan SVG dari geometri asli (142-103)',
-    sumberKanvas.includes('39 * skalaSkun'));
+  check('poros pivot mulut dari geometri SVG asli (mulut y=103, pusat y=95)',
+    sumberKanvas.includes('(lebar * 8) / 120'));
   check('skun auto-orient mengikuti arah terminal saat pertama menempel',
     sumberKanvas.includes('bautTetapRef'));
   check('efek auto-orient skun dideklarasikan SESUDAH titikDari (cegah-galak TDZ)',
