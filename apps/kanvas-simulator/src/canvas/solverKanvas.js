@@ -17,15 +17,15 @@
  *    Potensial hanya melekat pada terminal sumber — itulah dasar
  *    deteksi hubung singkat, sehingga penukaran fasa yang sah
  *    (mis. balik putaran) tidak disalahartikan sebagai korslet.
- *  - Meter PLN dua mode:
- *    a) Berdiri sendiri (input 1/3 tidak terhubung ke trafo): meter
- *       adalah sumber seperti preset rumah — 1&4 = N, 2&3 = R bila ON.
- *    b) Disuplai trafo (terminal 1:L-IN / 3:N-IN terhubung topologis
- *       ke terminal trafo): meter hanya hidup bila trafo ON dan
- *       pemasangannya benar (fasa R/S/T di 1, N di 3). Saat benar,
- *       keluaran 2:L-OUT / 4:N-OUT bertegangan dan tampilan meter
- *       membaca tegangan fasa-netral trafo + Hz. Salah/tanpa sumber:
- *       meter padam total dan keluaran mati.
+ *  - Meter PLN bukan sumber tegangan: ia hanya meneruskan daya
+ *    dari trafo. Bila inputnya (1:L-IN / 3:N-IN) tidak terhubung
+ *    topologis ke trafo, meter padam total (LCD & LED mati) dan
+ *    keluarannya tidak bertegangan — meter menunggu kabelnya
+ *    tersambung benar. Bila terhubung, meter hanya hidup bila
+ *    trafo ON dan pemasangannya benar (fasa R/S/T di 1, N di 3);
+ *    saat benar, keluaran 2:L-OUT / 4:N-OUT bertegangan dan
+ *    tampilan meter membaca tegangan fasa-netral trafo + Hz.
+ *    Salah/tanpa sumber: meter padam total dan keluaran mati.
  *  - Koil kontaktor & timer di-energize solver lewat driver adapter;
  *    sesudah konvergensi output diterapkan: motor jalan/berhenti,
  *    lampu pilot & LED menyala, meter membaca total daya beban hidup.
@@ -47,7 +47,8 @@
  * uid, dan resolver kunci listrik. Bisa diuji langsung di jsdom/node.
  */
 
-const POTENSI_METER = { 1: 'N', 2: 'R', 3: 'R', 4: 'N' };
+// Potensial meter ditentukan mode suplainya di langkah 2b (fasa
+// dari trafo diteruskan ke L-OUT, N ke N-OUT bila pemasangan benar).
 
 // Ukuran kabel tembaga (mm2) dan kapasitas hantar arus (KHA) perkiraan
 // instalasi dalam conduit (acuan umum PUIL). Ukuran hanya mengubah
@@ -248,11 +249,10 @@ export function buatSolverKanvas(A, NS) {
                     seedMeter(inst.uid, '4', 'N');
                 }
             } else {
-                // Mode berdiri sendiri (preset rumah/DOL): meter sumber langsung.
-                meterInfo.set(inst.uid, { powered: true, voltage: 220, hz: 50 });
-                if (el.isConducting) {
-                    Object.entries(POTENSI_METER).forEach(([term, pot]) => seedMeter(inst.uid, term, pot));
-                }
+                // Tidak disuplai trafo: padam total (LCD & LED mati)
+                // dan keluaran tidak bertegangan — meter menunggu
+                // kabel inputnya tersambung benar ke trafo yang ON.
+                meterInfo.set(inst.uid, { powered: false, voltage: 0, hz: 0 });
             }
         });
 

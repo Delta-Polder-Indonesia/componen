@@ -567,6 +567,7 @@ function klikSel(el, sel) {
   const { buatSolverKanvas } = await import(pathToFileURL(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/solverKanvas.js')).href);
   const solver = buatSolverKanvas(A, window.NetlistSolver);
   const el = {
+    trafo: buat('three-phase-transformer', { kva: '160', voltage: '380/220', state: 'on', width: '260px' }),
     meter: buat('pln-kwh-meter', { kwh: '0', state: 'on', 'load-watt': '0' }),
     mccb: buat('mitsubishi-mccb', { ampere: '75', state: 'on' }),
     mcb3: buat('abb-mcb-3p', { rating: 'K 50A', state: 'on' }),
@@ -579,6 +580,7 @@ function klikSel(el, sel) {
   };
   await tick();
   const instances = [
+    { uid: 'trafo', terminals: ['R', 'S', 'T', 'N'] },
     { uid: 'meter', terminals: ['1', '2', '3', '4'] },
     { uid: 'mccb', terminals: ['line-1', 'line-2', 'line-3', 'load-1', 'load-2', 'load-3'] },
     { uid: 'mcb3', terminals: ['line-1', 'line-2', 'line-3', 'load-1', 'load-2', 'load-3'] },
@@ -591,7 +593,8 @@ function klikSel(el, sel) {
   ];
   const W = (id, f, ft, t, tt) => ({ id, from: { uid: f, terminal: ft }, to: { uid: t, terminal: tt } });
   let wires = [
-    W('w1', 'meter', '2', 'mccb', 'line-1'), W('w2', 'meter', '3', 'mccb', 'line-2'), W('w3', 'meter', '1', 'mccb', 'line-3'),
+    W('w0a', 'trafo', 'R', 'meter', '1'), W('w0b', 'trafo', 'N', 'meter', '3'), W('w0c', 'meter', '4', 'trafo', 'N'),
+    W('w1', 'meter', '2', 'mccb', 'line-1'), W('w2', 'trafo', 'S', 'mccb', 'line-2'), W('w3', 'trafo', 'T', 'mccb', 'line-3'),
     W('w4', 'mccb', 'load-1', 'mcb3', 'line-1'), W('w5', 'mccb', 'load-2', 'mcb3', 'line-2'), W('w6', 'mccb', 'load-3', 'mcb3', 'line-3'),
     W('w7', 'mcb3', 'load-1', 'km', '1-L1'), W('w8', 'mcb3', 'load-2', 'km', '3-L2'), W('w9', 'mcb3', 'load-3', 'km', '5-L3'),
     W('w10', 'km', '2-T1', 'tor', '1L1'), W('w11', 'km', '4-T2', 'tor', '3L2'), W('w12', 'km', '6-T3', 'tor', '5L3'),
@@ -600,7 +603,7 @@ function klikSel(el, sel) {
     W('wc3', 'start', '4', 'tor', '95'), W('wc4', 'tor', '96', 'km', 'A1'),
     W('wc5', 'km', 'A2', 'mccb', 'line-3'),
     W('ws1', 'stop', '2', 'km', '13-NO'), W('ws2', 'km', '14-NO', 'tor', '95'),
-    W('wl1', 'km', 'A1', 'run', 'X1'), W('wl2', 'run', 'X2', 'meter', '1'),
+    W('wl1', 'km', 'A1', 'run', 'X1'), W('wl2', 'run', 'X2', 'km', 'A2'),
   ];
   const resolveKunci = (s) => `${s.uid}|${s.terminal}`;
   const runSolver = (now) => solver.solve({ instances, wires, elemenByUid: el, resolveKunci, now });
@@ -630,7 +633,7 @@ function klikSel(el, sel) {
   runSolver(1003000);
   check('solverKanvas reset TOR: motor tidak jalan sendiri', el.motor.state === 'stop');
 
-  wires = wires.concat([W('wshort', 'mcb3', 'load-1', 'meter', '1')]);
+  wires = wires.concat([W('wshort', 'mcb3', 'load-1', 'meter', '4')]);
   out = runSolver(1004000);
   check('solverKanvas korslet R-N: MCCB trip oleh solver', el.mccb.isConducting === false && el.mccb.state === 'trip',
     `mccb=${el.mccb.state}`);
@@ -710,12 +713,13 @@ function klikSel(el, sel) {
   jalankan(kabelBenar); await tick();
   check('meter ON lagi: beban menyala kembali', led.isLit === true && met.loadWatt === 9);
 
-  // Berdiri sendiri tanpa trafo (mode lama preset): tetap sumber langsung.
+  // Tanpa sambungan ke trafo: meter TIDAK boleh menyala sendiri —
+  // padam total dan beban mati sampai kabel inputnya benar ke trafo ON.
   const kabelMandiri = [W('x1', 'meter', '2', 'led', 'center'), W('x2', 'meter', '4', 'led', 'thread')];
   jalankan(kabelMandiri); await tick();
-  check('meter mandiri (tanpa trafo): tetap menyuplai beban + bacaan 220V/50Hz',
-    led.isLit === true && met.isPowered === true && met.supplyVoltage === 220 && met.supplyHz === 50,
-    `lit=${led.isLit} W=${met.loadWatt}`);
+  check('meter tanpa trafo: padam total (LCD kosong, LED mati), beban mati',
+    led.isLit === false && met.isPowered === false && met.supplyVoltage === 0 && lcdMain() === '',
+    `lit=${led.isLit} powered=${met.isPowered}`);
 }
 {
   // Arus kabel vs kapasitas ukuran + trip beban lebih MCB (trafo->meter->MCB->soket).

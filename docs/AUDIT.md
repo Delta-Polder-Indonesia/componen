@@ -205,11 +205,11 @@ Simulation membersihkan output (motor berhenti, koil lepas, lampu padam).
 - **ELCB**: trip hanya manual (tuas/tombol test). Trip otomatis oleh arus
   bocor tanah belum dimodelkan karena simulator belum punya jalur
   gangguan ke tanah (PE) — nilai `sensitivity-ma` saat ini informatif.
-- **Potensial meter** di solver kanvas dua mode: berdiri sendiri
-  (1/4 = N, 2/3 = R, mengikuti preset) atau disuplai trafo bila
-  terminal 1:L-IN / 3:N-IN terhubung topologis ke trafo — saat itu
-  meter padam total bila trafo OFF/salah pasang, dan membaca
-  tegangan fasa-netral + Hz trafo bila benar. Deteksi suplai memakai
+- **Meter PLN** di solver kanvas bukan sumber: tanpa sambungan
+  input (1:L-IN / 3:N-IN) yang benar ke trafo yang ON, meter padam
+  total (LCD & LED mati) dan keluarannya mati; bila benar, meter
+  membaca tegangan fasa-netral + Hz trafo dan keluaran 2:L-OUT /
+  4:N-OUT bertegangan. Deteksi suplai memakai
   union-find jalur kabel + kontak internal (status kontak
   diabaikan), jadi MCB di antara trafo dan meter yang OFF tidak
   terdeteksi sebagai pemutus suplai tampilan. Deteksi korslet hanya

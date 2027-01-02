@@ -326,9 +326,10 @@ function buatPreset(jenis) {
             ['kontaktor', 'kontaktor', 950, 42], ['tor', 'tor', 950, 330], ['motor', 'motor', 1210, 300],
             ['stop', 'tombol-stop', 330, 620], ['start', 'tombol-start', 560, 620], ['timer', 'timer', 790, 600],
             ['run', 'lampu-run', 1090, 620], ['trip', 'lampu-trip', 1240, 620],
+            ['trafo', 'trafo-distribusi', 560, 330],
         ]
         : [
-            ['meter', 'meter', 50, 70], ['elcb-2p', 'elcb-2p', 430, 64], ['saklar', 'saklar', 790, 80],
+            ['meter', 'meter', 50, 70], ['trafo', 'trafo-distribusi', 300, 50], ['elcb-2p', 'elcb-2p', 640, 64], ['saklar', 'saklar', 790, 80],
             ['lampu', 'lampu-beban', 1120, 70], ['stopkontak', 'stopkontak', 790, 390],
             ['psu', 'psu', 430, 380], ['estop', 'estop', 790, 660], ['lcd', 'lampu-dc', 1120, 600],
         ];
@@ -348,13 +349,16 @@ function buatPreset(jenis) {
     }
     const uidDariKunci = Object.fromEntries(specs.map(([kunci, typeId]) => [kunci, `${typeId}-preset-${kunci}`]));
 
-    // Preset DOL lengkap secara listrik: daya 3 fasa meter->MCCB->MCB3P->KM->TOR->motor,
+    // Preset DOL lengkap secara listrik: trafo->meter (fasa R masuk meter PLN,
+    // S/T langsung) ->MCCB->MCB3P->KM->TOR->motor, common kontrol disuplai N trafo,
     // rantai kontrol sadapan fasa -> STOP(NC) -> START(NO) -> timer NO (5-9) -> TOR NC
     // 95-96 -> koil A1, koil timer 13-14 ke titik yang sama, seal-in 13-14 mem-bypass
     // START+timer (bukan TOR), lampu RUN dari A1 dan TRIP dari 97-98 ke common kontrol.
     const kabelSpecs = jenis === 'dol'
         ? [
-            ['meter', '2', 'mccb', 'line-1'], ['meter', '3', 'mccb', 'line-2'], ['meter', '1', 'mccb', 'line-3'],
+            ['trafo', 'R', 'meter', '1'], ['trafo', 'N', 'meter', '3'], ['meter', '4', 'trafo', 'N'],
+            ['meter', '2', 'mccb', 'line-1'], ['trafo', 'S', 'mccb', 'line-2'], ['trafo', 'T', 'mccb', 'line-3'],
+            ['trafo', 'N', 'stop', '2'],
             ['mccb', 'load-1', 'mcb3', 'line-1'], ['mccb', 'load-2', 'mcb3', 'line-2'], ['mccb', 'load-3', 'mcb3', 'line-3'],
             ['mcb3', 'load-1', 'kontaktor', '1-L1'], ['mcb3', 'load-2', 'kontaktor', '3-L2'], ['mcb3', 'load-3', 'kontaktor', '5-L3'],
             ['kontaktor', '2-T1', 'tor', '1L1'], ['kontaktor', '4-T2', 'tor', '3L2'], ['kontaktor', '6-T3', 'tor', '5L3'],
@@ -367,7 +371,8 @@ function buatPreset(jenis) {
             ['stop', '1', 'tor', '97'], ['tor', '98', 'trip', 'X1'], ['trip', 'X2', 'stop', '2'],
         ]
         : [
-            ['meter', '2', 'elcb-2p', 'in-L'], ['meter', '1', 'elcb-2p', 'in-N'],
+            ['trafo', 'R', 'meter', '1'], ['trafo', 'N', 'meter', '3'],
+            ['meter', '2', 'elcb-2p', 'in-L'], ['meter', '4', 'elcb-2p', 'in-N'],
             ['elcb-2p', 'out-L', 'saklar', 'in'], ['saklar', 'out', 'lampu', 'center'],
             ['lampu', 'thread', 'elcb-2p', 'out-N'], ['elcb-2p', 'out-L', 'stopkontak', 'L'],
             ['elcb-2p', 'out-N', 'stopkontak', 'N'], ['elcb-2p', 'out-L', 'psu', 'L'],
