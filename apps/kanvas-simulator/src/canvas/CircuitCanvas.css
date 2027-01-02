@@ -510,6 +510,14 @@
     cursor: grabbing;
 }
 
+/* Host span tanpa strut line-box: elemen komponen (inline-block)
+   disejajarkan tepat di tepi atas span. Tanpa ini, baseline=strut
+   menggeser komponen ke bawah beberapa px sehingga mulut skun yang
+   diposisikan dari poros meleset dari targetnya. */
+.rakit-host {
+    line-height: 0;
+}
+
 .rakit-terminal {
     position: absolute;
     z-index: 6;

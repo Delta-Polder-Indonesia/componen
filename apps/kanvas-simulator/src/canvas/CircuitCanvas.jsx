@@ -877,7 +877,10 @@ export default function CircuitCanvas() {
             x: pfc.x * Math.cos(r) - pfc.y * Math.sin(r),
             y: pfc.x * Math.sin(r) + pfc.y * Math.cos(r),
         };
-        return { x: target.x - lebar / 2 - rot.x, y: target.y - elemH / 2 - rot.y };
+        // Posisi instans adalah sudut kiri-atas WRAPPER (.rakit-komponen:
+        // border 1px + padding 2px), sedangkan poros dihitung dari
+        // sudut elemen host — kurangi 3px itu agar mulut tepat di target.
+        return { x: target.x - lebar / 2 - rot.x - 3, y: target.y - elemH / 2 - rot.y - 3 };
     }
 
     // Perilaku skun mengikuti arah terminal saat pertama menempel:

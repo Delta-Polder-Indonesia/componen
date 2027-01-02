@@ -527,6 +527,13 @@ function klikSel(el, sel) {
     srcMulut.includes('__labelAtas') && srcMulut.includes('__labelBawah') && srcMulut.includes('.label-strip'));
   check('bautTetap: koreksi posisi skun menyimpang, drag tidak dilawan',
     srcMulut.includes('kunciSama') && srcMulut.includes('dragRef.current?.uid === inst.uid'));
+  // Akar offset render skun: strut line-box .rakit-host menggeser
+  // komponen ke bawah dari posisi porosnya (mulut meleset dari label
+  // terminal motor) — dimatikan via line-height:0, dan offset
+  // border+padding wrapper (3px) dikoreksi di posisiDariPivotMulut.
+  const cssMulut = readFileSync(resolve(ROOT, 'apps/kanvas-simulator/src/canvas/CircuitCanvas.css'), 'utf8');
+  check('rakit-host tanpa strut line-box (posisi poros skun tepat)', cssMulut.includes('.rakit-host') && cssMulut.includes('line-height: 0'));
+  check('posisiDariPivotMulut mengoreksi offset wrapper 3px', srcMulut.includes('rot.y - 3'));
 }
 // ---- Pilot lamp, load lamp, LED fitting, stopkontak ----
 {
